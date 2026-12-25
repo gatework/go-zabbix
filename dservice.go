@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// DServiceService wraps the "dservice" API namespace.
-type DServiceService struct{ client *Client }
+// DServiceAPI wraps the "dservice" API namespace.
+type DServiceAPI struct{ client *Client }
 
 // DService returns the dservice service.
-func (c *Client) DService() *DServiceService { return &DServiceService{c} }
+func (c *Client) DService() DServiceAPI { return DServiceAPI{c} }
 
 // DService object (discovered service).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dservice/object
@@ -54,7 +54,7 @@ type DServiceGetParams struct {
 
 // Get retrieves discovered services matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dservice/get
-func (s *DServiceService) Get(ctx context.Context, params DServiceGetParams) ([]DService, error) {
+func (s DServiceAPI) Get(ctx context.Context, params DServiceGetParams) ([]DService, error) {
 	return getList[DService](ctx, s.client, "dservice.get", params)
 }
 
@@ -74,11 +74,11 @@ type DServiceCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *DServiceService) Count(ctx context.Context, params DServiceCountParams) (uint64, error) {
+func (s DServiceAPI) Count(ctx context.Context, params DServiceCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "dservice.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *DServiceService) GetMap(ctx context.Context, params DServiceGetParams) (map[string]DService, error) {
+func (s DServiceAPI) GetMap(ctx context.Context, params DServiceGetParams) (map[string]DService, error) {
 	return getMap[DService](ctx, s.client, "dservice.get", params)
 }

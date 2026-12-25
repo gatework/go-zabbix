@@ -2,12 +2,12 @@ package zabbix
 
 import "context"
 
-// AuthenticationService wraps the "authentication" API namespace, a global singleton
+// AuthenticationAPI wraps the "authentication" API namespace, a global singleton
 // with only get and update.
-type AuthenticationService struct{ client *Client }
+type AuthenticationAPI struct{ client *Client }
 
 // Authentication returns the authentication service.
-func (c *Client) Authentication() *AuthenticationService { return &AuthenticationService{c} }
+func (c *Client) Authentication() AuthenticationAPI { return AuthenticationAPI{c} }
 
 // Authentication object (global authentication settings).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/authentication/object
@@ -31,13 +31,13 @@ type Authentication struct {
 
 // Get retrieves the global authentication settings.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/authentication/get
-func (s *AuthenticationService) Get(ctx context.Context) (*Authentication, error) {
+func (s AuthenticationAPI) Get(ctx context.Context) (*Authentication, error) {
 	return getSingleton[Authentication](ctx, s.client, "authentication.get")
 }
 
 // Update updates the global authentication settings and returns the updated
 // parameter names.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/authentication/update
-func (s *AuthenticationService) Update(ctx context.Context, params AuthenticationUpdateParams) ([]string, error) {
+func (s AuthenticationAPI) Update(ctx context.Context, params AuthenticationUpdateParams) (FieldReceipt, error) {
 	return mutateFields(ctx, s.client, "authentication.update", params)
 }

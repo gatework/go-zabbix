@@ -118,7 +118,7 @@ type ItemPrototypeCreateParams struct {
 	Name          string                   `json:"name"`
 	Key           string                   `json:"key_"`
 	Type          int                      `json:"type"`
-	ValueType     int                      `json:"value_type"`
+	ValueType     ItemValueType            `json:"value_type"`
 	Delay         *string                  `json:"delay,omitempty"`
 	History       *string                  `json:"history,omitempty"`
 	Trends        *string                  `json:"trends,omitempty"`
@@ -137,6 +137,9 @@ type ItemPrototypeCreateParams struct {
 }
 
 func (p ItemPrototypeCreateParams) validate() error {
+	if err := p.ValueType.validate(); err != nil {
+		return err
+	}
 	if err := requireWriteID(p.HostID, "ItemPrototypeCreateParams.HostID"); err != nil {
 		return err
 	}
@@ -169,7 +172,7 @@ type ItemPrototypeUpdateParams struct {
 	Name          *string                  `json:"name,omitempty"`
 	Key           *string                  `json:"key_,omitempty"`
 	Type          *int                     `json:"type,omitempty"`
-	ValueType     *int                     `json:"value_type,omitempty"`
+	ValueType     *ItemValueType           `json:"value_type,omitempty"`
 	Delay         *string                  `json:"delay,omitempty"`
 	History       *string                  `json:"history,omitempty"`
 	Trends        *string                  `json:"trends,omitempty"`
@@ -187,6 +190,11 @@ type ItemPrototypeUpdateParams struct {
 }
 
 func (p ItemPrototypeUpdateParams) validate() error {
+	if p.ValueType != nil {
+		if err := p.ValueType.validate(); err != nil {
+			return err
+		}
+	}
 	if err := requireWriteID(p.ItemID, "ItemPrototypeUpdateParams.ItemID"); err != nil {
 		return err
 	}
@@ -212,7 +220,7 @@ type ItemCreateParams struct {
 	Name            string                   `json:"name"`
 	Key             string                   `json:"key_"`
 	Type            int                      `json:"type"`
-	ValueType       int                      `json:"value_type"`
+	ValueType       ItemValueType            `json:"value_type"`
 	Delay           *string                  `json:"delay,omitempty"`
 	History         *string                  `json:"history,omitempty"`
 	Trends          *string                  `json:"trends,omitempty"`
@@ -251,6 +259,9 @@ type ItemCreateParams struct {
 }
 
 func (p ItemCreateParams) validate() error {
+	if err := p.ValueType.validate(); err != nil {
+		return err
+	}
 	if err := requireWriteID(p.HostID, "ItemCreateParams.HostID"); err != nil {
 		return err
 	}
@@ -301,7 +312,7 @@ type ItemUpdateParams struct {
 	Name            *string                  `json:"name,omitempty"`
 	Key             *string                  `json:"key_,omitempty"`
 	Type            *int                     `json:"type,omitempty"`
-	ValueType       *int                     `json:"value_type,omitempty"`
+	ValueType       *ItemValueType           `json:"value_type,omitempty"`
 	Delay           *string                  `json:"delay,omitempty"`
 	History         *string                  `json:"history,omitempty"`
 	Trends          *string                  `json:"trends,omitempty"`
@@ -340,6 +351,11 @@ type ItemUpdateParams struct {
 }
 
 func (p ItemUpdateParams) validate() error {
+	if p.ValueType != nil {
+		if err := p.ValueType.validate(); err != nil {
+			return err
+		}
+	}
 	if err := requireWriteID(p.ItemID, "ItemUpdateParams.ItemID"); err != nil {
 		return err
 	}

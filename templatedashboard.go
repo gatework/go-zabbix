@@ -2,12 +2,12 @@ package zabbix
 
 import "context"
 
-// TemplateDashboardService wraps the "templatedashboard" API namespace.
-type TemplateDashboardService struct{ client *Client }
+// TemplateDashboardAPI wraps the "templatedashboard" API namespace.
+type TemplateDashboardAPI struct{ client *Client }
 
 // TemplateDashboard returns the templatedashboard service.
-func (c *Client) TemplateDashboard() *TemplateDashboardService {
-	return &TemplateDashboardService{c}
+func (c *Client) TemplateDashboard() TemplateDashboardAPI {
+	return TemplateDashboardAPI{c}
 }
 
 // TemplateDashboard object (Zabbix 7.x). Reuses DashboardPage / DashboardWidget
@@ -46,7 +46,7 @@ type TemplateDashboardGetParams struct {
 
 // Get retrieves template dashboards matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templatedashboard/get
-func (s *TemplateDashboardService) Get(ctx context.Context, params TemplateDashboardGetParams) ([]TemplateDashboard, error) {
+func (s TemplateDashboardAPI) Get(ctx context.Context, params TemplateDashboardGetParams) ([]TemplateDashboard, error) {
 	return getList[TemplateDashboard](ctx, s.client, "templatedashboard.get", params)
 }
 
@@ -64,26 +64,26 @@ type TemplateDashboardCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *TemplateDashboardService) Count(ctx context.Context, params TemplateDashboardCountParams) (uint64, error) {
+func (s TemplateDashboardAPI) Count(ctx context.Context, params TemplateDashboardCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "templatedashboard.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *TemplateDashboardService) GetMap(ctx context.Context, params TemplateDashboardGetParams) (map[string]TemplateDashboard, error) {
+func (s TemplateDashboardAPI) GetMap(ctx context.Context, params TemplateDashboardGetParams) (map[string]TemplateDashboard, error) {
 	return getMap[TemplateDashboard](ctx, s.client, "templatedashboard.get", params)
 }
 
 // Create creates template dashboards and returns the new dashboard ids.
-func (s *TemplateDashboardService) Create(ctx context.Context, items ...TemplateDashboardCreateParams) ([]string, error) {
+func (s TemplateDashboardAPI) Create(ctx context.Context, items ...TemplateDashboardCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "templatedashboard.create", "dashboardids", items)
 }
 
 // Update updates template dashboards and returns the affected dashboard ids.
-func (s *TemplateDashboardService) Update(ctx context.Context, items ...TemplateDashboardUpdateParams) ([]string, error) {
+func (s TemplateDashboardAPI) Update(ctx context.Context, items ...TemplateDashboardUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "templatedashboard.update", "dashboardids", items)
 }
 
 // Delete deletes template dashboards by id and returns the deleted dashboard ids.
-func (s *TemplateDashboardService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s TemplateDashboardAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "templatedashboard.delete", "dashboardids", ids)
 }

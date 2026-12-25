@@ -8,7 +8,7 @@ import (
 	"github.com/gatework/go-zabbix"
 )
 
-func ExampleMetricsService_Traffic() {
+func ExampleMetrics_Traffic() {
 	client, err := zabbix.New("https://monitor.example/api_jsonrpc.php", zabbix.WithAPIToken("configured-api-token"))
 	if err != nil {
 		panic(err)

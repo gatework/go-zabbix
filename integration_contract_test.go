@@ -23,16 +23,17 @@ func integrationCheck(t *testing.T, err error) {
 	}
 }
 
-func integrationID(t *testing.T, ids []string, err error) string {
+func integrationID(t *testing.T, ids IDReceipt, err error) string {
 	t.Helper()
 	integrationCheck(t, err)
-	if len(ids) != 1 || ids[0] == "" {
+	id, ok := ids.SingleID()
+	if !ok || id == "" {
 		t.Fatalf("expected one nonempty id, got %v", ids)
 	}
-	return ids[0]
+	return id
 }
 
-func integrationDelete(t *testing.T, remove func(context.Context, ...string) ([]string, error), id string) {
+func integrationDelete(t *testing.T, remove func(context.Context, ...string) (IDReceipt, error), id string) {
 	t.Helper()
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -133,14 +134,14 @@ func TestIntegrationHostContractRoundTrip(t *testing.T) {
 		HostIDs: []string{hostID}, Interfaces: []HostInterfaceMatchInput{{IP: "127.0.0.2", Port: "10050"}},
 	})
 	integrationCheck(t, err)
-	if len(ids) != 0 {
+	if ids.Len() != 0 {
 		t.Fatalf("nonmatching removal returned ids %v", ids)
 	}
 	ids, err = c.HostInterface().ReplaceHostInterfaces(ctx, HostInterfaceReplaceParams{
 		HostID: hostID, Interfaces: []HostInterfaceUpdateInput{},
 	})
 	integrationCheck(t, err)
-	if len(ids) != 0 {
+	if ids.Len() != 0 {
 		t.Fatalf("empty replacement returned ids %v", ids)
 	}
 	interfaces, err := c.HostInterface().Get(ctx, HostInterfaceGetParams{HostIDs: []string{hostID}})
@@ -253,11 +254,11 @@ func TestIntegrationPartialStateDependentUpdates(t *testing.T) {
 	integrationDelete(t, c.Proxy().Delete, proxyID)
 	hostID, _, _ := integrationHost(t, c, ctx)
 	_, err = c.Host().Update(ctx, HostUpdateParams{
-		HostID: hostID, MonitoredBy: integrationValue(1), ProxyID: &proxyID,
+		HostID: hostID, MonitoredBy: new(MonitoredByProxy), ProxyID: &proxyID,
 	})
 	integrationCheck(t, err)
 	_, err = c.Host().Update(ctx, HostUpdateParams{
-		HostID: hostID, MonitoredBy: integrationValue(1), Name: &name,
+		HostID: hostID, MonitoredBy: new(MonitoredByProxy), Name: &name,
 	})
 	integrationCheck(t, err)
 	hosts, err := c.Host().Get(ctx, HostGetParams{HostIDs: []string{hostID}, Output: "extend"})

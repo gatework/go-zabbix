@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 )
 
-// UserService wraps the "user" API namespace.
-type UserService struct{ client *Client }
+// UserAPI wraps the "user" API namespace.
+type UserAPI struct{ client *Client }
 
 // User returns the user service.
-func (c *Client) User() *UserService { return &UserService{c} }
+func (c *Client) User() UserAPI { return UserAPI{c} }
 
 // User object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/user/object
@@ -49,13 +49,13 @@ type UsrGrp struct {
 // Media object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/user/object
 type Media struct {
-	MediaTypeID          string `json:"mediatypeid,omitempty"`
-	SendTo               any    `json:"sendto,omitempty"` // string or []string depending on media type
-	Active               string `json:"active,omitempty"`
-	Severity             string `json:"severity,omitempty"`
-	Period               string `json:"period,omitempty"`
-	UserDirectoryMediaID string `json:"userdirectory_mediaid,omitempty"`
-	MediaID              string `json:"mediaid,omitempty"`
+	MediaTypeID          string          `json:"mediatypeid,omitempty"`
+	SendTo               MediaRecipients `json:"sendto,omitzero"`
+	Active               string          `json:"active,omitempty"`
+	Severity             string          `json:"severity,omitempty"`
+	Period               string          `json:"period,omitempty"`
+	UserDirectoryMediaID string          `json:"userdirectory_mediaid,omitempty"`
+	MediaID              string          `json:"mediaid,omitempty"`
 }
 
 // UserGetParams are the parameters for user.get.
@@ -85,7 +85,7 @@ type UserGetParams struct {
 
 // Get retrieves users matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/user/get
-func (s *UserService) Get(ctx context.Context, params UserGetParams) ([]User, error) {
+func (s UserAPI) Get(ctx context.Context, params UserGetParams) ([]User, error) {
 	return getList[User](ctx, s.client, "user.get", params)
 }
 
@@ -105,29 +105,29 @@ type UserCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *UserService) Count(ctx context.Context, params UserCountParams) (uint64, error) {
+func (s UserAPI) Count(ctx context.Context, params UserCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "user.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *UserService) GetMap(ctx context.Context, params UserGetParams) (map[string]User, error) {
+func (s UserAPI) GetMap(ctx context.Context, params UserGetParams) (map[string]User, error) {
 	return getMap[User](ctx, s.client, "user.get", params)
 }
 
 // Create creates one or more users and returns the new user ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/user/create
-func (s *UserService) Create(ctx context.Context, users ...UserCreateParams) ([]string, error) {
+func (s UserAPI) Create(ctx context.Context, users ...UserCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "user.create", "userids", users)
 }
 
 // Update updates one or more users and returns the affected user ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/user/update
-func (s *UserService) Update(ctx context.Context, users ...UserUpdateParams) ([]string, error) {
+func (s UserAPI) Update(ctx context.Context, users ...UserUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "user.update", "userids", users)
 }
 
 // Delete deletes users by id and returns the deleted user ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/user/delete
-func (s *UserService) Delete(ctx context.Context, userIDs ...string) ([]string, error) {
+func (s UserAPI) Delete(ctx context.Context, userIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "user.delete", "userids", userIDs)
 }

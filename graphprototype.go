@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// GraphPrototypeService wraps the "graphprototype" API namespace.
-type GraphPrototypeService struct{ client *Client }
+// GraphPrototypeAPI wraps the "graphprototype" API namespace.
+type GraphPrototypeAPI struct{ client *Client }
 
 // GraphPrototype returns the graphprototype service.
-func (c *Client) GraphPrototype() *GraphPrototypeService { return &GraphPrototypeService{c} }
+func (c *Client) GraphPrototype() GraphPrototypeAPI { return GraphPrototypeAPI{c} }
 
 // GraphPrototype object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphprototype/object
@@ -80,7 +80,7 @@ type GraphPrototypeGetParams struct {
 
 // Get retrieves graph prototypes matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphprototype/get
-func (s *GraphPrototypeService) Get(ctx context.Context, params GraphPrototypeGetParams) ([]GraphPrototype, error) {
+func (s GraphPrototypeAPI) Get(ctx context.Context, params GraphPrototypeGetParams) ([]GraphPrototype, error) {
 	return getList[GraphPrototype](ctx, s.client, "graphprototype.get", params)
 }
 
@@ -102,29 +102,29 @@ type GraphPrototypeCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *GraphPrototypeService) Count(ctx context.Context, params GraphPrototypeCountParams) (uint64, error) {
+func (s GraphPrototypeAPI) Count(ctx context.Context, params GraphPrototypeCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "graphprototype.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *GraphPrototypeService) GetMap(ctx context.Context, params GraphPrototypeGetParams) (map[string]GraphPrototype, error) {
+func (s GraphPrototypeAPI) GetMap(ctx context.Context, params GraphPrototypeGetParams) (map[string]GraphPrototype, error) {
 	return getMap[GraphPrototype](ctx, s.client, "graphprototype.get", params)
 }
 
 // Create creates graph prototypes and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphprototype/create
-func (s *GraphPrototypeService) Create(ctx context.Context, graphs ...GraphPrototypeCreateParams) ([]string, error) {
+func (s GraphPrototypeAPI) Create(ctx context.Context, graphs ...GraphPrototypeCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "graphprototype.create", "graphids", graphs)
 }
 
 // Update updates graph prototypes and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphprototype/update
-func (s *GraphPrototypeService) Update(ctx context.Context, graphs ...GraphPrototypeUpdateParams) ([]string, error) {
+func (s GraphPrototypeAPI) Update(ctx context.Context, graphs ...GraphPrototypeUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "graphprototype.update", "graphids", graphs)
 }
 
 // Delete deletes graph prototypes by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphprototype/delete
-func (s *GraphPrototypeService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s GraphPrototypeAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "graphprototype.delete", "graphids", ids)
 }

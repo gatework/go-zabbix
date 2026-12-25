@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// ProxyGroupService wraps the "proxygroup" API namespace.
-type ProxyGroupService struct{ client *Client }
+// ProxyGroupAPI wraps the "proxygroup" API namespace.
+type ProxyGroupAPI struct{ client *Client }
 
 // ProxyGroup returns the proxygroup service.
-func (c *Client) ProxyGroup() *ProxyGroupService { return &ProxyGroupService{c} }
+func (c *Client) ProxyGroup() ProxyGroupAPI { return ProxyGroupAPI{c} }
 
 // ProxyGroup object (Zabbix 7.0+).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxygroup/object
@@ -47,7 +47,7 @@ type ProxyGroupGetParams struct {
 
 // Get retrieves proxy groups matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxygroup/get
-func (s *ProxyGroupService) Get(ctx context.Context, params ProxyGroupGetParams) ([]ProxyGroup, error) {
+func (s ProxyGroupAPI) Get(ctx context.Context, params ProxyGroupGetParams) ([]ProxyGroup, error) {
 	return getList[ProxyGroup](ctx, s.client, "proxygroup.get", params)
 }
 
@@ -64,29 +64,29 @@ type ProxyGroupCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ProxyGroupService) Count(ctx context.Context, params ProxyGroupCountParams) (uint64, error) {
+func (s ProxyGroupAPI) Count(ctx context.Context, params ProxyGroupCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "proxygroup.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ProxyGroupService) GetMap(ctx context.Context, params ProxyGroupGetParams) (map[string]ProxyGroup, error) {
+func (s ProxyGroupAPI) GetMap(ctx context.Context, params ProxyGroupGetParams) (map[string]ProxyGroup, error) {
 	return getMap[ProxyGroup](ctx, s.client, "proxygroup.get", params)
 }
 
 // Create creates proxy groups and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxygroup/create
-func (s *ProxyGroupService) Create(ctx context.Context, groups ...ProxyGroupCreateParams) ([]string, error) {
+func (s ProxyGroupAPI) Create(ctx context.Context, groups ...ProxyGroupCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "proxygroup.create", "proxy_groupids", groups)
 }
 
 // Update updates proxy groups and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxygroup/update
-func (s *ProxyGroupService) Update(ctx context.Context, groups ...ProxyGroupUpdateParams) ([]string, error) {
+func (s ProxyGroupAPI) Update(ctx context.Context, groups ...ProxyGroupUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "proxygroup.update", "proxy_groupids", groups)
 }
 
 // Delete deletes proxy groups by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxygroup/delete
-func (s *ProxyGroupService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s ProxyGroupAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "proxygroup.delete", "proxy_groupids", ids)
 }

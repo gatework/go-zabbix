@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// APIInfoService wraps the "apiinfo" API namespace.
-type APIInfoService struct{ client *Client }
+// APIInfoAPI wraps the "apiinfo" API namespace.
+type APIInfoAPI struct{ client *Client }
 
 // APIInfo returns the apiinfo service.
-func (c *Client) APIInfo() *APIInfoService { return &APIInfoService{c} }
+func (c *Client) APIInfo() APIInfoAPI { return APIInfoAPI{c} }
 
 // Version returns the Zabbix API version, e.g. "7.4.0".
 //
@@ -14,7 +14,7 @@ func (c *Client) APIInfo() *APIInfoService { return &APIInfoService{c} }
 // this method never sends the Authorization header.
 //
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/apiinfo/version
-func (s *APIInfoService) Version(ctx context.Context) (string, error) {
+func (s APIInfoAPI) Version(ctx context.Context) (string, error) {
 	var version string
 	err := s.client.do(ctx, "apiinfo.version", []any{}, &version, false)
 	return version, err

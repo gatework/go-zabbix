@@ -4,8 +4,7 @@ A standard-library-only Go client for the [Zabbix 7.4 JSON-RPC API](https://www.
 Requires **Go 1.26 or later**. The module is `github.com/gatework/go-zabbix` and
 the imported package is `zabbix`.
 
-Version `v0.2.0` requires Go 1.26 and renames `User.TsProvisioned` to `User.TSProvisioned`. Version `v0.1.0` changed public contracts from earlier untagged snapshots.
-Existing callers should read [MIGRATION.md](MIGRATION.md) before updating.
+See the [migration table](MIGRATION.md) before updating.
 The [namespace matrix](docs/api-7.4-contracts.md)
 records the supported parameters, selectors and result shapes; the
 [mutation matrix](docs/api-7.4-mutations.md) records write contracts. Coverage concerns
@@ -82,7 +81,7 @@ Results preserve missing samples, observed peaks, staleness and truncation.
 Bind a physical port using its host and inbound/outbound item IDs; Zabbix
 `hostinterfaceid` describes an agent/SNMP connection endpoint.
 
-Native chart PNGs use a separate frontend session:
+Native chart PNGs use a separate frontend session.
 
 ```go
 webClient, err := zabbix.NewWebClient("https://monitor.example/zabbix/",
@@ -119,7 +118,9 @@ bounded context to revoke the session when finished. `LoginWithUserData` returns
 session details. API tokens use `WithAPIToken` or `SetAPIToken`; session IDs use
 `WithSessionToken` or `SetSessionToken`. Logout does not revoke an API token.
 
-A client is safe to share across goroutines. A request snapshots its credentials;
+Namespace accessors return small values such as `HostAPI` and `Metrics` that
+share the client. A client is safe to share across goroutines. A request
+snapshots its credentials and
 a late login or logout cannot overwrite newer authentication state. Local token
 setters and `ClearCredentials` do not revoke server sessions. Log out a live
 session before replacing it when revocation is required.
@@ -150,11 +151,19 @@ association where the operation allows it:
 
 ```go
 description := ""
-_, err := client.Host().Update(ctx, zabbix.HostUpdateParams{
+receipt, err := client.Host().Update(ctx, zabbix.HostUpdateParams{
     HostID: "10084",
     Description: &description,
     Tags: []zabbix.TagInput{},
 })
+if err != nil {
+    return err
+}
+id, ok := receipt.SingleID()
+if !ok {
+    return errors.New("expected one updated host")
+}
+fmt.Println(id)
 ```
 
 Nested inputs and ID references have their own types. The server still enforces
@@ -166,10 +175,15 @@ Ordinary items support HTTP agent configuration and preprocessing. Ordered
 the configured steps. See the [migration guide](MIGRATION.md#role-service-access-and-http-items)
 for partial updates, clearing lists and role service-access tags.
 
-Typed mutations check the result against the request, including ID multiplicity
-and operation-specific batch behavior. `Autoregistration.Update` returns only an
-error because its server receipt is boolean. A successful receipt does not replace
-a read-back when the application needs to verify persisted state.
+`IDReceipt.IDs()` and `FieldReceipt.Fields()` return owned copies. Typed writes
+check receipt correspondence including ID multiplicity. `Configuration().Import`
+and `Autoregistration().Update` return only an error.
+
+`HostInterface().ReplaceHostInterfaces` sends one full replacement. Omitted
+interfaces can be removed. Use `ReplaceVerified(ctx, params, expectedIDs)`
+to check the complete reviewed ID set and read back the result. The operation
+spans three RPCs. A readback failure preserves the receipt. Review the
+[recovery rules](MIGRATION.md#replacing-all-interfaces) before retrying.
 
 ## Errors and raw calls
 
@@ -206,7 +220,7 @@ output decoding. It does not apply typed namespace validation.
 
 ```sh
 make check
-bash scripts/integration.sh -v
+make integration
 ```
 
 Unit tests use local HTTP fixtures. The integration script requires Docker and

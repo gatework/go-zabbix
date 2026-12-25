@@ -2,12 +2,12 @@ package zabbix
 
 import "context"
 
-// SettingsService wraps the "settings" API namespace, a global singleton with only
+// SettingsAPI wraps the "settings" API namespace, a global singleton with only
 // get and update.
-type SettingsService struct{ client *Client }
+type SettingsAPI struct{ client *Client }
 
 // Settings returns the settings service.
-func (c *Client) Settings() *SettingsService { return &SettingsService{c} }
+func (c *Client) Settings() SettingsAPI { return SettingsAPI{c} }
 
 // Settings object (global GUI/frontend settings). This is a representative subset of
 // the full parameter list.
@@ -36,12 +36,12 @@ type Settings struct {
 
 // Get retrieves the global settings.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/settings/get
-func (s *SettingsService) Get(ctx context.Context) (*Settings, error) {
+func (s SettingsAPI) Get(ctx context.Context) (*Settings, error) {
 	return getSingleton[Settings](ctx, s.client, "settings.get")
 }
 
 // Update updates the global settings and returns the updated parameter names.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/settings/update
-func (s *SettingsService) Update(ctx context.Context, params SettingsUpdateParams) ([]string, error) {
+func (s SettingsAPI) Update(ctx context.Context, params SettingsUpdateParams) (FieldReceipt, error) {
 	return mutateFields(ctx, s.client, "settings.update", params)
 }

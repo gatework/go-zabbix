@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// ServiceService wraps the "service" API namespace.
-type ServiceService struct{ client *Client }
+// ServiceAPI wraps the "service" API namespace.
+type ServiceAPI struct{ client *Client }
 
 // Service provides access to the Zabbix service API.
-func (c *Client) Service() *ServiceService { return &ServiceService{c} }
+func (c *Client) Service() ServiceAPI { return ServiceAPI{c} }
 
 // Service object (Zabbix 7.x).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/service/object
@@ -73,7 +73,7 @@ type ServiceGetParams struct {
 
 // Get retrieves services matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/service/get
-func (s *ServiceService) Get(ctx context.Context, params ServiceGetParams) ([]Service, error) {
+func (s ServiceAPI) Get(ctx context.Context, params ServiceGetParams) ([]Service, error) {
 	return getList[Service](ctx, s.client, "service.get", params)
 }
 
@@ -94,26 +94,26 @@ type ServiceCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ServiceService) Count(ctx context.Context, params ServiceCountParams) (uint64, error) {
+func (s ServiceAPI) Count(ctx context.Context, params ServiceCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "service.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ServiceService) GetMap(ctx context.Context, params ServiceGetParams) (map[string]Service, error) {
+func (s ServiceAPI) GetMap(ctx context.Context, params ServiceGetParams) (map[string]Service, error) {
 	return getMap[Service](ctx, s.client, "service.get", params)
 }
 
 // Create creates services and returns the new service ids.
-func (s *ServiceService) Create(ctx context.Context, items ...ServiceCreateParams) ([]string, error) {
+func (s ServiceAPI) Create(ctx context.Context, items ...ServiceCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "service.create", "serviceids", items)
 }
 
 // Update updates services and returns the affected service ids.
-func (s *ServiceService) Update(ctx context.Context, items ...ServiceUpdateParams) ([]string, error) {
+func (s ServiceAPI) Update(ctx context.Context, items ...ServiceUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "service.update", "serviceids", items)
 }
 
 // Delete deletes services by id and returns the deleted service ids.
-func (s *ServiceService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s ServiceAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "service.delete", "serviceids", ids)
 }

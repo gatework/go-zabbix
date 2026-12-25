@@ -1,21 +1,24 @@
 package zabbix
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
-// ModuleService wraps the "module" API namespace.
-type ModuleService struct{ client *Client }
+// ModuleAPI wraps the "module" API namespace.
+type ModuleAPI struct{ client *Client }
 
 // Module returns the module service.
-func (c *Client) Module() *ModuleService { return &ModuleService{c} }
+func (c *Client) Module() ModuleAPI { return ModuleAPI{c} }
 
 // Module object (Zabbix 7.x frontend module).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/module/object
 type Module struct {
-	ModuleID     string `json:"moduleid,omitempty"`
-	ID           string `json:"id,omitempty"`
-	RelativePath string `json:"relative_path,omitempty"`
-	Status       string `json:"status,omitempty"`
-	Config       any    `json:"config,omitempty"`
+	ModuleID     string          `json:"moduleid,omitempty"`
+	ID           string          `json:"id,omitempty"`
+	RelativePath string          `json:"relative_path,omitempty"`
+	Status       string          `json:"status,omitempty"`
+	Config       json.RawMessage `json:"config,omitempty"`
 }
 
 // ModuleGetParams are the parameters for module.get.
@@ -37,7 +40,7 @@ type ModuleGetParams struct {
 
 // Get retrieves modules matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/module/get
-func (s *ModuleService) Get(ctx context.Context, params ModuleGetParams) ([]Module, error) {
+func (s ModuleAPI) Get(ctx context.Context, params ModuleGetParams) ([]Module, error) {
 	return getList[Module](ctx, s.client, "module.get", params)
 }
 
@@ -53,26 +56,26 @@ type ModuleCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ModuleService) Count(ctx context.Context, params ModuleCountParams) (uint64, error) {
+func (s ModuleAPI) Count(ctx context.Context, params ModuleCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "module.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ModuleService) GetMap(ctx context.Context, params ModuleGetParams) (map[string]Module, error) {
+func (s ModuleAPI) GetMap(ctx context.Context, params ModuleGetParams) (map[string]Module, error) {
 	return getMap[Module](ctx, s.client, "module.get", params)
 }
 
 // Create creates modules and returns the new module ids.
-func (s *ModuleService) Create(ctx context.Context, items ...ModuleCreateParams) ([]string, error) {
+func (s ModuleAPI) Create(ctx context.Context, items ...ModuleCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "module.create", "moduleids", items)
 }
 
 // Update updates modules and returns the affected module ids.
-func (s *ModuleService) Update(ctx context.Context, items ...ModuleUpdateParams) ([]string, error) {
+func (s ModuleAPI) Update(ctx context.Context, items ...ModuleUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "module.update", "moduleids", items)
 }
 
 // Delete deletes modules by id and returns the deleted module ids.
-func (s *ModuleService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s ModuleAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "module.delete", "moduleids", ids)
 }

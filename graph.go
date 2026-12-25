@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// GraphService wraps the "graph" API namespace.
-type GraphService struct{ client *Client }
+// GraphAPI wraps the "graph" API namespace.
+type GraphAPI struct{ client *Client }
 
 // Graph returns the graph service.
-func (c *Client) Graph() *GraphService { return &GraphService{c} }
+func (c *Client) Graph() GraphAPI { return GraphAPI{c} }
 
 // Graph object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graph/object
@@ -79,7 +79,7 @@ type GraphGetParams struct {
 
 // Get retrieves graphs matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graph/get
-func (s *GraphService) Get(ctx context.Context, params GraphGetParams) ([]Graph, error) {
+func (s GraphAPI) Get(ctx context.Context, params GraphGetParams) ([]Graph, error) {
 	return getList[Graph](ctx, s.client, "graph.get", params)
 }
 
@@ -101,29 +101,29 @@ type GraphCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *GraphService) Count(ctx context.Context, params GraphCountParams) (uint64, error) {
+func (s GraphAPI) Count(ctx context.Context, params GraphCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "graph.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *GraphService) GetMap(ctx context.Context, params GraphGetParams) (map[string]Graph, error) {
+func (s GraphAPI) GetMap(ctx context.Context, params GraphGetParams) (map[string]Graph, error) {
 	return getMap[Graph](ctx, s.client, "graph.get", params)
 }
 
 // Create creates graphs and returns the new graph ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graph/create
-func (s *GraphService) Create(ctx context.Context, graphs ...GraphCreateParams) ([]string, error) {
+func (s GraphAPI) Create(ctx context.Context, graphs ...GraphCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "graph.create", "graphids", graphs)
 }
 
 // Update updates graphs and returns the affected graph ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graph/update
-func (s *GraphService) Update(ctx context.Context, graphs ...GraphUpdateParams) ([]string, error) {
+func (s GraphAPI) Update(ctx context.Context, graphs ...GraphUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "graph.update", "graphids", graphs)
 }
 
 // Delete deletes graphs by id and returns the deleted graph ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graph/delete
-func (s *GraphService) Delete(ctx context.Context, graphIDs ...string) ([]string, error) {
+func (s GraphAPI) Delete(ctx context.Context, graphIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "graph.delete", "graphids", graphIDs)
 }

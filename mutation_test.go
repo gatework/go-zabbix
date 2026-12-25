@@ -17,7 +17,7 @@ func TestMutationRequiresAffectedIDs(t *testing.T) {
 			})
 			ids, err := c.HostGroup().Create(context.Background(), HostGroupCreateParams{Name: "fixture"})
 			var requestErr *RequestError
-			if err == nil || ids != nil || !errors.As(err, &requestErr) || requestErr.Method != "hostgroup.create" {
+			if err == nil || ids.IDs() != nil || !errors.As(err, &requestErr) || requestErr.Method != "hostgroup.create" {
 				t.Fatalf("malformed mutation result: ids=%v error=%v", ids, err)
 			}
 		})
@@ -66,7 +66,7 @@ func TestMutationPreservesLargeWireIDs(t *testing.T) {
 		return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"groupids":[%q]}}`, req.ID, id)
 	})
 	ids, err := c.HostGroup().Delete(context.Background(), id)
-	if err != nil || len(ids) != 1 || ids[0] != id {
+	if err != nil || ids.Len() != 1 || ids.IDs()[0] != id {
 		t.Fatalf("large wire ID = %v, error = %v", ids, err)
 	}
 }
@@ -104,7 +104,7 @@ func TestSingletonUpdateRequiresFieldsAndPreservesExplicitZero(t *testing.T) {
 		})
 	}
 	fields, err := c.Authentication().Update(context.Background(), AuthenticationUpdateParams{HTTPAuthEnabled: new(0)})
-	if err != nil || len(fields) != 1 || fields[0] != "http_auth_enabled" {
+	if err != nil || fields.Len() != 1 || fields.Fields()[0] != "http_auth_enabled" {
 		t.Fatalf("singleton updated fields = %v, error = %v", fields, err)
 	}
 }
@@ -117,7 +117,7 @@ func TestSingletonUpdateRejectsMalformedFields(t *testing.T) {
 			})
 			fields, err := c.Authentication().Update(context.Background(), AuthenticationUpdateParams{HTTPAuthEnabled: new(0)})
 			var requestErr *RequestError
-			if err == nil || fields != nil || !errors.As(err, &requestErr) {
+			if err == nil || fields.Fields() != nil || !errors.As(err, &requestErr) {
 				t.Fatalf("malformed updated fields = %v, error = %v", fields, err)
 			}
 		})
@@ -137,9 +137,9 @@ func TestEventAcknowledgePreservesZeroSeverityAndIndefiniteSuppression(t *testin
 	})
 	ids, err := c.Event().Acknowledge(context.Background(), EventAcknowledgeParams{
 		EventIDs: []string{"42"}, Action: AckActionChangeSeverity | AckActionSuppress,
-		Severity: new(0), SuppressUntil: new(int64(0)),
+		Severity: new(SeverityNotClassified), SuppressUntil: new(int64(0)),
 	})
-	if err != nil || len(ids) != 1 || ids[0] != "42" {
+	if err != nil || ids.Len() != 1 || ids.IDs()[0] != "42" {
 		t.Fatalf("acknowledged IDs = %v, error = %v", ids, err)
 	}
 }
@@ -158,7 +158,7 @@ func TestEventAcknowledgeNormalizesNumericIDsWithoutLosingPrecision(t *testing.T
 				return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"eventids":%s}}`, req.ID, tc.result)
 			})
 			ids, err := c.Event().Acknowledge(context.Background(), EventAcknowledgeParams{EventIDs: tc.want, Action: AckActionAcknowledge})
-			if err != nil || !slices.Equal(ids, tc.want) {
+			if err != nil || !slices.Equal(ids.IDs(), tc.want) {
 				t.Fatalf("acknowledged IDs = %v, want %v, error = %v", ids, tc.want, err)
 			}
 		})
@@ -173,7 +173,7 @@ func TestEventAcknowledgeRejectsMalformedNumericIDs(t *testing.T) {
 			})
 			ids, err := c.Event().Acknowledge(context.Background(), EventAcknowledgeParams{EventIDs: []string{"42"}, Action: AckActionAcknowledge})
 			var requestErr *RequestError
-			if err == nil || ids != nil || !errors.As(err, &requestErr) || requestErr.Method != "event.acknowledge" {
+			if err == nil || ids.IDs() != nil || !errors.As(err, &requestErr) || requestErr.Method != "event.acknowledge" {
 				t.Fatalf("malformed acknowledged IDs = %v, error = %v", ids, err)
 			}
 		})
@@ -186,7 +186,7 @@ func TestNumericMutationIDsRemainInvalidOutsideKnownMethods(t *testing.T) {
 	})
 	ids, err := c.HostGroup().Delete(context.Background(), "9007199254740993")
 	var requestErr *RequestError
-	if err == nil || ids != nil || !errors.As(err, &requestErr) || requestErr.Kind != ErrorKindDecode {
+	if err == nil || ids.IDs() != nil || !errors.As(err, &requestErr) || requestErr.Kind != ErrorKindDecode {
 		t.Fatalf("numeric IDs accepted outside known methods: %v, error = %v", ids, err)
 	}
 }
@@ -202,7 +202,7 @@ func TestEventAcknowledgeRejectsIncompleteOrConflictingActions(t *testing.T) {
 		"missing cause":               {Action: AckActionChangeToSymptom},
 		"missing message":             {Action: AckActionAddMessage},
 		"empty message":               {Action: AckActionAddMessage, Message: new("")},
-		"invalid severity":            {Action: AckActionChangeSeverity, Severity: new(6)},
+		"invalid severity":            {Action: AckActionChangeSeverity, Severity: new(Severity(6))},
 		"invalid cause":               {Action: AckActionChangeToSymptom, CauseEventID: new("0")},
 		"unexpected cause":            {Action: AckActionAcknowledge, CauseEventID: new("43")},
 		"conflicting acknowledgement": {Action: AckActionAcknowledge | AckActionUnacknowledge},
@@ -232,7 +232,7 @@ func TestHostInterfaceEmptyResultsAreOnlyAllowedForRemovalAndReplacement(t *test
 					}
 					return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":%s}`, req.ID, result)
 				})
-				var ids []string
+				var ids IDReceipt
 				var err error
 				switch operation {
 				case "massadd":
@@ -248,10 +248,10 @@ func TestHostInterfaceEmptyResultsAreOnlyAllowedForRemovalAndReplacement(t *test
 				}
 				wantSuccess := operation != "massadd" && result == `{"interfaceids":[]}`
 				if wantSuccess {
-					if err != nil || ids == nil || len(ids) != 0 {
+					if err != nil || ids.IDs() == nil || ids.Len() != 0 {
 						t.Fatalf("empty affected IDs = %#v, error = %v", ids, err)
 					}
-				} else if err == nil || ids != nil {
+				} else if err == nil || ids.IDs() != nil {
 					t.Fatalf("malformed affected IDs accepted: %#v, error = %v", ids, err)
 				}
 			})
@@ -268,7 +268,7 @@ func TestHostInterfaceMassAddDoesNotAcceptMalformedNestedResults(t *testing.T) {
 			ids, err := c.HostInterface().MassAdd(context.Background(), HostInterfaceMassAddParams{
 				Hosts: []HostRef{{HostID: "1"}}, Interfaces: []HostInterfaceInput{{Type: 1, Main: 1, UseIP: 1, IP: "192.0.2.1", Port: "10050"}},
 			})
-			if err == nil || ids != nil {
+			if err == nil || ids.IDs() != nil {
 				t.Fatalf("malformed nested IDs accepted: %#v, error = %v", ids, err)
 			}
 		})
@@ -287,7 +287,7 @@ func TestHostUpdateSendsOnlyRequestedChanges(t *testing.T) {
 		return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"hostids":["42"]}}`, req.ID)
 	})
 	ids, err := c.Host().Update(context.Background(), HostUpdateParams{HostID: "42", Description: new(""), Status: new(0), Tags: []TagInput{}})
-	if err != nil || len(ids) != 1 || ids[0] != "42" {
+	if err != nil || ids.Len() != 1 || ids.IDs()[0] != "42" {
 		t.Fatalf("updated host IDs = %v, error = %v", ids, err)
 	}
 }
@@ -300,7 +300,7 @@ func TestItemPrototypeDeleteDecodesPrototypeIDs(t *testing.T) {
 		return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"prototypeids":["12"]}}`, req.ID)
 	})
 	ids, err := c.ItemPrototype().Delete(context.Background(), "12")
-	if err != nil || len(ids) != 1 || ids[0] != "12" {
+	if err != nil || ids.Len() != 1 || ids.IDs()[0] != "12" {
 		t.Fatalf("prototype IDs = %v, error = %v", ids, err)
 	}
 }
@@ -310,7 +310,7 @@ func TestDiscoveryRuleDeleteDecodesRuleIDs(t *testing.T) {
 		return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"ruleids":["12"]}}`, req.ID)
 	})
 	ids, err := c.DiscoveryRule().Delete(context.Background(), "12")
-	if err != nil || len(ids) != 1 || ids[0] != "12" {
+	if err != nil || ids.Len() != 1 || ids.IDs()[0] != "12" {
 		t.Fatalf("discovery rule IDs = %v, error = %v", ids, err)
 	}
 }
@@ -325,7 +325,7 @@ func TestHostInterfaceMassAddAcceptsDocumentedAndServerResult(t *testing.T) {
 				Hosts:      []HostRef{{HostID: "1"}},
 				Interfaces: []HostInterfaceInput{{Type: 1, Main: 1, UseIP: 1, IP: "127.0.0.1", Port: "10050"}},
 			})
-			if err != nil || len(ids) != 1 || ids[0] != "12" {
+			if err != nil || ids.Len() != 1 || ids.IDs()[0] != "12" {
 				t.Fatalf("interface IDs = %v, error = %v", ids, err)
 			}
 		})

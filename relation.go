@@ -37,6 +37,9 @@ func (o *SelectedObject[T]) UnmarshalJSON(data []byte) error {
 // MarshalJSON preserves whether the association was selected, empty or populated.
 func (o SelectedObject[T]) MarshalJSON() ([]byte, error) {
 	if o.Value != nil {
+		if !o.Present {
+			return nil, errors.New("unselected object contains a value")
+		}
 		return json.Marshal(o.Value)
 	}
 	if o.Present {

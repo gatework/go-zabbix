@@ -1,0 +1,12 @@
+{
+  "history": [
+    {"itemid":9007199254740993, "clock":3600, "ns":123, "value":"125"},
+    {"itemid":9007199254740993, "clock":3500, "ns":0, "value":"0"}
+  ],
+  "log": [
+    {"itemid":9007199254740993, "clock":3600, "ns":0, "value":"link changed", "source":"test", "severity":2, "logeventid":9007199254740995, "timestamp":3597}
+  ],
+  "trend": [
+    {"itemid":9007199254740993, "clock":"3600", "num":2, "min_value":0, "avg_value":62.5, "max_value":125}
+  ]
+}

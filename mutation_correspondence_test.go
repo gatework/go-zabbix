@@ -24,7 +24,7 @@ func TestMutationResponseCorrespondsToRequest(t *testing.T) {
 				c := responseServer(t, func(req rpcRequest) string {
 					return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"groupids":%s}}`, req.ID, tc.result)
 				})
-				var ids []string
+				var ids IDReceipt
 				var err error
 				switch operation {
 				case "create":
@@ -35,13 +35,13 @@ func TestMutationResponseCorrespondsToRequest(t *testing.T) {
 					ids, err = c.HostGroup().Delete(t.Context(), "1", "2")
 				}
 				if tc.valid {
-					if err != nil || len(ids) != 2 {
+					if err != nil || ids.Len() != 2 {
 						t.Fatalf("valid response rejected: ids=%v err=%v", ids, err)
 					}
 					return
 				}
 				var requestErr *RequestError
-				if ids != nil || !errors.As(err, &requestErr) || requestErr.Kind != ErrorKindProtocol {
+				if ids.IDs() != nil || !errors.As(err, &requestErr) || requestErr.Kind != ErrorKindProtocol {
 					t.Fatalf("mismatched response accepted: ids=%v err=%v", ids, err)
 				}
 			})
@@ -62,11 +62,11 @@ func TestMutationPreservesLegitimateRepeatedIDs(t *testing.T) {
 			c := responseServer(t, func(req rpcRequest) string {
 				return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"%s":["001","1"]}}`, req.ID, key)
 			})
-			var ids []string
+			var ids IDReceipt
 			var err error
 			switch method {
 			case "task.create":
-				p := TaskCreateParams{Type: 6, Request: map[string]string{"itemid": "42"}}
+				p := TaskCreateParams{Request: CheckNowRequest{ItemID: "42"}}
 				ids, err = c.Task().Create(t.Context(), p, p)
 			case "hostinterface.update":
 				p := HostInterfaceUpdateParams{InterfaceID: "1"}
@@ -76,7 +76,7 @@ func TestMutationPreservesLegitimateRepeatedIDs(t *testing.T) {
 			case "event.acknowledge":
 				ids, err = c.Event().Acknowledge(t.Context(), EventAcknowledgeParams{EventIDs: []string{"001", "1", "1"}})
 			}
-			if err != nil || !slices.Equal(ids, []string{"001", "1"}) {
+			if err != nil || !slices.Equal(ids.IDs(), []string{"001", "1"}) {
 				t.Fatalf("legitimate repeated IDs = %v, error = %v", ids, err)
 			}
 		})
@@ -94,7 +94,7 @@ func TestNumericMutationIDContracts(t *testing.T) {
 				c := responseServer(t, func(req rpcRequest) string {
 					return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"%s":%s}}`, req.ID, key, result)
 				})
-				var ids []string
+				var ids IDReceipt
 				var err error
 				if method == "mfa.delete" {
 					ids, err = c.MFA().Delete(t.Context(), "9007199254740993")
@@ -104,10 +104,10 @@ func TestNumericMutationIDContracts(t *testing.T) {
 					})
 				}
 				valid := result == `[9007199254740993]` || result == `["9007199254740993"]`
-				if valid && (err != nil || !slices.Equal(ids, []string{"9007199254740993"})) {
+				if valid && (err != nil || !slices.Equal(ids.IDs(), []string{"9007199254740993"})) {
 					t.Fatalf("valid numeric ID lost: ids=%v err=%v", ids, err)
 				}
-				if !valid && (err == nil || ids != nil) {
+				if !valid && (err == nil || ids.IDs() != nil) {
 					t.Fatalf("invalid numeric ID accepted: ids=%v err=%v", ids, err)
 				}
 			})
@@ -122,7 +122,7 @@ func TestSingletonResponseCorrespondsToSubmittedFields(t *testing.T) {
 				return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":%s}`, req.ID, result)
 			})
 			fields, err := c.Authentication().Update(t.Context(), AuthenticationUpdateParams{HTTPAuthEnabled: new(0)})
-			if err == nil || fields != nil {
+			if err == nil || fields.Fields() != nil {
 				t.Fatalf("incorrect updated fields accepted: %v, %v", fields, err)
 			}
 		})
@@ -169,7 +169,7 @@ func TestAutoregistrationUpdateRejectsInvalidReceipt(t *testing.T) {
 func TestSpecialMutationResponseCorrespondence(t *testing.T) {
 	for _, tc := range []struct {
 		name, key, result string
-		call              func(*Client) ([]string, error)
+		call              func(*Client) (IDReceipt, error)
 		valid             bool
 	}{
 		{"massadd product", "interfaceids", `["10","11","12","13"]`, addFixtureInterfaces, true},
@@ -199,42 +199,42 @@ func TestSpecialMutationResponseCorrespondence(t *testing.T) {
 				return
 			}
 			var requestErr *RequestError
-			if ids != nil || !errors.As(err, &requestErr) || requestErr.Kind != ErrorKindProtocol {
+			if ids.IDs() != nil || !errors.As(err, &requestErr) || requestErr.Kind != ErrorKindProtocol {
 				t.Fatalf("incorrect receipt accepted: ids=%v err=%v", ids, err)
 			}
 		})
 	}
 }
 
-func addFixtureInterfaces(c *Client) ([]string, error) {
+func addFixtureInterfaces(c *Client) (IDReceipt, error) {
 	item := HostInterfaceInput{Type: 1, Main: 0, UseIP: 1, IP: "192.0.2.1", Port: "10050"}
 	return c.HostInterface().MassAdd(context.Background(), HostInterfaceMassAddParams{
 		Hosts: []HostRef{{HostID: "1"}, {HostID: "2"}}, Interfaces: []HostInterfaceInput{item, item},
 	})
 }
 
-func removeFixtureInterfaces(c *Client) ([]string, error) {
+func removeFixtureInterfaces(c *Client) (IDReceipt, error) {
 	return c.HostInterface().MassRemove(context.Background(), HostInterfaceMassRemoveParams{
 		HostIDs: []string{"1"}, Interfaces: []HostInterfaceMatchInput{{IP: "192.0.2.1", Port: "10050"}},
 	})
 }
 
-func replaceFixtureInterfaces(c *Client) ([]string, error) {
+func replaceFixtureInterfaces(c *Client) (IDReceipt, error) {
 	return c.HostInterface().ReplaceHostInterfaces(context.Background(), HostInterfaceReplaceParams{
 		HostID: "1", Interfaces: []HostInterfaceUpdateInput{
 			{InterfaceID: new("41")},
-			{Type: new(1), Main: new(0), UseIP: new(1), IP: new("192.0.2.1"), DNS: new(""), Port: new("10050")},
+			{Type: new(InterfaceTypeAgent), Main: new(0), UseIP: new(1), IP: new("192.0.2.1"), DNS: new(""), Port: new("10050")},
 			{InterfaceID: new("41")},
-			{Type: new(1), Main: new(0), UseIP: new(1), IP: new("192.0.2.2"), DNS: new(""), Port: new("10050")},
+			{Type: new(InterfaceTypeAgent), Main: new(0), UseIP: new(1), IP: new("192.0.2.2"), DNS: new(""), Port: new("10050")},
 		},
 	})
 }
 
-func createFixtureTasks(c *Client) ([]string, error) {
-	p := TaskCreateParams{Type: 6, Request: map[string]string{"itemid": "42"}}
+func createFixtureTasks(c *Client) (IDReceipt, error) {
+	p := TaskCreateParams{Request: CheckNowRequest{ItemID: "42"}}
 	return c.Task().Create(context.Background(), p, p)
 }
 
-func acknowledgeFixtureEvents(c *Client) ([]string, error) {
+func acknowledgeFixtureEvents(c *Client) (IDReceipt, error) {
 	return c.Event().Acknowledge(context.Background(), EventAcknowledgeParams{EventIDs: []string{"42", "43", "42"}})
 }

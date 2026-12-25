@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// ProblemService wraps the "problem" API namespace.
-type ProblemService struct{ client *Client }
+// ProblemAPI wraps the "problem" API namespace.
+type ProblemAPI struct{ client *Client }
 
 // Problem returns the problem service.
-func (c *Client) Problem() *ProblemService { return &ProblemService{c} }
+func (c *Client) Problem() ProblemAPI { return ProblemAPI{c} }
 
 // Problem object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/problem/object
@@ -53,7 +53,7 @@ type ProblemGetParams struct {
 	ObjectIDs              []string       `json:"objectids,omitzero"`
 	Source                 *int           `json:"source,omitempty"`
 	Object                 *int           `json:"object,omitempty"`
-	Severities             []int          `json:"severities,omitzero"`
+	Severities             []Severity     `json:"severities,omitzero"`
 	Tags                   []TagFilter    `json:"tags,omitzero"`
 	EvalType               int            `json:"evaltype,omitempty"`
 	Recent                 *bool          `json:"recent,omitempty"`
@@ -75,7 +75,7 @@ type SuppressionData struct {
 
 // Get retrieves problems matching params. Note the problem API is read-only.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/problem/get
-func (s *ProblemService) Get(ctx context.Context, params ProblemGetParams) ([]Problem, error) {
+func (s ProblemAPI) Get(ctx context.Context, params ProblemGetParams) ([]Problem, error) {
 	return getList[Problem](ctx, s.client, "problem.get", params)
 }
 
@@ -94,7 +94,7 @@ type ProblemCountParams struct {
 	ObjectIDs              []string       `json:"objectids,omitzero"`
 	Source                 *int           `json:"source,omitempty"`
 	Object                 *int           `json:"object,omitempty"`
-	Severities             []int          `json:"severities,omitzero"`
+	Severities             []Severity     `json:"severities,omitzero"`
 	Tags                   []TagFilter    `json:"tags,omitzero"`
 	EvalType               int            `json:"evaltype,omitempty"`
 	Recent                 *bool          `json:"recent,omitempty"`
@@ -105,11 +105,11 @@ type ProblemCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ProblemService) Count(ctx context.Context, params ProblemCountParams) (uint64, error) {
+func (s ProblemAPI) Count(ctx context.Context, params ProblemCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "problem.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ProblemService) GetMap(ctx context.Context, params ProblemGetParams) (map[string]Problem, error) {
+func (s ProblemAPI) GetMap(ctx context.Context, params ProblemGetParams) (map[string]Problem, error) {
 	return getMap[Problem](ctx, s.client, "problem.get", params)
 }

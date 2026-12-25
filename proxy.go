@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// ProxyService wraps the "proxy" API namespace.
-type ProxyService struct{ client *Client }
+// ProxyAPI wraps the "proxy" API namespace.
+type ProxyAPI struct{ client *Client }
 
 // Proxy returns the proxy service.
-func (c *Client) Proxy() *ProxyService { return &ProxyService{c} }
+func (c *Client) Proxy() ProxyAPI { return ProxyAPI{c} }
 
 // Proxy object (Zabbix 7.0+).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxy/object
@@ -75,7 +75,7 @@ type ProxyGetParams struct {
 
 // Get retrieves proxies matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxy/get
-func (s *ProxyService) Get(ctx context.Context, params ProxyGetParams) ([]Proxy, error) {
+func (s ProxyAPI) Get(ctx context.Context, params ProxyGetParams) ([]Proxy, error) {
 	return getList[Proxy](ctx, s.client, "proxy.get", params)
 }
 
@@ -93,29 +93,29 @@ type ProxyCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ProxyService) Count(ctx context.Context, params ProxyCountParams) (uint64, error) {
+func (s ProxyAPI) Count(ctx context.Context, params ProxyCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "proxy.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ProxyService) GetMap(ctx context.Context, params ProxyGetParams) (map[string]Proxy, error) {
+func (s ProxyAPI) GetMap(ctx context.Context, params ProxyGetParams) (map[string]Proxy, error) {
 	return getMap[Proxy](ctx, s.client, "proxy.get", params)
 }
 
 // Create creates proxies and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxy/create
-func (s *ProxyService) Create(ctx context.Context, proxies ...ProxyCreateParams) ([]string, error) {
+func (s ProxyAPI) Create(ctx context.Context, proxies ...ProxyCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "proxy.create", "proxyids", proxies)
 }
 
 // Update updates proxies and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxy/update
-func (s *ProxyService) Update(ctx context.Context, proxies ...ProxyUpdateParams) ([]string, error) {
+func (s ProxyAPI) Update(ctx context.Context, proxies ...ProxyUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "proxy.update", "proxyids", proxies)
 }
 
 // Delete deletes proxies by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxy/delete
-func (s *ProxyService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s ProxyAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "proxy.delete", "proxyids", ids)
 }

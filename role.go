@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 )
 
-// RoleService wraps the "role" API namespace.
-type RoleService struct{ client *Client }
+// RoleAPI wraps the "role" API namespace.
+type RoleAPI struct{ client *Client }
 
 // Role returns the role service.
-func (c *Client) Role() *RoleService { return &RoleService{c} }
+func (c *Client) Role() RoleAPI { return RoleAPI{c} }
 
 // Role object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/object
@@ -83,7 +83,7 @@ type RoleGetParams struct {
 
 // Get retrieves roles matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/get
-func (s *RoleService) Get(ctx context.Context, params RoleGetParams) ([]Role, error) {
+func (s RoleAPI) Get(ctx context.Context, params RoleGetParams) ([]Role, error) {
 	return getList[Role](ctx, s.client, "role.get", params)
 }
 
@@ -100,29 +100,29 @@ type RoleCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *RoleService) Count(ctx context.Context, params RoleCountParams) (uint64, error) {
+func (s RoleAPI) Count(ctx context.Context, params RoleCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "role.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *RoleService) GetMap(ctx context.Context, params RoleGetParams) (map[string]Role, error) {
+func (s RoleAPI) GetMap(ctx context.Context, params RoleGetParams) (map[string]Role, error) {
 	return getMap[Role](ctx, s.client, "role.get", params)
 }
 
 // Create creates roles and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/create
-func (s *RoleService) Create(ctx context.Context, items ...RoleCreateParams) ([]string, error) {
+func (s RoleAPI) Create(ctx context.Context, items ...RoleCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "role.create", "roleids", items)
 }
 
 // Update updates roles and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/update
-func (s *RoleService) Update(ctx context.Context, items ...RoleUpdateParams) ([]string, error) {
+func (s RoleAPI) Update(ctx context.Context, items ...RoleUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "role.update", "roleids", items)
 }
 
 // Delete deletes roles by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/delete
-func (s *RoleService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s RoleAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "role.delete", "roleids", ids)
 }

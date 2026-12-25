@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// HistoryService wraps the "history" API namespace.
-type HistoryService struct{ client *Client }
+// HistoryAPI wraps the "history" API namespace.
+type HistoryAPI struct{ client *Client }
 
 // History returns the history service.
-func (c *Client) History() *HistoryService { return &HistoryService{c} }
+func (c *Client) History() HistoryAPI { return HistoryAPI{c} }
 
 // HistoryValue is a single historical value. Because Zabbix stores values of
 // several types (float, unsigned int, string, text, log) the Value is kept as a
@@ -43,7 +43,7 @@ type HistoryGetParams struct {
 	SortOrder              []string       `json:"sortorder,omitzero"`
 	Limit                  int            `json:"limit,omitempty"`
 	Editable               bool           `json:"editable,omitempty"`
-	History                *int           `json:"history,omitempty"`
+	History                *ItemValueType `json:"history,omitempty"`
 	ItemIDs                []string       `json:"itemids,omitzero"`
 	HostIDs                []string       `json:"hostids,omitzero"`
 	TimeFrom               *int64         `json:"time_from,omitempty"`
@@ -52,8 +52,8 @@ type HistoryGetParams struct {
 
 // Get retrieves historical values matching params. The history API is read-only.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/history/get
-func (s *HistoryService) Get(ctx context.Context, params HistoryGetParams) ([]HistoryValue, error) {
-	return getList[HistoryValue](ctx, s.client, "history.get", params)
+func (s HistoryAPI) Get(ctx context.Context, params HistoryGetParams) ([]HistoryValue, error) {
+	return getListWithDecoder(ctx, s.client, "history.get", params, decodeHistoryValues)
 }
 
 // HistoryCountParams contains the filters for history.get counts.
@@ -65,7 +65,7 @@ type HistoryCountParams struct {
 	StartSearch            bool           `json:"startSearch,omitempty"`
 	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
 	Editable               bool           `json:"editable,omitempty"`
-	History                *int           `json:"history,omitempty"`
+	History                *ItemValueType `json:"history,omitempty"`
 	ItemIDs                []string       `json:"itemids,omitzero"`
 	HostIDs                []string       `json:"hostids,omitzero"`
 	TimeFrom               *int64         `json:"time_from,omitempty"`
@@ -73,6 +73,6 @@ type HistoryCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *HistoryService) Count(ctx context.Context, params HistoryCountParams) (uint64, error) {
+func (s HistoryAPI) Count(ctx context.Context, params HistoryCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "history.get", params)
 }

@@ -7,11 +7,11 @@ import (
 	"errors"
 )
 
-// HostService wraps the "host" API namespace.
-type HostService struct{ client *Client }
+// HostAPI wraps the "host" API namespace.
+type HostAPI struct{ client *Client }
 
 // Host returns the host service.
-func (c *Client) Host() *HostService { return &HostService{c} }
+func (c *Client) Host() HostAPI { return HostAPI{c} }
 
 // Host object (Zabbix 7.x).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/object
@@ -199,7 +199,7 @@ type HostGetParams struct {
 
 // Get retrieves hosts matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/get
-func (s *HostService) Get(ctx context.Context, params HostGetParams) ([]Host, error) {
+func (s HostAPI) Get(ctx context.Context, params HostGetParams) ([]Host, error) {
 	return getList[Host](ctx, s.client, "host.get", params)
 }
 
@@ -227,29 +227,29 @@ type HostCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *HostService) Count(ctx context.Context, params HostCountParams) (uint64, error) {
+func (s HostAPI) Count(ctx context.Context, params HostCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "host.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *HostService) GetMap(ctx context.Context, params HostGetParams) (map[string]Host, error) {
+func (s HostAPI) GetMap(ctx context.Context, params HostGetParams) (map[string]Host, error) {
 	return getMap[Host](ctx, s.client, "host.get", params)
 }
 
 // Create creates hosts and returns the new host ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/create
-func (s *HostService) Create(ctx context.Context, hosts ...HostCreateParams) ([]string, error) {
+func (s HostAPI) Create(ctx context.Context, hosts ...HostCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "host.create", "hostids", hosts)
 }
 
 // Update updates hosts and returns the affected host ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/update
-func (s *HostService) Update(ctx context.Context, hosts ...HostUpdateParams) ([]string, error) {
+func (s HostAPI) Update(ctx context.Context, hosts ...HostUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "host.update", "hostids", hosts)
 }
 
 // Delete deletes hosts by id and returns the deleted host ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/delete
-func (s *HostService) Delete(ctx context.Context, hostIDs ...string) ([]string, error) {
+func (s HostAPI) Delete(ctx context.Context, hostIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "host.delete", "hostids", hostIDs)
 }

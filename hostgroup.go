@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// HostGroupService wraps the "hostgroup" API namespace.
-type HostGroupService struct{ client *Client }
+// HostGroupAPI wraps the "hostgroup" API namespace.
+type HostGroupAPI struct{ client *Client }
 
 // HostGroup returns the host group service.
-func (c *Client) HostGroup() *HostGroupService { return &HostGroupService{c} }
+func (c *Client) HostGroup() HostGroupAPI { return HostGroupAPI{c} }
 
 // HostGroup object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostgroup/object
@@ -47,7 +47,7 @@ type HostGroupGetParams struct {
 
 // Get retrieves host groups matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostgroup/get
-func (s *HostGroupService) Get(ctx context.Context, params HostGroupGetParams) ([]HostGroup, error) {
+func (s HostGroupAPI) Get(ctx context.Context, params HostGroupGetParams) ([]HostGroup, error) {
 	return getList[HostGroup](ctx, s.client, "hostgroup.get", params)
 }
 
@@ -72,29 +72,29 @@ type HostGroupCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *HostGroupService) Count(ctx context.Context, params HostGroupCountParams) (uint64, error) {
+func (s HostGroupAPI) Count(ctx context.Context, params HostGroupCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "hostgroup.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *HostGroupService) GetMap(ctx context.Context, params HostGroupGetParams) (map[string]HostGroup, error) {
+func (s HostGroupAPI) GetMap(ctx context.Context, params HostGroupGetParams) (map[string]HostGroup, error) {
 	return getMap[HostGroup](ctx, s.client, "hostgroup.get", params)
 }
 
 // Create creates host groups and returns the new group ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostgroup/create
-func (s *HostGroupService) Create(ctx context.Context, groups ...HostGroupCreateParams) ([]string, error) {
+func (s HostGroupAPI) Create(ctx context.Context, groups ...HostGroupCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "hostgroup.create", "groupids", groups)
 }
 
 // Update updates host groups and returns the affected group ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostgroup/update
-func (s *HostGroupService) Update(ctx context.Context, groups ...HostGroupUpdateParams) ([]string, error) {
+func (s HostGroupAPI) Update(ctx context.Context, groups ...HostGroupUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "hostgroup.update", "groupids", groups)
 }
 
 // Delete deletes host groups by id and returns the deleted group ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostgroup/delete
-func (s *HostGroupService) Delete(ctx context.Context, groupIDs ...string) ([]string, error) {
+func (s HostGroupAPI) Delete(ctx context.Context, groupIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "hostgroup.delete", "groupids", groupIDs)
 }

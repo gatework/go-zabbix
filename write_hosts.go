@@ -266,7 +266,7 @@ type HostCreateParams struct {
 	Description    *string              `json:"description,omitempty"`
 	Status         *int                 `json:"status,omitempty"`
 	InventoryMode  *int                 `json:"inventory_mode,omitempty"`
-	MonitoredBy    *int                 `json:"monitored_by,omitempty"`
+	MonitoredBy    *MonitoredBy         `json:"monitored_by,omitempty"`
 	ProxyID        *string              `json:"proxyid,omitempty"`
 	ProxyGroupID   *string              `json:"proxy_groupid,omitempty"`
 	TLSConnect     *int                 `json:"tls_connect,omitempty"`
@@ -318,13 +318,7 @@ func (p HostCreateParams) validate() error {
 			return err
 		}
 	}
-	if p.MonitoredBy != nil && *p.MonitoredBy == 1 && (p.ProxyID == nil || *p.ProxyID == "") {
-		return ValidationError("proxyid is required when monitored_by is proxy")
-	}
-	if p.MonitoredBy != nil && *p.MonitoredBy == 2 && (p.ProxyGroupID == nil || *p.ProxyGroupID == "") {
-		return ValidationError("proxy_groupid is required when monitored_by is proxy group")
-	}
-	return nil
+	return validateMonitoring(p.MonitoredBy, p.ProxyID, p.ProxyGroupID, true)
 }
 
 // HostUpdateParams contains writable Zabbix 7.4 fields.
@@ -336,7 +330,7 @@ type HostUpdateParams struct {
 	Description    *string                    `json:"description,omitempty"`
 	Status         *int                       `json:"status,omitempty"`
 	InventoryMode  *int                       `json:"inventory_mode,omitempty"`
-	MonitoredBy    *int                       `json:"monitored_by,omitempty"`
+	MonitoredBy    *MonitoredBy               `json:"monitored_by,omitempty"`
 	ProxyID        *string                    `json:"proxyid,omitempty"`
 	ProxyGroupID   *string                    `json:"proxy_groupid,omitempty"`
 	TLSConnect     *int                       `json:"tls_connect,omitempty"`
@@ -391,7 +385,7 @@ func (p HostUpdateParams) validate() error {
 			return err
 		}
 	}
-	return nil
+	return validateMonitoring(p.MonitoredBy, p.ProxyID, p.ProxyGroupID, false)
 }
 
 func (p HostUpdateParams) writeID() string { return p.HostID }
@@ -526,3 +520,32 @@ func (p ProxyGroupUpdateParams) validate() error {
 }
 
 func (p ProxyGroupUpdateParams) writeID() string { return p.ProxyGroupID }
+
+// On update the stored assignment can supply a missing collector ID. A zero
+// explicitly clears a stale association when switching to another collector.
+func validateMonitoring(by *MonitoredBy, proxy, group *string, create bool) error {
+	if by != nil && !by.Valid() {
+		return ValidationError("unknown monitoring assignment")
+	}
+	if err := validateCollectorID(by, MonitoredByProxy, proxy, "proxyid", create); err != nil {
+		return err
+	}
+	return validateCollectorID(by, MonitoredByProxyGroup, group, "proxy_groupid", create)
+}
+
+func validateCollectorID(by *MonitoredBy, kind MonitoredBy, id *string, field string, create bool) error {
+	selected := by != nil && *by == kind
+	if id == nil {
+		if selected && create {
+			return ValidationError(field + " is required for the selected collector")
+		}
+		return nil
+	}
+	if *id == "0" && !selected {
+		return nil
+	}
+	if !selected && (create || by != nil) {
+		return ValidationError(field + " does not match the selected collector")
+	}
+	return requireWriteID(*id, field)
+}

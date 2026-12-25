@@ -4,11 +4,11 @@ import (
 	"context"
 )
 
-// HostInterfaceService wraps the "hostinterface" API namespace.
-type HostInterfaceService struct{ client *Client }
+// HostInterfaceAPI wraps the "hostinterface" API namespace.
+type HostInterfaceAPI struct{ client *Client }
 
 // HostInterface returns the hostinterface service.
-func (c *Client) HostInterface() *HostInterfaceService { return &HostInterfaceService{c} }
+func (c *Client) HostInterface() HostInterfaceAPI { return HostInterfaceAPI{c} }
 
 // HostInterfaceGetParams are the parameters for hostinterface.get.
 // HostInterfaceGetParams queries the list form of hostinterface.get.
@@ -35,7 +35,7 @@ type HostInterfaceGetParams struct {
 
 // Get retrieves host interfaces matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/get
-func (s *HostInterfaceService) Get(ctx context.Context, params HostInterfaceGetParams) ([]HostInterface, error) {
+func (s HostInterfaceAPI) Get(ctx context.Context, params HostInterfaceGetParams) ([]HostInterface, error) {
 	return getList[HostInterface](ctx, s.client, "hostinterface.get", params)
 }
 
@@ -55,30 +55,30 @@ type HostInterfaceCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *HostInterfaceService) Count(ctx context.Context, params HostInterfaceCountParams) (uint64, error) {
+func (s HostInterfaceAPI) Count(ctx context.Context, params HostInterfaceCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "hostinterface.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *HostInterfaceService) GetMap(ctx context.Context, params HostInterfaceGetParams) (map[string]HostInterface, error) {
+func (s HostInterfaceAPI) GetMap(ctx context.Context, params HostInterfaceGetParams) (map[string]HostInterface, error) {
 	return getMap[HostInterface](ctx, s.client, "hostinterface.get", params)
 }
 
 // Create creates host interfaces and returns the new interface ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/create
-func (s *HostInterfaceService) Create(ctx context.Context, interfaces ...HostInterfaceCreateParams) ([]string, error) {
+func (s HostInterfaceAPI) Create(ctx context.Context, interfaces ...HostInterfaceCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "hostinterface.create", "interfaceids", interfaces)
 }
 
 // Update updates host interfaces and returns the affected interface ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/update
-func (s *HostInterfaceService) Update(ctx context.Context, interfaces ...HostInterfaceUpdateParams) ([]string, error) {
+func (s HostInterfaceAPI) Update(ctx context.Context, interfaces ...HostInterfaceUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "hostinterface.update", "interfaceids", interfaces)
 }
 
 // Delete deletes host interfaces by id and returns the deleted interface ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/delete
-func (s *HostInterfaceService) Delete(ctx context.Context, interfaceIDs ...string) ([]string, error) {
+func (s HostInterfaceAPI) Delete(ctx context.Context, interfaceIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "hostinterface.delete", "interfaceids", interfaceIDs)
 }
 
@@ -107,7 +107,7 @@ func (p HostInterfaceMassAddParams) validate() error {
 
 // MassAdd adds interfaces to the given hosts and returns the new interface ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/massadd
-func (s *HostInterfaceService) MassAdd(ctx context.Context, params HostInterfaceMassAddParams) ([]string, error) {
+func (s HostInterfaceAPI) MassAdd(ctx context.Context, params HostInterfaceMassAddParams) (IDReceipt, error) {
 	return mutateObjectIDs(ctx, s.client, "hostinterface.massadd", "interfaceids", params, false)
 }
 
@@ -137,13 +137,13 @@ func (p HostInterfaceMassRemoveParams) validate() error {
 // MassRemove removes the given interfaces from the hosts and returns the
 // affected interface ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/massremove
-func (s *HostInterfaceService) MassRemove(ctx context.Context, params HostInterfaceMassRemoveParams) ([]string, error) {
+func (s HostInterfaceAPI) MassRemove(ctx context.Context, params HostInterfaceMassRemoveParams) (IDReceipt, error) {
 	return mutateObjectIDs(ctx, s.client, "hostinterface.massremove", "interfaceids", params, true)
 }
 
 // ReplaceHostInterfaces replaces all interfaces on a host with the given set and
 // returns the resulting interface ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/replacehostinterfaces
-func (s *HostInterfaceService) ReplaceHostInterfaces(ctx context.Context, params HostInterfaceReplaceParams) ([]string, error) {
+func (s HostInterfaceAPI) ReplaceHostInterfaces(ctx context.Context, params HostInterfaceReplaceParams) (IDReceipt, error) {
 	return mutateObjectIDs(ctx, s.client, "hostinterface.replacehostinterfaces", "interfaceids", params, true)
 }

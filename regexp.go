@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// RegexpService wraps the "regexp" API namespace (global regular expressions).
-type RegexpService struct{ client *Client }
+// RegexpAPI wraps the "regexp" API namespace (global regular expressions).
+type RegexpAPI struct{ client *Client }
 
 // Regexp returns the regexp service.
-func (c *Client) Regexp() *RegexpService { return &RegexpService{c} }
+func (c *Client) Regexp() RegexpAPI { return RegexpAPI{c} }
 
 // Regexp is a global regular expression (Zabbix 7.0+).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/regexp/object
@@ -49,7 +49,7 @@ type RegexpGetParams struct {
 
 // Get retrieves global regular expressions matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/regexp/get
-func (s *RegexpService) Get(ctx context.Context, params RegexpGetParams) ([]Regexp, error) {
+func (s RegexpAPI) Get(ctx context.Context, params RegexpGetParams) ([]Regexp, error) {
 	return getList[Regexp](ctx, s.client, "regexp.get", params)
 }
 
@@ -66,29 +66,29 @@ type RegexpCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *RegexpService) Count(ctx context.Context, params RegexpCountParams) (uint64, error) {
+func (s RegexpAPI) Count(ctx context.Context, params RegexpCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "regexp.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *RegexpService) GetMap(ctx context.Context, params RegexpGetParams) (map[string]Regexp, error) {
+func (s RegexpAPI) GetMap(ctx context.Context, params RegexpGetParams) (map[string]Regexp, error) {
 	return getMap[Regexp](ctx, s.client, "regexp.get", params)
 }
 
 // Create creates global regular expressions and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/regexp/create
-func (s *RegexpService) Create(ctx context.Context, regexps ...RegexpCreateParams) ([]string, error) {
+func (s RegexpAPI) Create(ctx context.Context, regexps ...RegexpCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "regexp.create", "regexpids", regexps)
 }
 
 // Update updates global regular expressions and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/regexp/update
-func (s *RegexpService) Update(ctx context.Context, regexps ...RegexpUpdateParams) ([]string, error) {
+func (s RegexpAPI) Update(ctx context.Context, regexps ...RegexpUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "regexp.update", "regexpids", regexps)
 }
 
 // Delete deletes global regular expressions by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/regexp/delete
-func (s *RegexpService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s RegexpAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "regexp.delete", "regexpids", ids)
 }

@@ -1,5 +1,10 @@
 package zabbix
 
+import (
+	"bytes"
+	"encoding/json"
+)
+
 // AutoregistrationUpdateParams contains writable Zabbix 7.4 fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/autoregistration/object
 type AutoregistrationUpdateParams struct {
@@ -95,10 +100,10 @@ func (p HousekeepingUpdateParams) validate() error {
 // ModuleCreateParams contains writable Zabbix 7.4 fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/module/object
 type ModuleCreateParams struct {
-	ID           string `json:"id"`
-	RelativePath string `json:"relative_path"`
-	Status       *int   `json:"status,omitempty"`
-	Config       any    `json:"config,omitzero"`
+	ID           string          `json:"id"`
+	RelativePath string          `json:"relative_path"`
+	Status       *int            `json:"status,omitempty"`
+	Config       json.RawMessage `json:"config,omitzero"`
 }
 
 func (p ModuleCreateParams) validate() error {
@@ -108,24 +113,34 @@ func (p ModuleCreateParams) validate() error {
 	if p.RelativePath == "" {
 		return ValidationError("modulecreateparams.relativepath is required")
 	}
-	return nil
+	return validateModuleConfig(p.Config)
 }
 
 // ModuleUpdateParams contains writable Zabbix 7.4 fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/module/object
 type ModuleUpdateParams struct {
-	ModuleID     string  `json:"moduleid"`
-	ID           *string `json:"id,omitempty"`
-	RelativePath *string `json:"relative_path,omitempty"`
-	Status       *int    `json:"status,omitempty"`
-	Config       any     `json:"config,omitzero"`
+	ModuleID     string          `json:"moduleid"`
+	ID           *string         `json:"id,omitempty"`
+	RelativePath *string         `json:"relative_path,omitempty"`
+	Status       *int            `json:"status,omitempty"`
+	Config       json.RawMessage `json:"config,omitzero"`
 }
 
 func (p ModuleUpdateParams) validate() error {
 	if err := requireWriteID(p.ModuleID, "ModuleUpdateParams.ModuleID"); err != nil {
 		return err
 	}
-	return nil
+	return validateModuleConfig(p.Config)
 }
 
 func (p ModuleUpdateParams) writeID() string { return p.ModuleID }
+
+func validateModuleConfig(raw json.RawMessage) error {
+	if raw == nil {
+		return nil
+	}
+	if data := bytes.TrimSpace(raw); len(data) == 0 || data[0] != '{' || !json.Valid(data) {
+		return ValidationError("module config must be a json object")
+	}
+	return nil
+}

@@ -51,7 +51,7 @@ func ExampleClient_Login() {
 	}()
 }
 
-func ExampleHostService_Update() {
+func ExampleHostAPI_Update() {
 	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php",
 		zabbix.WithAPIToken("configured-api-token"))
 	if err != nil {
@@ -71,7 +71,7 @@ func ExampleHostService_Update() {
 	}
 }
 
-func ExampleRoleService_Update() {
+func ExampleRoleAPI_Update() {
 	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php",
 		zabbix.WithAPIToken("configured-api-token"))
 	if err != nil {
@@ -91,7 +91,7 @@ func ExampleRoleService_Update() {
 	}
 }
 
-func ExampleItemService_Create() {
+func ExampleItemAPI_Create() {
 	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php",
 		zabbix.WithAPIToken("configured-api-token"))
 	if err != nil {
@@ -102,7 +102,7 @@ func ExampleItemService_Create() {
 	defer cancel()
 	url, interval, path, handler := "https://example.com/metrics", "1m", "$.value", 0
 	ids, err := client.Item().Create(ctx, zabbix.ItemCreateParams{
-		HostID: "10084", Name: "HTTP value", Key: "http.value", Type: 19, ValueType: 0,
+		HostID: "10084", Name: "HTTP value", Key: "http.value", Type: 19, ValueType: zabbix.ItemValueTypeFloat,
 		URL: &url, Delay: &interval,
 		Headers: []zabbix.ItemHTTPFieldInput{{Name: "Accept", Value: "application/json"}},
 		Preprocessing: []zabbix.ItemPreprocessingInput{{
@@ -113,10 +113,12 @@ func ExampleItemService_Create() {
 		fmt.Println(err)
 		return
 	}
-	fmt.Println(ids)
+	if id, ok := ids.SingleID(); ok {
+		fmt.Println(id)
+	}
 }
 
-func ExampleAutoregistrationService_Update() {
+func ExampleAutoregistrationAPI_Update() {
 	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php",
 		zabbix.WithAPIToken("configured-api-token"))
 	if err != nil {
@@ -129,4 +131,25 @@ func ExampleAutoregistrationService_Update() {
 	if err := client.Autoregistration().Update(ctx, zabbix.AutoregistrationUpdateParams{TLSAccept: &tlsAccept}); err != nil {
 		fmt.Println(err)
 	}
+}
+
+func ExampleHostInterfaceAPI_ReplaceVerified() {
+	client, err := zabbix.New("https://monitor.example/api_jsonrpc.php", zabbix.WithAPIToken("configured-api-token"))
+	if err != nil {
+		panic(err)
+	}
+	defer client.CloseIdleConnections()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	// The reviewed inventory contains exactly one existing interface.
+	receipt, err := client.HostInterface().ReplaceVerified(ctx, zabbix.HostInterfaceReplaceParams{
+		HostID: "10084", Interfaces: []zabbix.HostInterfaceUpdateInput{{InterfaceID: new("41"), Port: new("10051")}},
+	}, []string{"41"})
+	if err != nil {
+		if failure, ok := errors.AsType[*zabbix.InterfaceReplaceError](err); ok && failure.Stage == zabbix.InterfaceReplaceStageReadback {
+			fmt.Println("Reconcile acknowledged IDs", receipt.IDs())
+		}
+		return
+	}
+	fmt.Println(receipt.IDs())
 }

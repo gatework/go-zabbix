@@ -2,12 +2,12 @@ package zabbix
 
 import "context"
 
-// AutoregistrationService wraps the "autoregistration" API namespace, a global
+// AutoregistrationAPI wraps the "autoregistration" API namespace, a global
 // singleton with only get and update.
-type AutoregistrationService struct{ client *Client }
+type AutoregistrationAPI struct{ client *Client }
 
 // Autoregistration returns the autoregistration service.
-func (c *Client) Autoregistration() *AutoregistrationService { return &AutoregistrationService{c} }
+func (c *Client) Autoregistration() AutoregistrationAPI { return AutoregistrationAPI{c} }
 
 // Autoregistration object (global active-agent autoregistration settings). On update
 // the TLSPSKIdentity and TLSPSK fields may also be supplied.
@@ -20,12 +20,12 @@ type Autoregistration struct {
 
 // Get retrieves the global autoregistration settings.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/autoregistration/get
-func (s *AutoregistrationService) Get(ctx context.Context) (*Autoregistration, error) {
+func (s AutoregistrationAPI) Get(ctx context.Context) (*Autoregistration, error) {
 	return getSingleton[Autoregistration](ctx, s.client, "autoregistration.get")
 }
 
 // Update updates global autoregistration settings and requires a true result.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/autoregistration/update
-func (s *AutoregistrationService) Update(ctx context.Context, params AutoregistrationUpdateParams) error {
+func (s AutoregistrationAPI) Update(ctx context.Context, params AutoregistrationUpdateParams) error {
 	return mutateSetting(ctx, s.client, "autoregistration.update", params)
 }

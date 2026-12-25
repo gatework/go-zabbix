@@ -31,23 +31,6 @@ func (p RegexpExpressionInput) validate() error {
 	return nil
 }
 
-// TaskCreateParams contains writable Zabbix 7.4 fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/task/object
-type TaskCreateParams struct {
-	Type    int `json:"type"`
-	Request any `json:"request"`
-}
-
-func (p TaskCreateParams) validate() error {
-	if p.Request == nil {
-		return ValidationError("taskcreateparams.request is required")
-	}
-	if p.Type != 1 && p.Type != 2 && p.Type != 6 {
-		return ValidationError("task type must be 1, 2, or 6")
-	}
-	return nil
-}
-
 // ConnectorCreateParams contains writable Zabbix 7.4 fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/object
 type ConnectorCreateParams struct {

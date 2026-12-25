@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// ItemService wraps the "item" API namespace.
-type ItemService struct{ client *Client }
+// ItemAPI wraps the "item" API namespace.
+type ItemAPI struct{ client *Client }
 
 // Item returns the item service.
-func (c *Client) Item() *ItemService { return &ItemService{c} }
+func (c *Client) Item() ItemAPI { return ItemAPI{c} }
 
 // Item object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/object
@@ -98,7 +98,7 @@ type ItemGetParams struct {
 
 // Get retrieves items matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/get
-func (s *ItemService) Get(ctx context.Context, params ItemGetParams) ([]Item, error) {
+func (s ItemAPI) Get(ctx context.Context, params ItemGetParams) ([]Item, error) {
 	return getList[Item](ctx, s.client, "item.get", params)
 }
 
@@ -125,29 +125,29 @@ type ItemCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ItemService) Count(ctx context.Context, params ItemCountParams) (uint64, error) {
+func (s ItemAPI) Count(ctx context.Context, params ItemCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "item.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ItemService) GetMap(ctx context.Context, params ItemGetParams) (map[string]Item, error) {
+func (s ItemAPI) GetMap(ctx context.Context, params ItemGetParams) (map[string]Item, error) {
 	return getMap[Item](ctx, s.client, "item.get", params)
 }
 
 // Create creates items and returns the new item ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/create
-func (s *ItemService) Create(ctx context.Context, items ...ItemCreateParams) ([]string, error) {
+func (s ItemAPI) Create(ctx context.Context, items ...ItemCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "item.create", "itemids", items)
 }
 
 // Update updates items and returns the affected item ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/update
-func (s *ItemService) Update(ctx context.Context, items ...ItemUpdateParams) ([]string, error) {
+func (s ItemAPI) Update(ctx context.Context, items ...ItemUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "item.update", "itemids", items)
 }
 
 // Delete deletes items by id and returns the deleted item ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/delete
-func (s *ItemService) Delete(ctx context.Context, itemIDs ...string) ([]string, error) {
+func (s ItemAPI) Delete(ctx context.Context, itemIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "item.delete", "itemids", itemIDs)
 }

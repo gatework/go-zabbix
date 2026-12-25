@@ -60,7 +60,7 @@ func TestRoleCreateServiceAccessTags(t *testing.T) {
 					ServicesWriteTag:  &ServiceAccessTagInput{Tag: "write", Value: tc.value},
 				},
 			})
-			if err != nil || !reflect.DeepEqual(ids, []string{"42"}) {
+			if err != nil || !reflect.DeepEqual(ids.IDs(), []string{"42"}) {
 				t.Fatalf("created role IDs = %v, error = %v", ids, err)
 			}
 		})
@@ -100,7 +100,7 @@ func TestRoleUpdateClearsServiceAccessTags(t *testing.T) {
 			if err != nil {
 				t.Fatalf("clear service access tag: %v", err)
 			}
-			if len(ids) != 1 || ids[0] != "42" {
+			if ids.Len() != 1 || ids.IDs()[0] != "42" {
 				t.Fatalf("updated role IDs = %v, want [42]", ids)
 			}
 		})
@@ -135,7 +135,7 @@ func TestRoleUpdateOmitsServiceAccessTags(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := queryFixtureClient(t, "role.update", tc.want, `{"roleids":["42"]}`)
 			ids, err := c.Role().Update(context.Background(), tc.params)
-			if err != nil || !reflect.DeepEqual(ids, []string{"42"}) {
+			if err != nil || !reflect.DeepEqual(ids.IDs(), []string{"42"}) {
 				t.Fatalf("updated role IDs = %v, error = %v", ids, err)
 			}
 		})
@@ -157,12 +157,12 @@ func TestRoleServiceAccessTagValidation(t *testing.T) {
 			})
 			ids, err := c.Role().Create(context.Background(), RoleCreateParams{Name: "operators", Type: 1, Rules: &tc.rules})
 			assertQueryError(t, err, "role.create", ErrorKindInvalidParams)
-			if ids != nil {
+			if ids.IDs() != nil {
 				t.Fatalf("invalid create returned IDs: %v", ids)
 			}
 			ids, err = c.Role().Update(context.Background(), RoleUpdateParams{RoleID: "42", Rules: &tc.rules})
 			assertQueryError(t, err, "role.update", ErrorKindInvalidParams)
-			if ids != nil {
+			if ids.IDs() != nil {
 				t.Fatalf("invalid update returned IDs: %v", ids)
 			}
 		})
@@ -175,7 +175,7 @@ func TestRoleServiceAccessTagValidation(t *testing.T) {
 		})
 		ids, err := c.Host().Update(context.Background(), HostUpdateParams{HostID: "42", Tags: []TagInput{{Tag: ""}}})
 		assertQueryError(t, err, "host.update", ErrorKindInvalidParams)
-		if ids != nil {
+		if ids.IDs() != nil {
 			t.Fatalf("invalid host update returned IDs: %v", ids)
 		}
 	})

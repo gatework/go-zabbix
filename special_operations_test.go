@@ -104,7 +104,7 @@ func TestTokenGenerateRejectsInvalidIDsBeforeRequest(t *testing.T) {
 }
 
 func TestConfigurationExportSeparatesSerializedAndRawResults(t *testing.T) {
-	options := map[string][]string{"hosts": {"1"}}
+	options := ConfigurationExportOptions{Hosts: []string{"1"}}
 	t.Run("serialized format", func(t *testing.T) {
 		c := queryFixtureClient(t, "configuration.export", `{"format":"json","options":{"hosts":["1"]}}`, `"{\"zabbix_export\":{\"version\":\"7.4\"}}"`)
 		got, err := c.Configuration().Export(context.Background(), ConfigurationExportParams{Format: "json", Options: options})

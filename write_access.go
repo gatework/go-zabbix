@@ -32,23 +32,21 @@ func (p UserGroupTagInput) validate() error {
 // UserMediaInput contains writable Zabbix 7.4 fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/user/object
 type UserMediaInput struct {
-	MediaTypeID string  `json:"mediatypeid"`
-	SendTo      any     `json:"sendto"`
-	Active      *int    `json:"active,omitempty"`
-	Severity    *int    `json:"severity,omitempty"`
-	Period      *string `json:"period,omitempty"`
+	MediaTypeID string          `json:"mediatypeid"`
+	SendTo      MediaRecipients `json:"sendto"`
+	Active      *int            `json:"active,omitempty"`
+	Severity    *int            `json:"severity,omitempty"`
+	Period      *string         `json:"period,omitempty"`
 }
 
 func (p UserMediaInput) validate() error {
 	if err := requireWriteID(p.MediaTypeID, "UserMediaInput.MediaTypeID"); err != nil {
 		return err
 	}
-	if p.SendTo == nil {
+	if p.SendTo.values == nil {
 		return ValidationError("usermediainput.sendto is required")
 	}
-	if !validMediaRecipient(p.SendTo) {
-		return ValidationError("media sendto must be a string or string slice")
-	}
+
 	return nil
 }
 
@@ -216,17 +214,6 @@ func (p ProvisioningMediaInput) validate() error {
 		return ValidationError("provisioningmediainput.attribute is required")
 	}
 	return nil
-}
-
-// The recipient representation is selected by the media type, not by a generic
-// serialization fallback. Empty values are checked by the server's media rules.
-func validMediaRecipient(value any) bool {
-	switch value.(type) {
-	case string, []string:
-		return true
-	default:
-		return false
-	}
 }
 
 // UserGroupCreateParams contains writable Zabbix 7.4 fields.

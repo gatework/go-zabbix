@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// MediaTypeService wraps the "mediatype" API namespace.
-type MediaTypeService struct{ client *Client }
+// MediaTypeAPI wraps the "mediatype" API namespace.
+type MediaTypeAPI struct{ client *Client }
 
 // MediaType returns the mediatype service.
-func (c *Client) MediaType() *MediaTypeService { return &MediaTypeService{c} }
+func (c *Client) MediaType() MediaTypeAPI { return MediaTypeAPI{c} }
 
 // MediaType object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mediatype/object
@@ -83,7 +83,7 @@ type MediaTypeGetParams struct {
 
 // Get retrieves media types matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mediatype/get
-func (s *MediaTypeService) Get(ctx context.Context, params MediaTypeGetParams) ([]MediaType, error) {
+func (s MediaTypeAPI) Get(ctx context.Context, params MediaTypeGetParams) ([]MediaType, error) {
 	return getList[MediaType](ctx, s.client, "mediatype.get", params)
 }
 
@@ -102,29 +102,29 @@ type MediaTypeCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *MediaTypeService) Count(ctx context.Context, params MediaTypeCountParams) (uint64, error) {
+func (s MediaTypeAPI) Count(ctx context.Context, params MediaTypeCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "mediatype.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *MediaTypeService) GetMap(ctx context.Context, params MediaTypeGetParams) (map[string]MediaType, error) {
+func (s MediaTypeAPI) GetMap(ctx context.Context, params MediaTypeGetParams) (map[string]MediaType, error) {
 	return getMap[MediaType](ctx, s.client, "mediatype.get", params)
 }
 
 // Create creates media types and returns the new media type ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mediatype/create
-func (s *MediaTypeService) Create(ctx context.Context, items ...MediaTypeCreateParams) ([]string, error) {
+func (s MediaTypeAPI) Create(ctx context.Context, items ...MediaTypeCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "mediatype.create", "mediatypeids", items)
 }
 
 // Update updates media types and returns the affected media type ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mediatype/update
-func (s *MediaTypeService) Update(ctx context.Context, items ...MediaTypeUpdateParams) ([]string, error) {
+func (s MediaTypeAPI) Update(ctx context.Context, items ...MediaTypeUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "mediatype.update", "mediatypeids", items)
 }
 
 // Delete deletes media types by id and returns the deleted media type ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mediatype/delete
-func (s *MediaTypeService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s MediaTypeAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "mediatype.delete", "mediatypeids", ids)
 }

@@ -121,6 +121,13 @@ func (e *RequestError) Error() string {
 func (e *RequestError) Unwrap() error { return e.Err }
 
 func requestError(method string, kind ErrorKind, err error) error {
+	// Keep third-party marshaler errors discoverable without using their
+	// potentially sensitive text as a validation message.
+	if kind == ErrorKindInvalidParams {
+		if _, ok := errors.AsType[ValidationError](err); !ok {
+			err = errors.Join(ValidationError("invalid request parameters"), err)
+		}
+	}
 	return &RequestError{Method: method, Kind: kind, Err: err}
 }
 

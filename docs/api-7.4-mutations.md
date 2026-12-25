@@ -6,6 +6,7 @@ The `write_*.go` files group parameters, nested inputs and identity checks
 by domain. Start with [hosts](../write_hosts.go), [interfaces](../write_interfaces.go),
 [items](../write_items.go), [access](../write_access.go), [tasks](../write_tasks.go),
 [operations](../write_operations.go) and [shared references](../write_refs.go).
+See the [migration table](../MIGRATION.md) for the changed signatures.
 Each row links the versioned method documentation. Result keys and conditional
 rules were also checked against [the pinned 7.4 server source](https://github.com/zabbix/zabbix/tree/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services).
 
@@ -17,6 +18,30 @@ rules were also checked against [the pinned 7.4 server source](https://github.co
 - Nested `Input` and `Ref` types contain writable values and identity references, not response metadata.
 - Empty batches, missing required IDs and malformed result envelopes fail locally. State-dependent permissions and inherited/provisioned restrictions remain server checks.
 - Partial updates need not repeat unchanged server state: a host can retain its proxy, and a service can change its propagation value while retaining its rule.
+
+## Go results and reviewed writes
+
+The ID rows return `(IDReceipt, error)`. Accessors return a copy in server
+order, or a single ID with `SingleID()`. Authentication, housekeeping and
+settings return `(FieldReceipt, error)`. `Autoregistration().Update` and
+`Configuration().Import` succeed only on boolean true and return only
+`error`. [The signature test](../receipt_test.go) checks all 132 rows below.
+Special calls such as configuration import have independent contracts.
+
+- [Host monitoring](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CHost.php#L2057-L2089) uses `MonitoredBy` and the matching proxy or proxy group reference. Interface type, SNMP version, event action flags, severity and item value type use [named values](../domain.go).
+- [Task creation](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CTask.php#L179-L223) derives the wire type from the concrete request. [Media recipients](../media_recipients.go) retain their scalar or list form.
+- [Configuration rules](../configuration_rules.go) expose only applicable import flags for each category. [LDAP test parameters](../userdirectory.go) follow [the directory service](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CUserDirectory.php#L1030-L1160). LDAP has offline validation coverage only.
+
+[Full interface replacement](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CHostInterface.php#L656-L714) can delete
+omitted entries. `ReplaceHostInterfaces` remains one RPC. Opt into
+[ReplaceVerified](../hostinterface_verified.go) to check a complete reviewed
+ID set and ownership on an editable host. Nil expectations fail locally.
+An empty expectation requires an empty inventory. The helper normalizes
+decimal identities on a private copy, writes once and checks returned IDs
+and non-secret endpoint fields against the readback. SNMP details are excluded.
+This is a sequence of requests with no server-side lock or automatic retry.
+A failed readback preserves the acknowledged receipt. See the
+[stage-specific recovery rules](../MIGRATION.md#replacing-all-interfaces).
 
 ## Method matrix
 

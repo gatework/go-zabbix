@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// ValueMapService wraps the "valuemap" API namespace.
-type ValueMapService struct{ client *Client }
+// ValueMapAPI wraps the "valuemap" API namespace.
+type ValueMapAPI struct{ client *Client }
 
 // ValueMap returns the valuemap service.
-func (c *Client) ValueMap() *ValueMapService { return &ValueMapService{c} }
+func (c *Client) ValueMap() ValueMapAPI { return ValueMapAPI{c} }
 
 // ValueMap object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/valuemap/object
@@ -48,7 +48,7 @@ type ValueMapGetParams struct {
 
 // Get retrieves value maps matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/valuemap/get
-func (s *ValueMapService) Get(ctx context.Context, params ValueMapGetParams) ([]ValueMap, error) {
+func (s ValueMapAPI) Get(ctx context.Context, params ValueMapGetParams) ([]ValueMap, error) {
 	return getList[ValueMap](ctx, s.client, "valuemap.get", params)
 }
 
@@ -66,29 +66,29 @@ type ValueMapCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ValueMapService) Count(ctx context.Context, params ValueMapCountParams) (uint64, error) {
+func (s ValueMapAPI) Count(ctx context.Context, params ValueMapCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "valuemap.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ValueMapService) GetMap(ctx context.Context, params ValueMapGetParams) (map[string]ValueMap, error) {
+func (s ValueMapAPI) GetMap(ctx context.Context, params ValueMapGetParams) (map[string]ValueMap, error) {
 	return getMap[ValueMap](ctx, s.client, "valuemap.get", params)
 }
 
 // Create creates value maps and returns the new value map ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/valuemap/create
-func (s *ValueMapService) Create(ctx context.Context, valuemaps ...ValueMapCreateParams) ([]string, error) {
+func (s ValueMapAPI) Create(ctx context.Context, valuemaps ...ValueMapCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "valuemap.create", "valuemapids", valuemaps)
 }
 
 // Update updates value maps and returns the affected value map ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/valuemap/update
-func (s *ValueMapService) Update(ctx context.Context, valuemaps ...ValueMapUpdateParams) ([]string, error) {
+func (s ValueMapAPI) Update(ctx context.Context, valuemaps ...ValueMapUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "valuemap.update", "valuemapids", valuemaps)
 }
 
 // Delete deletes value maps by id and returns the deleted value map ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/valuemap/delete
-func (s *ValueMapService) Delete(ctx context.Context, valuemapIDs ...string) ([]string, error) {
+func (s ValueMapAPI) Delete(ctx context.Context, valuemapIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "valuemap.delete", "valuemapids", valuemapIDs)
 }

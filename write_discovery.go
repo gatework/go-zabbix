@@ -28,7 +28,7 @@ func (p HostPrototypeGroupUpdateInput) validate() error {
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/object
 type HostPrototypeInterfaceInput struct {
 	Main    int                 `json:"main"`
-	Type    int                 `json:"type"`
+	Type    InterfaceType       `json:"type"`
 	UseIP   int                 `json:"useip"`
 	IP      *string             `json:"ip,omitempty"`
 	DNS     *string             `json:"dns,omitempty"`
@@ -45,10 +45,10 @@ func (p HostPrototypeInterfaceInput) validate() error {
 			return err
 		}
 	}
-	if p.Type < 1 || p.Type > 4 {
-		return ValidationError("interface type must be between 1 and 4")
+	if err := p.Type.validate(); err != nil {
+		return err
 	}
-	if p.Type == 2 && p.Details == nil {
+	if p.Type == InterfaceTypeSNMP && p.Details == nil {
 		return ValidationError("snmp interfaces require details")
 	}
 	return nil

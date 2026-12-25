@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// TriggerPrototypeService wraps the "triggerprototype" API namespace.
-type TriggerPrototypeService struct{ client *Client }
+// TriggerPrototypeAPI wraps the "triggerprototype" API namespace.
+type TriggerPrototypeAPI struct{ client *Client }
 
 // TriggerPrototype returns the triggerprototype service.
-func (c *Client) TriggerPrototype() *TriggerPrototypeService { return &TriggerPrototypeService{c} }
+func (c *Client) TriggerPrototype() TriggerPrototypeAPI { return TriggerPrototypeAPI{c} }
 
 // TriggerPrototype object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/triggerprototype/object
@@ -69,7 +69,7 @@ type TriggerPrototypeGetParams struct {
 
 // Get retrieves trigger prototypes matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/triggerprototype/get
-func (s *TriggerPrototypeService) Get(ctx context.Context, params TriggerPrototypeGetParams) ([]TriggerPrototype, error) {
+func (s TriggerPrototypeAPI) Get(ctx context.Context, params TriggerPrototypeGetParams) ([]TriggerPrototype, error) {
 	return getList[TriggerPrototype](ctx, s.client, "triggerprototype.get", params)
 }
 
@@ -91,29 +91,29 @@ type TriggerPrototypeCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *TriggerPrototypeService) Count(ctx context.Context, params TriggerPrototypeCountParams) (uint64, error) {
+func (s TriggerPrototypeAPI) Count(ctx context.Context, params TriggerPrototypeCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "triggerprototype.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *TriggerPrototypeService) GetMap(ctx context.Context, params TriggerPrototypeGetParams) (map[string]TriggerPrototype, error) {
+func (s TriggerPrototypeAPI) GetMap(ctx context.Context, params TriggerPrototypeGetParams) (map[string]TriggerPrototype, error) {
 	return getMap[TriggerPrototype](ctx, s.client, "triggerprototype.get", params)
 }
 
 // Create creates trigger prototypes and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/triggerprototype/create
-func (s *TriggerPrototypeService) Create(ctx context.Context, triggers ...TriggerPrototypeCreateParams) ([]string, error) {
+func (s TriggerPrototypeAPI) Create(ctx context.Context, triggers ...TriggerPrototypeCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "triggerprototype.create", "triggerids", triggers)
 }
 
 // Update updates trigger prototypes and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/triggerprototype/update
-func (s *TriggerPrototypeService) Update(ctx context.Context, triggers ...TriggerPrototypeUpdateParams) ([]string, error) {
+func (s TriggerPrototypeAPI) Update(ctx context.Context, triggers ...TriggerPrototypeUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "triggerprototype.update", "triggerids", triggers)
 }
 
 // Delete deletes trigger prototypes by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/triggerprototype/delete
-func (s *TriggerPrototypeService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s TriggerPrototypeAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "triggerprototype.delete", "triggerids", ids)
 }

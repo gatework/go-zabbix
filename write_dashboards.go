@@ -1,5 +1,10 @@
 package zabbix
 
+import (
+	"bytes"
+	"encoding/json"
+)
+
 // GraphItemInput contains writable Zabbix 7.4 fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphitem/object
 type GraphItemInput struct {
@@ -217,17 +222,18 @@ func (p TemplateDashboardWidgetUpdateInput) validate() error {
 // WidgetFieldInput contains writable Zabbix 7.4 fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type WidgetFieldInput struct {
-	Type  int    `json:"type"`
-	Name  string `json:"name"`
-	Value any    `json:"value"`
+	Type  int             `json:"type"`
+	Name  string          `json:"name"`
+	Value json.RawMessage `json:"value"`
 }
 
 func (p WidgetFieldInput) validate() error {
 	if p.Name == "" {
 		return ValidationError("widgetfieldinput.name is required")
 	}
-	if p.Value == nil {
-		return ValidationError("widgetfieldinput.value is required")
+	v := bytes.TrimSpace(p.Value)
+	if len(v) == 0 || !json.Valid(v) || (v[0] != '"' && v[0] != '-' && (v[0] < '0' || v[0] > '9')) {
+		return ValidationError("widget field value must be a string or number")
 	}
 	return nil
 }

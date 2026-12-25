@@ -39,9 +39,17 @@ ordered header and query-field lists retain repeated names and empty values.
 value, with optional failure handling. A replacement step supplies its complete
 configuration.
 
-**Mutation receipt**: The server's affected IDs, updated field names or boolean
-success result. Correspondence to the request is a protocol check; persisted
-state requires a separate read-back.
+A **credential generation** identifies one installed credential state on one
+client. Replacing or clearing credentials advances it. A pending login by
+itself leaves the current generation usable.
+
+A **mutation receipt** acknowledges a request. `IDReceipt` carries affected IDs
+in server order. `FieldReceipt` carries updated property names. Boolean success
+is exposed as a nil error. Persisted state requires a separate readback.
+
+A **verified replacement** checks the full set of existing interface IDs on an
+editable host, sends one replacement and reads the resulting interfaces. The
+caller coordinates any concurrent writers.
 
 **History**: Individual values collected for a monitored item.
 

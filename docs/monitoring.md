@@ -16,10 +16,18 @@ discovery or configuration changes. `Traffic` revalidates host and item identity
 on each read, including enabled status, numeric type, units and unsupported state.
 
 CPU, memory, availability and interface status use the existing typed `Host`,
-`Item`, `History`, `Problem` and `Trigger` APIs. The higher-level `MetricsService`
+`Item`, `History`, `Problem` and `Trigger` APIs. The higher-level `Metrics`
 rate helpers deliberately accept only numeric `bps` and `Bps` items. Counters
 must already be preprocessed by Zabbix into rates; the SDK does not derive a
 rate from an unlabelled cumulative counter.
+
+A keyword on `Items` triggers one search on `name` and another on `key_`.
+Each request keeps the exact host, enabled status, numeric type and unit
+constraints. In 7.4 [searchByAny also affects exact filters](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/CApiService.php#L958-L968).
+The SDK keeps up to 201 candidates from each branch, verifies the bindings,
+deduplicates by item ID and sorts by name then numeric ID before returning
+up to 200. `HasMore` reports a further eligible item in the merged candidates.
+A failed branch fails the search. A blank keyword uses one request.
 
 ## Fetch a period
 

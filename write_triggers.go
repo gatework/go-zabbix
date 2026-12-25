@@ -40,7 +40,7 @@ type TriggerPrototypeCreateParams struct {
 	EventName          *string    `json:"event_name,omitempty"`
 	OpData             *string    `json:"opdata,omitempty"`
 	Comments           *string    `json:"comments,omitempty"`
-	Priority           *int       `json:"priority,omitempty"`
+	Priority           *Severity  `json:"priority,omitempty"`
 	Status             *int       `json:"status,omitempty"`
 	Type               *int       `json:"type,omitempty"`
 	RecoveryMode       *int       `json:"recovery_mode,omitempty"`
@@ -56,6 +56,11 @@ type TriggerPrototypeCreateParams struct {
 }
 
 func (p TriggerPrototypeCreateParams) validate() error {
+	if p.Priority != nil {
+		if err := p.Priority.validate(); err != nil {
+			return err
+		}
+	}
 	if p.Description == "" {
 		return ValidationError("triggerprototypecreateparams.description is required")
 	}
@@ -79,7 +84,7 @@ type TriggerPrototypeUpdateParams struct {
 	EventName          *string    `json:"event_name,omitempty"`
 	OpData             *string    `json:"opdata,omitempty"`
 	Comments           *string    `json:"comments,omitempty"`
-	Priority           *int       `json:"priority,omitempty"`
+	Priority           *Severity  `json:"priority,omitempty"`
 	Status             *int       `json:"status,omitempty"`
 	Type               *int       `json:"type,omitempty"`
 	RecoveryMode       *int       `json:"recovery_mode,omitempty"`
@@ -95,6 +100,11 @@ type TriggerPrototypeUpdateParams struct {
 }
 
 func (p TriggerPrototypeUpdateParams) validate() error {
+	if p.Priority != nil {
+		if err := p.Priority.validate(); err != nil {
+			return err
+		}
+	}
 	if err := requireWriteID(p.TriggerID, "TriggerPrototypeUpdateParams.TriggerID"); err != nil {
 		return err
 	}
@@ -209,7 +219,7 @@ type TriggerCreateParams struct {
 	EventName          *string    `json:"event_name,omitempty"`
 	OpData             *string    `json:"opdata,omitempty"`
 	Comments           *string    `json:"comments,omitempty"`
-	Priority           *int       `json:"priority,omitempty"`
+	Priority           *Severity  `json:"priority,omitempty"`
 	Status             *int       `json:"status,omitempty"`
 	Type               *int       `json:"type,omitempty"`
 	RecoveryMode       *int       `json:"recovery_mode,omitempty"`
@@ -224,6 +234,11 @@ type TriggerCreateParams struct {
 }
 
 func (p TriggerCreateParams) validate() error {
+	if p.Priority != nil {
+		if err := p.Priority.validate(); err != nil {
+			return err
+		}
+	}
 	if p.Description == "" {
 		return ValidationError("triggercreateparams.description is required")
 	}
@@ -247,7 +262,7 @@ type TriggerUpdateParams struct {
 	EventName          *string    `json:"event_name,omitempty"`
 	OpData             *string    `json:"opdata,omitempty"`
 	Comments           *string    `json:"comments,omitempty"`
-	Priority           *int       `json:"priority,omitempty"`
+	Priority           *Severity  `json:"priority,omitempty"`
 	Status             *int       `json:"status,omitempty"`
 	Type               *int       `json:"type,omitempty"`
 	RecoveryMode       *int       `json:"recovery_mode,omitempty"`
@@ -262,6 +277,11 @@ type TriggerUpdateParams struct {
 }
 
 func (p TriggerUpdateParams) validate() error {
+	if p.Priority != nil {
+		if err := p.Priority.validate(); err != nil {
+			return err
+		}
+	}
 	if err := requireWriteID(p.TriggerID, "TriggerUpdateParams.TriggerID"); err != nil {
 		return err
 	}

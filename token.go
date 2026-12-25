@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-// APITokenService wraps the "token" API namespace.
-type APITokenService struct{ client *Client }
+// APITokenAPI wraps the "token" API namespace.
+type APITokenAPI struct{ client *Client }
 
 // APIToken returns the token administration service.
-func (c *Client) APIToken() *APITokenService { return &APITokenService{c} }
+func (c *Client) APIToken() APITokenAPI { return APITokenAPI{c} }
 
 // Token object (API token).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/token/object
@@ -55,7 +55,7 @@ type TokenGetParams struct {
 
 // Get retrieves tokens matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/token/get
-func (s *APITokenService) Get(ctx context.Context, params TokenGetParams) ([]Token, error) {
+func (s APITokenAPI) Get(ctx context.Context, params TokenGetParams) ([]Token, error) {
 	return getList[Token](ctx, s.client, "token.get", params)
 }
 
@@ -74,48 +74,48 @@ type TokenCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *APITokenService) Count(ctx context.Context, params TokenCountParams) (uint64, error) {
+func (s APITokenAPI) Count(ctx context.Context, params TokenCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "token.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *APITokenService) GetMap(ctx context.Context, params TokenGetParams) (map[string]Token, error) {
+func (s APITokenAPI) GetMap(ctx context.Context, params TokenGetParams) (map[string]Token, error) {
 	return getMap[Token](ctx, s.client, "token.get", params)
 }
 
 // Create creates tokens and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/token/create
-func (s *APITokenService) Create(ctx context.Context, items ...TokenCreateParams) ([]string, error) {
+func (s APITokenAPI) Create(ctx context.Context, items ...TokenCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "token.create", "tokenids", items)
 }
 
 // Update updates tokens and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/token/update
-func (s *APITokenService) Update(ctx context.Context, items ...TokenUpdateParams) ([]string, error) {
+func (s APITokenAPI) Update(ctx context.Context, items ...TokenUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "token.update", "tokenids", items)
 }
 
 // Delete deletes tokens by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/token/delete
-func (s *APITokenService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s APITokenAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "token.delete", "tokenids", ids)
 }
 
 // Generate generates the authorization secrets for the given tokens and returns the
 // generated token strings.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/token/generate
-func (s *APITokenService) Generate(ctx context.Context, tokenIDs ...string) ([]TokenGenerated, error) {
+func (s APITokenAPI) Generate(ctx context.Context, tokenIDs ...string) ([]TokenGenerated, error) {
 	if len(tokenIDs) == 0 {
-		return nil, requestError("token.generate", ErrorKindInvalidParams, errors.New("token ids must not be empty"))
+		return nil, requestError("token.generate", ErrorKindInvalidParams, ValidationError("token ids must not be empty"))
 	}
 	expected := make(map[string]struct{}, len(tokenIDs))
 	for _, id := range tokenIDs {
 		if err := requireWriteID(id, "tokenid"); err != nil {
 			return nil, requestError("token.generate", ErrorKindInvalidParams, err)
 		}
-		canonical := strings.TrimLeft(id, "0")
+		canonical := canonicalID(id)
 		if _, exists := expected[canonical]; exists {
-			return nil, requestError("token.generate", ErrorKindInvalidParams, errors.New("token ids must be unique"))
+			return nil, requestError("token.generate", ErrorKindInvalidParams, ValidationError("token ids must be unique"))
 		}
 		expected[canonical] = struct{}{}
 	}
@@ -133,7 +133,7 @@ func (s *APITokenService) Generate(ctx context.Context, tokenIDs ...string) ([]T
 		return nil, requestError("token.generate", ErrorKindProtocol, errors.New("generated token count does not match request"))
 	}
 	for _, generated := range out {
-		canonical := strings.TrimLeft(generated.TokenID, "0")
+		canonical := canonicalID(generated.TokenID)
 		if _, exists := expected[canonical]; !exists || strings.TrimSpace(generated.Token) == "" {
 			return nil, requestError("token.generate", ErrorKindProtocol, errors.New("generated tokens require requested ids and non-empty secrets"))
 		}

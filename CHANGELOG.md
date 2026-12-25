@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Breaking** — replace pointer service types with value namespace handles and `Metrics`. Return `IDReceipt` or `FieldReceipt` for acknowledged writes and only an error for boolean success. See the [migration table](MIGRATION.md).
+- Introduce named domain values, typed task requests, media recipients, configuration rules and explicit raw JSON for dynamic fields. Keep the existing query syntax.
+- Add `HostInterface().ReplaceVerified` with preflight and readback.
+- Reject ambiguous RPC envelopes and mismatched script results. Keep composite calls on one credential generation. Correct keyword item search and normalize SQL and Elasticsearch metric shapes.
+- Reduce allocations in query encoding, history bucketing and weighted trend aggregation. Add offline benchmarks and disposable PostgreSQL round trips.
+- Sync development checks with go-standards v1.2.0 while keeping the SDK standard-library-only.
 - Web logout now isolates response cookies until revocation succeeds. A failed logout preserves the current session for a retry.
 
 ## v0.5.0 - 2026-11-16

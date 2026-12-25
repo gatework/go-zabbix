@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// ItemPrototypeService wraps the "itemprototype" API namespace.
-type ItemPrototypeService struct{ client *Client }
+// ItemPrototypeAPI wraps the "itemprototype" API namespace.
+type ItemPrototypeAPI struct{ client *Client }
 
 // ItemPrototype returns the itemprototype service.
-func (c *Client) ItemPrototype() *ItemPrototypeService { return &ItemPrototypeService{c} }
+func (c *Client) ItemPrototype() ItemPrototypeAPI { return ItemPrototypeAPI{c} }
 
 // ItemPrototype object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/itemprototype/object
@@ -81,7 +81,7 @@ type ItemPrototypeGetParams struct {
 
 // Get retrieves item prototypes matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/itemprototype/get
-func (s *ItemPrototypeService) Get(ctx context.Context, params ItemPrototypeGetParams) ([]ItemPrototype, error) {
+func (s ItemPrototypeAPI) Get(ctx context.Context, params ItemPrototypeGetParams) ([]ItemPrototype, error) {
 	return getList[ItemPrototype](ctx, s.client, "itemprototype.get", params)
 }
 
@@ -102,29 +102,29 @@ type ItemPrototypeCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ItemPrototypeService) Count(ctx context.Context, params ItemPrototypeCountParams) (uint64, error) {
+func (s ItemPrototypeAPI) Count(ctx context.Context, params ItemPrototypeCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "itemprototype.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ItemPrototypeService) GetMap(ctx context.Context, params ItemPrototypeGetParams) (map[string]ItemPrototype, error) {
+func (s ItemPrototypeAPI) GetMap(ctx context.Context, params ItemPrototypeGetParams) (map[string]ItemPrototype, error) {
 	return getMap[ItemPrototype](ctx, s.client, "itemprototype.get", params)
 }
 
 // Create creates item prototypes and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/itemprototype/create
-func (s *ItemPrototypeService) Create(ctx context.Context, items ...ItemPrototypeCreateParams) ([]string, error) {
+func (s ItemPrototypeAPI) Create(ctx context.Context, items ...ItemPrototypeCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "itemprototype.create", "itemids", items)
 }
 
 // Update updates item prototypes and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/itemprototype/update
-func (s *ItemPrototypeService) Update(ctx context.Context, items ...ItemPrototypeUpdateParams) ([]string, error) {
+func (s ItemPrototypeAPI) Update(ctx context.Context, items ...ItemPrototypeUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "itemprototype.update", "itemids", items)
 }
 
 // Delete deletes item prototypes by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/itemprototype/delete
-func (s *ItemPrototypeService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s ItemPrototypeAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "itemprototype.delete", "prototypeids", ids)
 }

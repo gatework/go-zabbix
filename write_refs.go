@@ -83,15 +83,21 @@ func (p TagInput) validate() error {
 
 // requireWriteID accepts decimal wire IDs without converting through a machine integer.
 func requireWriteID(id, field string) error {
-	nonzero := false
-	for _, c := range id {
-		if c < '0' || c > '9' {
-			return ValidationError(strings.ToLower(field) + " must be a positive decimal id")
-		}
-		nonzero = nonzero || c != '0'
-	}
-	if !nonzero {
+	if !positiveDecimalID(id) {
 		return ValidationError(strings.ToLower(field) + " must be a positive decimal id")
 	}
 	return nil
+}
+
+// positiveDecimalID is shared by request and response validation. The caller
+// decides whether a bad ID is a local mistake or a protocol violation.
+func positiveDecimalID(id string) bool {
+	nonzero := false
+	for i := range len(id) {
+		if id[i] < '0' || id[i] > '9' {
+			return false
+		}
+		nonzero = nonzero || id[i] != '0'
+	}
+	return nonzero
 }

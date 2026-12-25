@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// TrendService wraps the "trend" API namespace.
-type TrendService struct{ client *Client }
+// TrendAPI provides access to hourly trend observations.
+type TrendAPI struct{ client *Client }
 
-// Trend returns the trend service.
-func (c *Client) Trend() *TrendService { return &TrendService{c} }
+// Trend returns the trend namespace.
+func (c *Client) Trend() TrendAPI { return TrendAPI{client: c} }
 
 // Trend is an hourly trend value for an item.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trend/object
@@ -19,9 +19,7 @@ type Trend struct {
 	ValueMax string `json:"value_max,omitempty"`
 }
 
-// TrendGetParams are the parameters for trend.get.
 // TrendGetParams queries the list form of trend.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type TrendGetParams struct {
 	Output   any      `json:"output,omitempty"`
 	Limit    int      `json:"limit,omitempty"`
@@ -32,7 +30,7 @@ type TrendGetParams struct {
 
 // Get retrieves trend values matching params. The trend API is read-only.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trend/get
-func (s *TrendService) Get(ctx context.Context, params TrendGetParams) ([]Trend, error) {
+func (s TrendAPI) Get(ctx context.Context, params TrendGetParams) ([]Trend, error) {
 	return getList[Trend](ctx, s.client, "trend.get", params)
 }
 
@@ -44,6 +42,6 @@ type TrendCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *TrendService) Count(ctx context.Context, params TrendCountParams) (uint64, error) {
+func (s TrendAPI) Count(ctx context.Context, params TrendCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "trend.get", params)
 }
