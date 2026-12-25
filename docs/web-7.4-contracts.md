@@ -34,6 +34,12 @@ The server verifies the cookie signature; the client only reads the envelope
 to identify the session for logout. A raw API token or `user.login` session ID
 cannot be converted into the signed frontend cookie.
 
+Both client constructors reject a typed nil transport or cookie jar. The web
+client rejects conflicting session cookies and ambiguous session fields.
+Logout requires the chart and API paths to resolve to the same session ID.
+It sends the revocation with an isolated cookie jar so response cookies from
+a failed attempt leave the active session available for a retry.
+
 Login operations are serialized and session changes invalidate pending attempts.
 Failed login preserves the previous session; replacement does not revoke it,
 so call `Logout` first when revocation is needed. A superseded successful login

@@ -86,8 +86,10 @@ func (cfg clientConfig) validate() error {
 	switch {
 	case cfg.httpSet && cfg.httpClient == nil:
 		return ValidationError("http client must not be nil")
-	case cfg.httpClient != nil && isNilTransport(cfg.httpClient.Transport):
+	case cfg.httpClient != nil && isTypedNil(cfg.httpClient.Transport):
 		return ValidationError("http transport must not contain a typed nil")
+	case cfg.httpClient != nil && isTypedNil(cfg.httpClient.Jar):
+		return ValidationError("http cookie jar must not contain a typed nil")
 	case cfg.timeoutSet && cfg.timeout < 0:
 		return ValidationError("timeout must not be negative")
 	case cfg.httpClient != nil && !cfg.timeoutSet && cfg.httpClient.Timeout < 0:
@@ -105,13 +107,13 @@ func (cfg clientConfig) validate() error {
 	return nil
 }
 
-// A nil interface selects http.DefaultTransport; a typed nil would instead be
-// invoked by http.Client. Only nil-capable concrete kinds support IsNil.
-func isNilTransport(transport http.RoundTripper) bool {
-	if transport == nil {
+// A nil interface selects net/http's default behavior. A typed nil would
+// instead be invoked by http.Client, or by the web cookie snapshot.
+func isTypedNil(v any) bool {
+	if v == nil {
 		return false
 	}
-	value := reflect.ValueOf(transport)
+	value := reflect.ValueOf(v)
 	//nolint:exhaustive // IsNil applies only to the listed nil-capable reflection kinds.
 	switch value.Kind() {
 	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:

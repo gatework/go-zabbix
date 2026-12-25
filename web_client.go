@@ -69,7 +69,13 @@ func NewWebClient(baseURL string, options WebOptions) (*WebClient, error) {
 		return nil, WebErrorInvalidRequest
 	}
 	if hc.Jar != nil {
-		jar.SetCookies(base, hc.Jar.Cookies(base))
+		cookies := hc.Jar.Cookies(base)
+		// CookieJar.Cookies can omit Path and Domain. Once imported, two
+		// different values could silently collapse to a single session.
+		if _, err := sessionCookieValue(cookies); err != nil {
+			return nil, WebErrorInvalidRequest
+		}
+		jar.SetCookies(base, cookies)
 	}
 	hc.Jar = jar
 	if hc.Timeout <= 0 {

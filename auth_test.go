@@ -141,6 +141,9 @@ func TestInvalidAuthenticationResultsPreserveCredentials(t *testing.T) {
 			if !errors.As(err, &requestErr) || requestErr.Kind != tc.kind {
 				t.Fatalf("invalid login result: %v", err)
 			}
+			if _, ok := errors.AsType[ValidationError](err); ok {
+				t.Fatal("malformed server session reported as a caller validation error")
+			}
 			state, _ := c.authSnapshot()
 			if state.kind != credentialAPI || state.token != "original-token" {
 				t.Fatal("failed login changed credentials")

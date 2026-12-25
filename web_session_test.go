@@ -170,9 +170,14 @@ func TestWebClient_LogoutPreservesNewGeneration(t *testing.T) {
 	t.Parallel()
 	started, release := make(chan struct{}), make(chan struct{})
 	picture := chartPNG(t, 940, 280)
+	newCookie := webSessionCookieFor("new-session")
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/zabbix/api_jsonrpc.php":
+			cookie, err := r.Cookie("zbx_session")
+			if err != nil || cookie.Value != webSessionCookie() || r.Header.Get("Authorization") != "Bearer 0123456789abcdef0123456789abcdef" {
+				t.Error("logout did not use matching credentials for the original session")
+			}
 			var req struct{ ID int64 }
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 				t.Error(err)
@@ -187,10 +192,10 @@ func TestWebClient_LogoutPreservesNewGeneration(t *testing.T) {
 			http.SetCookie(w, &http.Cookie{Name: "zbx_session", MaxAge: -1, Path: "/zabbix/"})
 			_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": true})
 		case "/zabbix/index.php":
-			http.SetCookie(w, &http.Cookie{Name: "zbx_session", Value: webSessionCookie(), Path: "/zabbix/"})
+			http.SetCookie(w, &http.Cookie{Name: "zbx_session", Value: newCookie, Path: "/zabbix/"})
 			http.Redirect(w, r, "/zabbix/zabbix.php", http.StatusSeeOther)
 		case "/zabbix/chart.php":
-			assertChartRequest(t, r)
+			assertChartRequestWithCookie(t, r, newCookie)
 			w.Header().Set("Content-Type", "image/png")
 			_, _ = w.Write(picture)
 		default:
@@ -239,6 +244,62 @@ func TestClient_ZeroValueRequestsReturnErrors(t *testing.T) {
 			var requestErr *zabbix.RequestError
 			if err := invoke(); !errors.As(err, &requestErr) || requestErr.Kind != zabbix.ErrorKindInvalidParams {
 				t.Fatalf("zero client = %v", err)
+			}
+		})
+	}
+}
+
+func TestWebClientRejectsAmbiguousBorrowedSession(t *testing.T) {
+	t.Parallel()
+	base, err := url.Parse("https://example.invalid/zabbix/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jar.SetCookies(base, []*http.Cookie{
+		{Name: "zbx_session", Value: webSessionCookieFor("root"), Path: "/"},
+		{Name: "zbx_session", Value: webSessionCookieFor("frontend"), Path: "/zabbix/"},
+	})
+	hc := &http.Client{Jar: jar}
+	client, err := zabbix.NewWebClient(base.String(), zabbix.WebOptions{HTTPClient: hc})
+	if client != nil || !errors.Is(err, zabbix.WebErrorInvalidRequest) {
+		t.Fatalf("accepted ambiguous session identities: %v", err)
+	}
+	if len(jar.Cookies(base)) != 2 {
+		t.Fatal("constructor altered the caller's jar")
+	}
+}
+
+func TestWebClientLogoutRefusesConflictingCookiePaths(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{"/zabbix/chart.php", "/zabbix/"} {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+			var calls atomic.Int32
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				if r.URL.Path != "/zabbix/index.php" {
+					t.Error("ambiguous identity authorized a logout")
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				http.SetCookie(w, &http.Cookie{Name: "zbx_session", Value: webSessionCookieFor("frontend"), Path: path})
+				http.SetCookie(w, &http.Cookie{Name: "zbx_session", Value: webSessionCookieFor("other"), Path: "/zabbix/api_jsonrpc.php"})
+				http.Redirect(w, r, "/zabbix/zabbix.php", http.StatusSeeOther)
+			}))
+			t.Cleanup(server.Close)
+			client, err := zabbix.NewWebClient(server.URL+"/zabbix/", zabbix.WebOptions{HTTPClient: server.Client()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := client.Login(t.Context(), "fixture", "secret"); err != nil {
+				t.Fatal(err)
+			}
+			if err := client.Logout(t.Context()); !errors.Is(err, zabbix.WebErrorAuthenticationRequired) || calls.Load() != 1 {
+				t.Fatalf("conflicting session logout: %v, calls=%d", err, calls.Load())
 			}
 		})
 	}
