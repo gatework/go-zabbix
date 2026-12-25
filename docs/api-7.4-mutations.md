@@ -2,8 +2,10 @@
 
 The SDK separates returned objects from mutation inputs. This table covers the
 existing typed mutations; it is not a list of every Zabbix write operation.
-Fields are documented on the concrete types in [write_params.go](../write_params.go),
-[write_types.go](../write_types.go) and [write_operations.go](../write_operations.go).
+The `write_*.go` files group parameters, nested inputs and identity checks
+by domain. Start with [hosts](../write_hosts.go), [interfaces](../write_interfaces.go),
+[items](../write_items.go), [access](../write_access.go), [tasks](../write_tasks.go),
+[operations](../write_operations.go) and [shared references](../write_refs.go).
 Each row links the versioned method documentation. Result keys and conditional
 rules were also checked against [the pinned 7.4 server source](https://github.com/zabbix/zabbix/tree/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services).
 
