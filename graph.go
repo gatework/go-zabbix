@@ -11,6 +11,12 @@ func (c *Client) Graph() GraphAPI { return GraphAPI{c} }
 // Graph object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graph/object
 type Graph struct {
+	DiscoveryData  SelectedObject[DiscoveryData] `json:"discoveryData,omitzero"`
+	DiscoveryRule  SelectedObject[DiscoveryRule] `json:"discoveryRule,omitzero"`
+	Hostgroups     []HostGroup                   `json:"hostgroups,omitzero"`
+	Templategroups []TemplateGroup               `json:"templategroups,omitzero"`
+	GraphDiscovery SelectedObject[DiscoveryData] `json:"graphDiscovery,omitzero"`
+
 	GraphID        string      `json:"graphid,omitempty"`
 	Name           string      `json:"name,omitempty"`
 	Width          string      `json:"width,omitempty"`
@@ -54,6 +60,14 @@ type GraphGItem struct {
 // GraphGetParams queries the list form of graph.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type GraphGetParams struct {
+	Inherited            *bool `json:"inherited,omitempty"`
+	ExpandName           *bool `json:"expandName,omitempty"`
+	SelectDiscoveryData  any   `json:"selectDiscoveryData,omitempty"`
+	SelectDiscoveryRule  any   `json:"selectDiscoveryRule,omitempty"`
+	SelectHostGroups     any   `json:"selectHostGroups,omitempty"`
+	SelectTemplateGroups any   `json:"selectTemplateGroups,omitempty"`
+	SelectGraphDiscovery any   `json:"selectGraphDiscovery,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -77,14 +91,24 @@ type GraphGetParams struct {
 	SelectTemplates        any            `json:"selectTemplates,omitempty"`
 }
 
+// Zabbix expands graph names when the key is present, even if it is false.
+func (p GraphGetParams) normalized() GraphGetParams {
+	if p.ExpandName != nil && !*p.ExpandName {
+		p.ExpandName = nil
+	}
+	return p
+}
+
 // Get retrieves graphs matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graph/get
 func (s GraphAPI) Get(ctx context.Context, params GraphGetParams) ([]Graph, error) {
-	return getList[Graph](ctx, s.client, "graph.get", params)
+	return getList[Graph](ctx, s.client, "graph.get", params.normalized())
 }
 
 // GraphCountParams contains the filters for graph.get counts.
 type GraphCountParams struct {
+	Inherited *bool `json:"inherited,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`
@@ -107,7 +131,7 @@ func (s GraphAPI) Count(ctx context.Context, params GraphCountParams) (uint64, e
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
 func (s GraphAPI) GetMap(ctx context.Context, params GraphGetParams) (map[string]Graph, error) {
-	return getMap[Graph](ctx, s.client, "graph.get", params)
+	return getMap[Graph](ctx, s.client, "graph.get", params.normalized())
 }
 
 // Create creates graphs and returns the new graph ids.

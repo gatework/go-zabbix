@@ -14,6 +14,8 @@ func (c *Client) Role() RoleAPI { return RoleAPI{c} }
 // Role object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/object
 type Role struct {
+	Users []User `json:"users,omitzero"`
+
 	RoleID   string `json:"roleid,omitempty"`
 	Name     string `json:"name,omitempty"`
 	Type     string `json:"type,omitempty"`
@@ -24,6 +26,12 @@ type Role struct {
 
 // RoleRules contains the permissions returned by selectRules.
 type RoleRules struct {
+	ProfileRedirectEnforce      string           `json:"profile.redirect.enforce,omitempty"`
+	ProfileRedirectURL          string           `json:"profile.redirect.url,omitempty"`
+	DevicesAccess               string           `json:"devices.access,omitempty"`
+	DevicesActions              []RoleRuleStatus `json:"devices.actions,omitzero"`
+	DevicesActionsDefaultAccess string           `json:"devices.actions.default_access,omitempty"`
+
 	UI                   []RoleRuleStatus   `json:"ui,omitempty"`
 	UIDefaultAccess      string             `json:"ui.default_access,omitempty"`
 	ServicesReadMode     string             `json:"services.read.mode,omitempty"`
@@ -66,6 +74,9 @@ type RoleModuleStatus struct {
 // RoleGetParams queries the list form of role.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type RoleGetParams struct {
+	SelectUsers any   `json:"selectUsers,omitempty"`
+	Current     *bool `json:"current,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -89,6 +100,8 @@ func (s RoleAPI) Get(ctx context.Context, params RoleGetParams) ([]Role, error) 
 
 // RoleCountParams contains the filters for role.get counts.
 type RoleCountParams struct {
+	Current *bool `json:"current,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

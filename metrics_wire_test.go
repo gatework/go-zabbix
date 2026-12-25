@@ -91,6 +91,7 @@ func TestMetrics_StorageResponsesRejectMalformedRows(t *testing.T) {
 		{"negative ES id", `[{"itemid":-2}]`, false},
 		{"malformed ES value", `[{"itemid":1,"value":false}]`, false},
 		{"non-object after numeric id", `[{"itemid":1}, null]`, false},
+		{"null SQL row", `[{"itemid":"1","clock":"0","value":"1"},null]`, false},
 		{"non-object after string id", `[{"itemid":"1"}, []]`, false},
 		{"invalid trend id", `[{"itemid":-2}]`, true},
 		{"conflicting trend names", `[{"itemid":1,"avg_value":123,"value_avg":"124"}]`, true},
@@ -111,6 +112,10 @@ func TestMetrics_StorageResponsesRejectMalformedRows(t *testing.T) {
 				rows, err = client.History().Get(t.Context(), zabbix.HistoryGetParams{})
 				if rows != nil {
 					t.Fatalf("partial history = %+v", rows)
+				}
+				points, partial, cause := client.Metrics().History(t.Context(), "1", "3", 0, 3600)
+				if failure, ok := errors.AsType[*zabbix.RequestError](cause); !ok || failure.Kind != zabbix.ErrorKindDecode || partial || points != nil {
+					t.Fatalf("malformed metrics history = %v, partial=%v, error=%v", points, partial, cause)
 				}
 			}
 			if failure, ok := errors.AsType[*zabbix.RequestError](err); !ok || failure.Kind != zabbix.ErrorKindDecode {

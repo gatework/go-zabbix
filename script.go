@@ -15,6 +15,8 @@ func (c *Client) Script() ScriptAPI { return ScriptAPI{c} }
 // Script object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/object
 type Script struct {
+	Actions []Action `json:"actions,omitzero"`
+
 	ScriptID                 string `json:"scriptid,omitempty"`
 	Name                     string `json:"name,omitempty"`
 	Command                  string `json:"command,omitempty"`
@@ -57,6 +59,8 @@ type ScriptParameter struct {
 // ScriptGetParams queries the list form of script.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type ScriptGetParams struct {
+	SelectActions any `json:"selectActions,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -154,7 +158,7 @@ func (s ScriptAPI) Execute(ctx context.Context, params ScriptExecuteParams) (*Sc
 		Value    *string         `json:"value"`
 		Debug    json.RawMessage `json:"debug"`
 	}
-	if err := s.client.Call(ctx, "script.execute", params, &out); err != nil {
+	if err := s.client.call(ctx, "script.execute", params, &out); err != nil {
 		return nil, err
 	}
 	if out.Response == nil || *out.Response != "success" || out.Value == nil {
@@ -211,7 +215,7 @@ func lookupScripts[T any](ctx context.Context, client *Client, method string, pa
 		expected[key] = canonicalID(filter)
 	}
 	var raw json.RawMessage
-	if err := client.Call(ctx, method, params, &raw); err != nil {
+	if err := client.call(ctx, method, params, &raw); err != nil {
 		return nil, err
 	}
 	groups, err := decodeObjectGroups[Script](raw)

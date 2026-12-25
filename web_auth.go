@@ -128,7 +128,7 @@ func (w *WebClient) logoutSession(ctx context.Context, hc *http.Client) error {
 		return err
 	}
 	isolated.Jar.SetCookies(endpoint, cookies)
-	client, err := New(endpoint.String(), WithHTTPClient(isolated), WithSessionToken(sessionID))
+	client, err := New(endpoint.String(), w.version, WithHTTPClient(isolated), WithAPICookieJar(isolated.Jar), WithSessionToken(sessionID))
 	if err != nil {
 		return WebErrorInvalidRequest
 	}

@@ -33,7 +33,7 @@ func BenchmarkMetricsHistory(b *testing.B) {
 		body := io.MultiReader(strings.NewReader(header), bytes.NewReader(data), strings.NewReader("}"))
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body)}, nil
 	})
-	client, err := New("https://example.invalid", WithHTTPClient(&http.Client{Transport: transport}))
+	client, err := New("https://example.invalid", Version74, WithHTTPClient(&http.Client{Transport: transport}))
 	if err != nil {
 		b.Fatal(err)
 	}

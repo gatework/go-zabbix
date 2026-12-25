@@ -1,0 +1,26 @@
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.76.5
+    environment:
+      CLICKHOUSE_DB: zabbix
+      CLICKHOUSE_USER: zabbix
+      CLICKHOUSE_PASSWORD: fixture
+    ports:
+      - "127.0.0.1::8123"
+    networks: [zabnet]
+  telemetry-proxy:
+    image: zabbix/zabbix-proxy-sqlite3:alpine-8.0.1
+    environment:
+      ZBX_HOSTNAME: sdk-otel
+      ZBX_SERVER_HOST: zabbix-server
+      ZBX_STARTAPMCOLLECTOR: 1
+      ZBX_APMLISTENIP: 0.0.0.0
+      ZBX_PROXYCONFIGFREQUENCY: 5
+    networks: [zabnet]
+  collector:
+    image: otel/opentelemetry-collector:0.144.0
+    volumes:
+      - ./scripts/otel.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "127.0.0.1::4318"
+    networks: [zabnet]

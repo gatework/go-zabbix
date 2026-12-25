@@ -30,6 +30,8 @@ type ProxyGroupProxy struct {
 // ProxyGroupGetParams queries the list form of proxygroup.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type ProxyGroupGetParams struct {
+	ProxyIDs []string `json:"proxyids,omitzero"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -53,6 +55,8 @@ func (s ProxyGroupAPI) Get(ctx context.Context, params ProxyGroupGetParams) ([]P
 
 // ProxyGroupCountParams contains the filters for proxygroup.get counts.
 type ProxyGroupCountParams struct {
+	ProxyIDs []string `json:"proxyids,omitzero"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

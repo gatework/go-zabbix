@@ -12,6 +12,15 @@ func (c *Client) TemplateGroup() TemplateGroupAPI { return TemplateGroupAPI{c} }
 // TemplateGroupGetParams queries the list form of templategroup.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type TemplateGroupGetParams struct {
+	WithGraphs                    *bool `json:"with_graphs,omitempty"`
+	WithGraphPrototypes           *bool `json:"with_graph_prototypes,omitempty"`
+	WithHttptests                 *bool `json:"with_httptests,omitempty"`
+	WithItemPrototypes            *bool `json:"with_item_prototypes,omitempty"`
+	WithSimpleGraphItemPrototypes *bool `json:"with_simple_graph_item_prototypes,omitempty"`
+	WithSimpleGraphItems          *bool `json:"with_simple_graph_items,omitempty"`
+	WithTemplates                 *bool `json:"with_templates,omitempty"`
+	LimitSelects                  int   `json:"limitSelects,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -40,6 +49,14 @@ func (s TemplateGroupAPI) Get(ctx context.Context, params TemplateGroupGetParams
 
 // TemplateGroupCountParams contains the filters for templategroup.get counts.
 type TemplateGroupCountParams struct {
+	WithGraphs                    *bool `json:"with_graphs,omitempty"`
+	WithGraphPrototypes           *bool `json:"with_graph_prototypes,omitempty"`
+	WithHttptests                 *bool `json:"with_httptests,omitempty"`
+	WithItemPrototypes            *bool `json:"with_item_prototypes,omitempty"`
+	WithSimpleGraphItemPrototypes *bool `json:"with_simple_graph_item_prototypes,omitempty"`
+	WithSimpleGraphItems          *bool `json:"with_simple_graph_items,omitempty"`
+	WithTemplates                 *bool `json:"with_templates,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

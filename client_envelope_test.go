@@ -125,7 +125,7 @@ func TestRPCStreamReadFailuresTakePrecedence(t *testing.T) {
 				_ = req.Body.Close()
 				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(tc.body)}, nil
 			})
-			c, err := New("https://example.invalid/", WithMaxResponseBytes(tc.limit), WithHTTPClient(&http.Client{Transport: tr}))
+			c, err := New("https://example.invalid/", Version74, WithMaxResponseBytes(tc.limit), WithHTTPClient(&http.Client{Transport: tr}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -161,7 +161,7 @@ func TestRPCStreamDrainsInvalidResponseForReuse(t *testing.T) {
 		writeRPCResult(w, 2, true)
 	}))
 	t.Cleanup(server.Close)
-	c, err := New(server.URL)
+	c, err := New(server.URL, Version74)
 	if err != nil {
 		t.Fatal(err)
 	}

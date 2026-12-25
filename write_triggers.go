@@ -1,6 +1,6 @@
 package zabbix
 
-// MaintenancePeriodInput contains writable Zabbix 7.4 fields.
+// MaintenancePeriodInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/object
 type MaintenancePeriodInput struct {
 	TimeperiodType *int   `json:"timeperiod_type,omitempty"`
@@ -17,7 +17,7 @@ func (p MaintenancePeriodInput) validate() error {
 	return nil
 }
 
-// MaintenanceTagInput contains writable Zabbix 7.4 fields.
+// MaintenanceTagInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/object
 type MaintenanceTagInput struct {
 	Tag      string  `json:"tag"`
@@ -32,9 +32,11 @@ func (p MaintenanceTagInput) validate() error {
 	return nil
 }
 
-// TriggerPrototypeCreateParams contains writable Zabbix 7.4 fields.
+// TriggerPrototypeCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/triggerprototype/object
 type TriggerPrototypeCreateParams struct {
+	Dependencies []TriggerRef `json:"dependencies,omitzero"`
+
 	Description        string     `json:"description"`
 	Expression         string     `json:"expression"`
 	EventName          *string    `json:"event_name,omitempty"`
@@ -75,9 +77,11 @@ func (p TriggerPrototypeCreateParams) validate() error {
 	return nil
 }
 
-// TriggerPrototypeUpdateParams contains writable Zabbix 7.4 fields.
+// TriggerPrototypeUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/triggerprototype/object
 type TriggerPrototypeUpdateParams struct {
+	Dependencies []TriggerRef `json:"dependencies,omitzero"`
+
 	TriggerID          string     `json:"triggerid"`
 	Description        *string    `json:"description,omitempty"`
 	Expression         *string    `json:"expression,omitempty"`
@@ -118,9 +122,12 @@ func (p TriggerPrototypeUpdateParams) validate() error {
 
 func (p TriggerPrototypeUpdateParams) writeID() string { return p.TriggerID }
 
-// MaintenanceCreateParams contains writable Zabbix 7.4 fields.
+// MaintenanceCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/object
 type MaintenanceCreateParams struct {
+	Triggers   []TriggerRef                `json:"triggers,omitzero"`
+	EventNames []MaintenanceEventNameInput `json:"event_names,omitzero"`
+
 	Name            string                   `json:"name"`
 	ActiveSince     int64                    `json:"active_since"`
 	ActiveTill      int64                    `json:"active_till"`
@@ -166,9 +173,12 @@ func (p MaintenanceCreateParams) validate() error {
 	return nil
 }
 
-// MaintenanceUpdateParams contains writable Zabbix 7.4 fields.
+// MaintenanceUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/object
 type MaintenanceUpdateParams struct {
+	Triggers   []TriggerRef                `json:"triggers,omitzero"`
+	EventNames []MaintenanceEventNameInput `json:"event_names,omitzero"`
+
 	MaintenanceID   string                   `json:"maintenanceid"`
 	Name            *string                  `json:"name,omitempty"`
 	ActiveSince     *int64                   `json:"active_since,omitempty"`
@@ -211,9 +221,11 @@ func (p MaintenanceUpdateParams) validate() error {
 
 func (p MaintenanceUpdateParams) writeID() string { return p.MaintenanceID }
 
-// TriggerCreateParams contains writable Zabbix 7.4 fields.
+// TriggerCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trigger/object
 type TriggerCreateParams struct {
+	Dependencies []TriggerRef `json:"dependencies,omitzero"`
+
 	Description        string     `json:"description"`
 	Expression         string     `json:"expression"`
 	EventName          *string    `json:"event_name,omitempty"`
@@ -253,9 +265,11 @@ func (p TriggerCreateParams) validate() error {
 	return nil
 }
 
-// TriggerUpdateParams contains writable Zabbix 7.4 fields.
+// TriggerUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trigger/object
 type TriggerUpdateParams struct {
+	Dependencies []TriggerRef `json:"dependencies,omitzero"`
+
 	TriggerID          string     `json:"triggerid"`
 	Description        *string    `json:"description,omitempty"`
 	Expression         *string    `json:"expression,omitempty"`

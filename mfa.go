@@ -11,6 +11,8 @@ func (c *Client) MFA() MFAAPI { return MFAAPI{c} }
 // MFA object (multi-factor authentication method).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mfa/object
 type MFA struct {
+	UserGroups Relation[UserGroup] `json:"usrgrps,omitzero"`
+
 	MFAID        string `json:"mfaid,omitempty"`
 	Type         string `json:"type,omitempty"`
 	Name         string `json:"name,omitempty"`
@@ -24,6 +26,8 @@ type MFA struct {
 // MFAGetParams queries the list form of mfa.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type MFAGetParams struct {
+	SelectUserGroups any `json:"selectUsrgrps,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`

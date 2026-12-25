@@ -37,6 +37,7 @@ type TokenGenerated struct {
 // TokenGetParams queries the list form of token.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type TokenGetParams struct {
+	Token                  *string        `json:"token,omitempty"`
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -61,6 +62,7 @@ func (s APITokenAPI) Get(ctx context.Context, params TokenGetParams) ([]Token, e
 
 // TokenCountParams contains the filters for token.get counts.
 type TokenCountParams struct {
+	Token                  *string        `json:"token,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`
@@ -120,7 +122,7 @@ func (s APITokenAPI) Generate(ctx context.Context, tokenIDs ...string) ([]TokenG
 		expected[canonical] = struct{}{}
 	}
 	var raw json.RawMessage
-	if err := s.client.Call(ctx, "token.generate", tokenIDs, &raw); err != nil {
+	if err := s.client.call(ctx, "token.generate", tokenIDs, &raw); err != nil {
 		return nil, err
 	}
 	out, err := decodeObjectList[TokenGenerated](raw)

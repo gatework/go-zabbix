@@ -44,10 +44,13 @@ func checkErrorCategory[E interface {
 func TestValidationErrorsAreTypedAndHideInputValues(t *testing.T) {
 	t.Parallel()
 	for _, invoke := range []func() error{
-		func() error { _, err := New("https://user:password-secret@example.invalid"); return err },
-		func() error { _, err := New("https://example.invalid", WithTimeout(-time.Second)); return err },
+		func() error { _, err := New("https://user:password-secret@example.invalid", Version74); return err },
 		func() error {
-			client, err := New("https://example.invalid")
+			_, err := New("https://example.invalid", Version74, WithTimeout(-time.Second))
+			return err
+		},
+		func() error {
+			client, err := New("https://example.invalid", Version74)
 			if err != nil {
 				return err
 			}

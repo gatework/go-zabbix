@@ -11,6 +11,8 @@ func (c *Client) DCheck() DCheckAPI { return DCheckAPI{c} }
 // DCheck object (discovery check).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dcheck/object
 type DCheck struct {
+	DRules []DRule `json:"dRules,omitzero"`
+
 	DCheckID             string `json:"dcheckid,omitempty"`
 	DRuleID              string `json:"druleid,omitempty"`
 	Type                 string `json:"type,omitempty"`
@@ -34,6 +36,9 @@ type DCheck struct {
 // DCheckGetParams queries the list form of dcheck.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type DCheckGetParams struct {
+	DServiceIDs  []string `json:"dserviceids,omitzero"`
+	SelectDRules any      `json:"selectDRules,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -57,6 +62,8 @@ func (s DCheckAPI) Get(ctx context.Context, params DCheckGetParams) ([]DCheck, e
 
 // DCheckCountParams contains the filters for dcheck.get counts.
 type DCheckCountParams struct {
+	DServiceIDs []string `json:"dserviceids,omitzero"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

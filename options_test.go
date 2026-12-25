@@ -49,7 +49,7 @@ func TestOptionsAreOrderIndependentAndDoNotMutateInputs(t *testing.T) {
 					ordered[i], ordered[j] = ordered[j], ordered[i]
 				}
 			}
-			c, err := New(server.URL, ordered...)
+			c, err := New(server.URL, Version74, ordered...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -78,12 +78,12 @@ func TestTLSOptionsCannotWeakenAnotherClient(t *testing.T) {
 	defer server.Close()
 	server.Config.ErrorLog = log.New(io.Discard, "", 0)
 	shared := &tls.Config{MinVersion: tls.VersionTLS12}
-	verified, err := New(server.URL, WithTLSConfig(shared))
+	verified, err := New(server.URL, Version74, WithTLSConfig(shared))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer verified.CloseIdleConnections()
-	unverified, err := New(server.URL, WithTLSConfig(shared), WithInsecureSkipVerify(true))
+	unverified, err := New(server.URL, Version74, WithTLSConfig(shared), WithInsecureSkipVerify(true))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestBorrowedTransportIsPreservedAndNotClosed(t *testing.T) {
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"jsonrpc":"2.0","id":1,"result":true}`)), Header: make(http.Header)}, nil
 	})}
 	hc := &http.Client{Transport: tr, Timeout: time.Minute}
-	c, err := New("https://example.invalid/api_jsonrpc.php", WithHTTPClient(hc))
+	c, err := New("https://example.invalid/api_jsonrpc.php", Version74, WithHTTPClient(hc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestCustomTransportRejectsTLSOptions(t *testing.T) {
 	hc := &http.Client{Transport: tr}
 	for _, option := range []Option{WithTLSConfig(&tls.Config{}), WithInsecureSkipVerify(false)} {
 		for _, options := range [][]Option{{WithHTTPClient(hc), option}, {option, WithHTTPClient(hc)}} {
-			c, err := New("https://example.invalid/", options...)
+			c, err := New("https://example.invalid/", Version74, options...)
 			if c != nil || err == nil {
 				t.Fatal("TLS tuning silently replaced a custom transport")
 			}
@@ -156,7 +156,7 @@ func TestNewRejectsTypedNilTransports(t *testing.T) {
 		t.Run(reflect.TypeOf(tr).String(), func(t *testing.T) {
 			hc := &http.Client{Transport: tr, Timeout: time.Minute}
 			before := *hc
-			c, err := New("https://example.invalid/", WithHTTPClient(hc))
+			c, err := New("https://example.invalid/", Version74, WithHTTPClient(hc))
 			if c != nil || err == nil {
 				t.Fatal("constructor accepted a typed-nil transport")
 			}
@@ -167,7 +167,7 @@ func TestNewRejectsTypedNilTransports(t *testing.T) {
 	}
 	for _, tr := range []http.RoundTripper{nil, valueTransport{}} {
 		hc := &http.Client{Transport: tr}
-		c, err := New("https://example.invalid/", WithHTTPClient(hc))
+		c, err := New("https://example.invalid/", Version74, WithHTTPClient(hc))
 		if err != nil || c.httpClient.Transport != tr || hc.Transport != tr {
 			t.Fatal("nil default or non-nilable custom transport was changed or rejected")
 		}
@@ -178,11 +178,11 @@ func TestClientsRejectTypedNilCookieJar(t *testing.T) {
 	t.Parallel()
 	var jar *cookiejar.Jar
 	hc := &http.Client{Jar: jar}
-	client, err := New("https://example.invalid/", WithHTTPClient(hc))
+	client, err := New("https://example.invalid/", Version74, WithHTTPClient(hc))
 	if _, ok := errors.AsType[ValidationError](err); !ok || client != nil {
 		t.Fatalf("API client accepted typed nil cookie jar: %v", err)
 	}
-	web, err := NewWebClient("https://example.invalid/", WebOptions{HTTPClient: hc})
+	web, err := NewWebClient("https://example.invalid/", Version74, WebOptions{HTTPClient: hc})
 	if !errors.Is(err, WebErrorInvalidRequest) || web != nil {
 		t.Fatalf("web client accepted typed nil cookie jar: %v", err)
 	}
@@ -208,7 +208,7 @@ func TestOwnedIdleConnectionsCanBeReleased(t *testing.T) {
 	}
 	server.Start()
 	defer server.Close()
-	c, err := New(server.URL)
+	c, err := New(server.URL, Version74)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,17 +233,17 @@ func TestOwnedIdleConnectionsCanBeReleased(t *testing.T) {
 func TestNewValidatesFinalConfiguration(t *testing.T) {
 	invalidURLs := []string{"", "relative/path", "ftp://example.invalid", "https:///missing", "https://name:password-secret@example.invalid", "https://example.invalid/#fragment-secret", "https://example.invalid/#", "https://password-secret@%zz"}
 	for _, endpoint := range invalidURLs {
-		if c, err := New(endpoint); c != nil || err == nil || strings.Contains(err.Error(), "secret") {
+		if c, err := New(endpoint, Version74); c != nil || err == nil || strings.Contains(err.Error(), "secret") {
 			t.Fatalf("invalid URL accepted or exposed: client=%v error=%v", c != nil, err)
 		}
 	}
 	invalidOptions := []Option{nil, WithHTTPClient(nil), WithTLSConfig(nil), WithTimeout(-time.Second), WithMaxResponseBytes(0), WithMaxResponseBytes(-1), WithAPIToken(" "), WithSessionToken("token\nsecret"), WithUserAgent("agent\nsecret")}
 	for i, option := range invalidOptions {
-		if c, err := New("https://example.invalid/?key=query-secret", option); c != nil || err == nil || strings.Contains(err.Error(), "secret") {
+		if c, err := New("https://example.invalid/?key=query-secret", Version74, option); c != nil || err == nil || strings.Contains(err.Error(), "secret") {
 			t.Fatalf("invalid option %d accepted or exposed: client=%v error=%v", i, c != nil, err)
 		}
 	}
-	c, err := New("https://example.invalid/", WithTimeout(-1), WithTimeout(0), WithMaxResponseBytes(0), WithMaxResponseBytes(1024), WithAPIToken(""), WithSessionToken("final-session"))
+	c, err := New("https://example.invalid/", Version74, WithTimeout(-1), WithTimeout(0), WithMaxResponseBytes(0), WithMaxResponseBytes(1024), WithAPIToken(""), WithSessionToken("final-session"))
 	if err != nil {
 		t.Fatal("last value did not win:", err)
 	}
@@ -251,7 +251,7 @@ func TestNewValidatesFinalConfiguration(t *testing.T) {
 	if c.httpClient.Timeout != 0 || c.maxBytes != 1024 || state.kind != credentialSession || state.token != "final-session" {
 		t.Fatal("final configuration was not applied")
 	}
-	defaults, err := New("https://example.invalid/")
+	defaults, err := New("https://example.invalid/", Version74)
 	if err != nil {
 		t.Fatal(err)
 	}

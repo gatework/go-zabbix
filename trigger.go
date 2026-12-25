@@ -11,6 +11,16 @@ func (c *Client) Trigger() TriggerAPI { return TriggerAPI{c} }
 // Trigger object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trigger/object
 type Trigger struct {
+	Lastchange       string                        `json:"lastchange,omitempty"`
+	Hostgroups       []HostGroup                   `json:"hostgroups,omitzero"`
+	Functions        []TriggerFunction             `json:"functions,omitzero"`
+	DiscoveryData    SelectedObject[DiscoveryData] `json:"discoveryData,omitzero"`
+	DiscoveryRule    SelectedObject[DiscoveryRule] `json:"discoveryRule,omitzero"`
+	LastEvent        SelectedObject[Event]         `json:"lastEvent,omitzero"`
+	Templategroups   []TemplateGroup               `json:"templategroups,omitzero"`
+	TriggerDiscovery SelectedObject[DiscoveryData] `json:"triggerDiscovery,omitzero"`
+	InheritedTags    []InheritedTag                `json:"inheritedTags,omitzero"`
+
 	TriggerID          string    `json:"triggerid,omitempty"`
 	Description        string    `json:"description,omitempty"`
 	Expression         string    `json:"expression,omitempty"`
@@ -43,6 +53,31 @@ type Trigger struct {
 // TriggerGetParams queries the list form of trigger.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type TriggerGetParams struct {
+	Functions                   []string `json:"functions,omitzero"`
+	Group                       string   `json:"group,omitempty"`
+	Host                        string   `json:"host,omitempty"`
+	Inherited                   *bool    `json:"inherited,omitempty"`
+	Templated                   *bool    `json:"templated,omitempty"`
+	Dependent                   *bool    `json:"dependent,omitempty"`
+	WithUnacknowledgedEvents    *bool    `json:"withUnacknowledgedEvents,omitempty"`
+	WithAcknowledgedEvents      *bool    `json:"withAcknowledgedEvents,omitempty"`
+	WithLastEventUnacknowledged *bool    `json:"withLastEventUnacknowledged,omitempty"`
+	LastChangeSince             *int64   `json:"lastChangeSince,omitempty"`
+	LastChangeTill              *int64   `json:"lastChangeTill,omitempty"`
+	ExpandComment               *bool    `json:"expandComment,omitempty"`
+	ExpandDescription           *bool    `json:"expandDescription,omitempty"`
+	SelectHostGroups            any      `json:"selectHostGroups,omitempty"`
+	SelectFunctions             any      `json:"selectFunctions,omitempty"`
+	SelectDiscoveryData         any      `json:"selectDiscoveryData,omitempty"`
+	SelectDiscoveryRule         any      `json:"selectDiscoveryRule,omitempty"`
+	SelectLastEvent             any      `json:"selectLastEvent,omitempty"`
+	SelectTemplateGroups        any      `json:"selectTemplateGroups,omitempty"`
+	LimitSelects                int      `json:"limitSelects,omitempty"`
+	SelectTriggerDiscovery      any      `json:"selectTriggerDiscovery,omitempty"`
+	MaintenanceIDs              []string `json:"maintenanceids,omitzero"`
+	InheritedTags               *bool    `json:"inheritedTags,omitempty"`
+	SelectInheritedTags         any      `json:"selectInheritedTags,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -64,7 +99,7 @@ type TriggerGetParams struct {
 	Monitored              bool           `json:"monitored,omitempty"`
 	Active                 bool           `json:"active,omitempty"`
 	Maintenance            *bool          `json:"maintenance,omitempty"`
-	MinSeverity            int            `json:"min_severity,omitempty"`
+	MinSeverity            *Severity      `json:"min_severity,omitempty"`
 	OnlyTrue               bool           `json:"only_true,omitempty"`
 	SkipDependent          bool           `json:"skipDependent,omitempty"`
 	ExpandExpression       bool           `json:"expandExpression,omitempty"`
@@ -82,6 +117,20 @@ func (s TriggerAPI) Get(ctx context.Context, params TriggerGetParams) ([]Trigger
 
 // TriggerCountParams contains the filters for trigger.get counts.
 type TriggerCountParams struct {
+	Functions                   []string `json:"functions,omitzero"`
+	Group                       string   `json:"group,omitempty"`
+	Host                        string   `json:"host,omitempty"`
+	Inherited                   *bool    `json:"inherited,omitempty"`
+	Templated                   *bool    `json:"templated,omitempty"`
+	Dependent                   *bool    `json:"dependent,omitempty"`
+	WithUnacknowledgedEvents    *bool    `json:"withUnacknowledgedEvents,omitempty"`
+	WithAcknowledgedEvents      *bool    `json:"withAcknowledgedEvents,omitempty"`
+	WithLastEventUnacknowledged *bool    `json:"withLastEventUnacknowledged,omitempty"`
+	LastChangeSince             *int64   `json:"lastChangeSince,omitempty"`
+	LastChangeTill              *int64   `json:"lastChangeTill,omitempty"`
+	MaintenanceIDs              []string `json:"maintenanceids,omitzero"`
+	InheritedTags               *bool    `json:"inheritedTags,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`
@@ -99,7 +148,7 @@ type TriggerCountParams struct {
 	Monitored              bool           `json:"monitored,omitempty"`
 	Active                 bool           `json:"active,omitempty"`
 	Maintenance            *bool          `json:"maintenance,omitempty"`
-	MinSeverity            int            `json:"min_severity,omitempty"`
+	MinSeverity            *Severity      `json:"min_severity,omitempty"`
 	OnlyTrue               bool           `json:"only_true,omitempty"`
 	SkipDependent          bool           `json:"skipDependent,omitempty"`
 }

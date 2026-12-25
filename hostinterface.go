@@ -14,6 +14,8 @@ func (c *Client) HostInterface() HostInterfaceAPI { return HostInterfaceAPI{c} }
 // HostInterfaceGetParams queries the list form of hostinterface.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type HostInterfaceGetParams struct {
+	LimitSelects int `json:"limitSelects,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`

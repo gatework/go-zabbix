@@ -23,6 +23,13 @@ type GlobalMacro struct {
 // UserMacroGetParams queries the list form of usermacro.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type UserMacroGetParams struct {
+	GroupIDs             []string `json:"groupids,omitzero"`
+	Inherited            *bool    `json:"inherited,omitempty"`
+	SelectHostGroups     any      `json:"selectHostGroups,omitempty"`
+	SelectHosts          any      `json:"selectHosts,omitempty"`
+	SelectTemplateGroups any      `json:"selectTemplateGroups,omitempty"`
+	SelectTemplates      any      `json:"selectTemplates,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -46,6 +53,9 @@ func (s UserMacroAPI) Get(ctx context.Context, params UserMacroGetParams) ([]Use
 
 // UserMacroCountParams contains the filters for usermacro.get counts.
 type UserMacroCountParams struct {
+	GroupIDs  []string `json:"groupids,omitzero"`
+	Inherited *bool    `json:"inherited,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

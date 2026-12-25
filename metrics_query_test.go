@@ -56,7 +56,7 @@ func metricsFixture(t *testing.T, response map[string]any) (zabbix.Metrics, <-ch
 	t.Cleanup(server.Close)
 	httpClient := server.Client()
 	httpClient.Timeout = 20 * time.Second
-	client, err := zabbix.New(server.URL,
+	client, err := zabbix.New(server.URL, zabbix.Version74,
 		zabbix.WithHTTPClient(httpClient),
 		zabbix.WithAPIToken("fixture-secret"),
 		zabbix.WithMaxResponseBytes(4<<20),

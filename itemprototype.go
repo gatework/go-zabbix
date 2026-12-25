@@ -11,6 +11,46 @@ func (c *Client) ItemPrototype() ItemPrototypeAPI { return ItemPrototypeAPI{c} }
 // ItemPrototype object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/itemprototype/object
 type ItemPrototype struct {
+	URL                    string                                 `json:"url,omitempty"`
+	AllowTraps             string                                 `json:"allow_traps,omitempty"`
+	AuthType               string                                 `json:"authtype,omitempty"`
+	FollowRedirects        string                                 `json:"follow_redirects,omitempty"`
+	Headers                []ItemHTTPField                        `json:"headers,omitzero"`
+	HTTPProxy              string                                 `json:"http_proxy,omitempty"`
+	IPMISensor             string                                 `json:"ipmi_sensor,omitempty"`
+	JMXEndpoint            string                                 `json:"jmx_endpoint,omitempty"`
+	LogTimeFormat          string                                 `json:"logtimefmt,omitempty"`
+	OutputFormat           string                                 `json:"output_format,omitempty"`
+	Parameters             []ItemHTTPField                        `json:"parameters,omitzero"`
+	Password               string                                 `json:"password,omitempty"`
+	PostType               string                                 `json:"post_type,omitempty"`
+	Posts                  string                                 `json:"posts,omitempty"`
+	PrivateKey             string                                 `json:"privatekey,omitempty"`
+	PublicKey              string                                 `json:"publickey,omitempty"`
+	QueryFields            []ItemHTTPField                        `json:"query_fields,omitzero"`
+	RequestMethod          string                                 `json:"request_method,omitempty"`
+	RetrieveMode           string                                 `json:"retrieve_mode,omitempty"`
+	SSLCertFile            string                                 `json:"ssl_cert_file,omitempty"`
+	SSLKeyFile             string                                 `json:"ssl_key_file,omitempty"`
+	SSLKeyPassword         string                                 `json:"ssl_key_password,omitempty"`
+	StatusCodes            string                                 `json:"status_codes,omitempty"`
+	Timeout                string                                 `json:"timeout,omitempty"`
+	TrapperHosts           string                                 `json:"trapper_hosts,omitempty"`
+	Username               string                                 `json:"username,omitempty"`
+	UUID                   string                                 `json:"uuid,omitempty"`
+	VerifyHost             string                                 `json:"verify_host,omitempty"`
+	VerifyPeer             string                                 `json:"verify_peer,omitempty"`
+	Query                  SelectedObject[TelemetryQuery]         `json:"query,omitzero"`
+	TimeShift              string                                 `json:"time_shift,omitempty"`
+	LookbackLimit          string                                 `json:"lookback_limit,omitempty"`
+	Granularity            string                                 `json:"granularity,omitempty"`
+	DiscoveryData          SelectedObject[DiscoveryData]          `json:"discoveryData,omitzero"`
+	DiscoveryRulePrototype SelectedObject[DiscoveryRulePrototype] `json:"discoveryRulePrototype,omitzero"`
+	Graphs                 Relation[Graph]                        `json:"graphs,omitzero"`
+	Triggers               Relation[Trigger]                      `json:"triggers,omitzero"`
+	ValueMap               SelectedObject[ValueMap]               `json:"valuemap,omitzero"`
+	InheritedTags          []InheritedTag                         `json:"inheritedTags,omitzero"`
+
 	ItemID       string `json:"itemid,omitempty"`
 	HostID       string `json:"hostid,omitempty"`
 	Name         string `json:"name,omitempty"`
@@ -57,6 +97,19 @@ type ItemPrototypePreprocessing struct {
 // ItemPrototypeGetParams queries the list form of itemprototype.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type ItemPrototypeGetParams struct {
+	GraphIDs                     []string `json:"graphids,omitzero"`
+	Inherited                    *bool    `json:"inherited,omitempty"`
+	Monitored                    *bool    `json:"monitored,omitempty"`
+	Templated                    *bool    `json:"templated,omitempty"`
+	TriggerIDs                   []string `json:"triggerids,omitzero"`
+	SelectDiscoveryData          any      `json:"selectDiscoveryData,omitempty"`
+	SelectDiscoveryRulePrototype any      `json:"selectDiscoveryRulePrototype,omitempty"`
+	SelectGraphs                 any      `json:"selectGraphs,omitempty"`
+	SelectTriggers               any      `json:"selectTriggers,omitempty"`
+	SelectValueMap               any      `json:"selectValueMap,omitempty"`
+	LimitSelects                 int      `json:"limitSelects,omitempty"`
+	SelectInheritedTags          any      `json:"selectInheritedTags,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -70,7 +123,6 @@ type ItemPrototypeGetParams struct {
 	Editable               bool           `json:"editable,omitempty"`
 	ItemIDs                []string       `json:"itemids,omitzero"`
 	HostIDs                []string       `json:"hostids,omitzero"`
-	GroupIDs               []string       `json:"groupids,omitzero"`
 	TemplateIDs            []string       `json:"templateids,omitzero"`
 	DiscoveryIDs           []string       `json:"discoveryids,omitzero"`
 	SelectHosts            any            `json:"selectHosts,omitempty"`
@@ -87,6 +139,12 @@ func (s ItemPrototypeAPI) Get(ctx context.Context, params ItemPrototypeGetParams
 
 // ItemPrototypeCountParams contains the filters for itemprototype.get counts.
 type ItemPrototypeCountParams struct {
+	GraphIDs   []string `json:"graphids,omitzero"`
+	Inherited  *bool    `json:"inherited,omitempty"`
+	Monitored  *bool    `json:"monitored,omitempty"`
+	Templated  *bool    `json:"templated,omitempty"`
+	TriggerIDs []string `json:"triggerids,omitzero"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`
@@ -96,7 +154,6 @@ type ItemPrototypeCountParams struct {
 	Editable               bool           `json:"editable,omitempty"`
 	ItemIDs                []string       `json:"itemids,omitzero"`
 	HostIDs                []string       `json:"hostids,omitzero"`
-	GroupIDs               []string       `json:"groupids,omitzero"`
 	TemplateIDs            []string       `json:"templateids,omitzero"`
 	DiscoveryIDs           []string       `json:"discoveryids,omitzero"`
 }

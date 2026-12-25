@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.7.0 - 2026-12-25
+
+- **Breaking** — select Zabbix 7.4 or 8.0 at construction, or use `Dial`. See the [migration guide](MIGRATION.md) for verified replacements, SNMP values, permissions and severity filters.
+- Cover 241 distinct public methods across the two API references. Add version checks, typed APM and CEP operations, device and server information, JSON history, import reports, web scenarios and batch changes.
+- **Breaking** — remove ineffective item prototype group filters. API cookies require explicit `WithAPICookieJar`. Isolate anonymous calls and clear revoked sessions during overlapping logins.
+- Verify readable SNMP settings and report unverified secret names. Correct discovery overrides, CEP provenance, heartbeat projections, history push receipts and empty APM selections.
+- Reduce `Metrics.History` allocations by decoding the requested fields into compact rows. Preserve numeric Elasticsearch values and the 12,001st sample.
+- Exercise 7.4.16 and 8.0.1 independently. Add an OTLP and ClickHouse fixture and an isolated integration with the official MCP server and a read-only Codex example.
+
 ## v0.6.0 - 2026-12-25
 
 - **Breaking** — replace pointer service types with value namespace handles and `Metrics`. Return `IDReceipt` or `FieldReceipt` for acknowledged writes and only an error for boolean success. See the [migration table](MIGRATION.md).

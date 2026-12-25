@@ -13,9 +13,10 @@ import (
 )
 
 var (
-	zbxURL  = flag.String("zbx.url", "", "disposable Zabbix API endpoint")
-	zbxUser = flag.String("zbx.user", "Admin", "Zabbix username")
-	zbxPass = flag.String("zbx.pass", "zabbix", "Zabbix password")
+	zbxVersion = flag.String("zbx.version", "", "fixture API line")
+	zbxURL     = flag.String("zbx.url", "", "disposable Zabbix API endpoint")
+	zbxUser    = flag.String("zbx.user", "Admin", "Zabbix username")
+	zbxPass    = flag.String("zbx.pass", "zabbix", "Zabbix password")
 )
 
 // loginClient returns an authenticated client and registers logout on cleanup.
@@ -24,7 +25,7 @@ func loginClient(t *testing.T) (*Client, context.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	t.Cleanup(cancel)
 
-	c, err := New(*zbxURL, WithTimeout(15*time.Second))
+	c, err := New(*zbxURL, Version(*zbxVersion), WithTimeout(15*time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func loginClient(t *testing.T) (*Client, context.Context) {
 func TestIntegrationVersion(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	c, err := New(*zbxURL)
+	c, err := New(*zbxURL, Version(*zbxVersion))
 	if err != nil {
 		t.Fatal(err)
 	}

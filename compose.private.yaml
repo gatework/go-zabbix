@@ -1,0 +1,6 @@
+# Only publish the MCP endpoint in an interactive lab.
+services:
+  zabbix-web-nginx-pgsql:
+    ports: !reset []
+  zabbix-server:
+    ports: !reset []

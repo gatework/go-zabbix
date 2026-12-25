@@ -1,0 +1,22 @@
+# Copy only the read profile to a trusted configuration. The lab substitutes
+# its loopback URL inside a private, temporary CODEX_HOME.
+[shell_environment_policy]
+inherit = "none"
+exclude = ["ZABBIX_MCP_*"]
+
+[mcp_servers.zabbix_read]
+url = "https://read.example.invalid/mcp"
+bearer_token_env_var = "ZABBIX_MCP_READ_TOKEN"
+enabled_tools = ["host_get", "hostgroup_get", "trigger_get", "problem_get", "maintenance_get", "item_get", "history_get"]
+required = true
+startup_timeout_sec = 20
+tool_timeout_sec = 30
+
+# Reference only. Never enable or provide a change token until interactive
+# approval and refusal have been independently tested for this client build.
+[mcp_servers.zabbix_change]
+enabled = false
+url = "https://change.example.invalid/mcp"
+bearer_token_env_var = "ZABBIX_MCP_CHANGE_TOKEN"
+default_tools_approval_mode = "prompt"
+enabled_tools = ["problem_annotate", "problem_acknowledge", "problem_unacknowledge", "problem_suppress", "problem_unsuppress", "maintenance_create", "maintenance_update"]

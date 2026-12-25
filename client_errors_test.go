@@ -24,7 +24,7 @@ func TestRequestErrorHidesTransportTextAndPreservesCauses(t *testing.T) {
 	var logs bytes.Buffer
 	sensitive := errors.New("transport-password-secret")
 	cause := errors.Join(sensitive, context.Canceled)
-	c, err := New("https://example.invalid/api_jsonrpc.php?key=query-secret",
+	c, err := New("https://example.invalid/api_jsonrpc.php?key=query-secret", Version74,
 		WithAPIToken("token-secret"),
 		WithLogger(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))),
 		WithHTTPClient(&http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
@@ -53,7 +53,7 @@ func TestRequestErrorHidesTransportTextAndPreservesCauses(t *testing.T) {
 
 func TestLocalRequestErrorsDoNotSendRequests(t *testing.T) {
 	var calls int
-	c, err := New("https://example.invalid/", WithHTTPClient(&http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+	c, err := New("https://example.invalid/", Version74, WithHTTPClient(&http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		calls++
 		_ = req.Body.Close()
 		return nil, errors.New("unexpected transport call")
@@ -124,7 +124,7 @@ func TestRequestErrorPreservesDecodeAndAPIDataWithoutPrintingIt(t *testing.T) {
 
 func TestHTTPStatusErrorIsTypedAndBodyIsClosed(t *testing.T) {
 	var closed bool
-	c, err := New("https://example.invalid/?key=query-secret", WithHTTPClient(&http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+	c, err := New("https://example.invalid/?key=query-secret", Version74, WithHTTPClient(&http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		_ = req.Body.Close()
 		return &http.Response{StatusCode: http.StatusTooManyRequests, Header: make(http.Header), Body: onCloseBody{
 			ReadCloser: io.NopCloser(strings.NewReader("response-secret")), close: func() { closed = true },

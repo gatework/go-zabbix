@@ -11,6 +11,7 @@ func (c *Client) DHost() DHostAPI { return DHostAPI{c} }
 // DHost object (discovered host).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dhost/object
 type DHost struct {
+	DRules    []DRule            `json:"drules,omitempty"`
 	DHostID   string             `json:"dhostid,omitempty"`
 	DRuleID   string             `json:"druleid,omitempty"`
 	Status    string             `json:"status,omitempty"`
@@ -23,6 +24,9 @@ type DHost struct {
 // DHostGetParams queries the list form of dhost.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type DHostGetParams struct {
+	SelectDRules any `json:"selectDRules,omitempty"`
+	LimitSelects int `json:"limitSelects,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`

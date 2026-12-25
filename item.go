@@ -11,6 +11,27 @@ func (c *Client) Item() ItemAPI { return ItemAPI{c} }
 // Item object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/object
 type Item struct {
+	NameResolved  string                         `json:"name_resolved,omitempty"`
+	InventoryLink string                         `json:"inventory_link,omitempty"`
+	IPMISensor    string                         `json:"ipmi_sensor,omitempty"`
+	JMXEndpoint   string                         `json:"jmx_endpoint,omitempty"`
+	LogTimeFormat string                         `json:"logtimefmt,omitempty"`
+	Parameters    []ItemHTTPField                `json:"parameters,omitzero"`
+	PrivateKey    string                         `json:"privatekey,omitempty"`
+	PublicKey     string                         `json:"publickey,omitempty"`
+	UUID          string                         `json:"uuid,omitempty"`
+	Query         SelectedObject[TelemetryQuery] `json:"query,omitzero"`
+	TimeShift     string                         `json:"time_shift,omitempty"`
+	LookbackLimit string                         `json:"lookback_limit,omitempty"`
+	Granularity   string                         `json:"granularity,omitempty"`
+	Interfaces    []HostInterface                `json:"interfaces,omitzero"`
+	Graphs        Relation[Graph]                `json:"graphs,omitzero"`
+	DiscoveryData SelectedObject[DiscoveryData]  `json:"discoveryData,omitzero"`
+	DiscoveryRule SelectedObject[DiscoveryRule]  `json:"discoveryRule,omitzero"`
+	ValueMap      SelectedObject[ValueMap]       `json:"valuemap,omitzero"`
+	ItemDiscovery SelectedObject[DiscoveryData]  `json:"itemDiscovery,omitzero"`
+	InheritedTags []InheritedTag                 `json:"inheritedTags,omitzero"`
+
 	ItemID          string              `json:"itemid,omitempty"`
 	HostID          string              `json:"hostid,omitempty"`
 	Name            string              `json:"name,omitempty"`
@@ -68,6 +89,22 @@ type Item struct {
 // ItemGetParams queries the list form of item.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type ItemGetParams struct {
+	ProxyIDs            []string `json:"proxyids,omitzero"`
+	GraphIDs            []string `json:"graphids,omitzero"`
+	Inherited           *bool    `json:"inherited,omitempty"`
+	Group               string   `json:"group,omitempty"`
+	Host                string   `json:"host,omitempty"`
+	WithTriggers        *bool    `json:"with_triggers,omitempty"`
+	SelectInterfaces    any      `json:"selectInterfaces,omitempty"`
+	SelectGraphs        any      `json:"selectGraphs,omitempty"`
+	SelectDiscoveryData any      `json:"selectDiscoveryData,omitempty"`
+	SelectDiscoveryRule any      `json:"selectDiscoveryRule,omitempty"`
+	SelectValueMap      any      `json:"selectValueMap,omitempty"`
+	LimitSelects        int      `json:"limitSelects,omitempty"`
+	SelectItemDiscovery any      `json:"selectItemDiscovery,omitempty"`
+	InheritedTags       *bool    `json:"inheritedTags,omitempty"`
+	SelectInheritedTags any      `json:"selectInheritedTags,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -104,6 +141,14 @@ func (s ItemAPI) Get(ctx context.Context, params ItemGetParams) ([]Item, error) 
 
 // ItemCountParams contains the filters for item.get counts.
 type ItemCountParams struct {
+	ProxyIDs      []string `json:"proxyids,omitzero"`
+	GraphIDs      []string `json:"graphids,omitzero"`
+	Inherited     *bool    `json:"inherited,omitempty"`
+	Group         string   `json:"group,omitempty"`
+	Host          string   `json:"host,omitempty"`
+	WithTriggers  *bool    `json:"with_triggers,omitempty"`
+	InheritedTags *bool    `json:"inheritedTags,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

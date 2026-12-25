@@ -47,7 +47,7 @@ func TestWebClient_ClearSessionSupersedesLogin(t *testing.T) {
 			close(release)
 		}
 	})
-	client, err := zabbix.NewWebClient(server.URL+"/zabbix/", zabbix.WebOptions{HTTPClient: server.Client()})
+	client, err := zabbix.NewWebClient(server.URL+"/zabbix/", zabbix.Version74, zabbix.WebOptions{HTTPClient: server.Client()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestWebClient_CookiesArePrivateAndFailedLogoutRetainsSession(t *testing.T) 
 	hc.Jar, _ = cookiejar.New(nil)
 	base, _ := url.Parse(server.URL + "/zabbix/")
 	hc.Jar.SetCookies(base, []*http.Cookie{{Name: "zbx_session", Value: webSessionCookie()}})
-	client, err := zabbix.NewWebClient(base.String(), zabbix.WebOptions{HTTPClient: hc})
+	client, err := zabbix.NewWebClient(base.String(), zabbix.Version74, zabbix.WebOptions{HTTPClient: hc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func TestWebClientRejectsAmbiguousBorrowedSession(t *testing.T) {
 		{Name: "zbx_session", Value: webSessionCookieFor("frontend"), Path: "/zabbix/"},
 	})
 	hc := &http.Client{Jar: jar}
-	client, err := zabbix.NewWebClient(base.String(), zabbix.WebOptions{HTTPClient: hc})
+	client, err := zabbix.NewWebClient(base.String(), zabbix.Version74, zabbix.WebOptions{HTTPClient: hc})
 	if client != nil || !errors.Is(err, zabbix.WebErrorInvalidRequest) {
 		t.Fatalf("accepted ambiguous session identities: %v", err)
 	}
@@ -291,7 +291,7 @@ func TestWebClientLogoutRefusesConflictingCookiePaths(t *testing.T) {
 				http.Redirect(w, r, "/zabbix/zabbix.php", http.StatusSeeOther)
 			}))
 			t.Cleanup(server.Close)
-			client, err := zabbix.NewWebClient(server.URL+"/zabbix/", zabbix.WebOptions{HTTPClient: server.Client()})
+			client, err := zabbix.NewWebClient(server.URL+"/zabbix/", zabbix.Version74, zabbix.WebOptions{HTTPClient: server.Client()})
 			if err != nil {
 				t.Fatal(err)
 			}

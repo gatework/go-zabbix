@@ -48,7 +48,7 @@ func mockServer(t *testing.T, handler func(req rpcRequest) (any, *APIError)) (*C
 	}))
 	t.Cleanup(srv.Close)
 
-	c, err := New(srv.URL)
+	c, err := New(srv.URL, Version74)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -58,7 +58,7 @@ func mockServer(t *testing.T, handler func(req rpcRequest) (any, *APIError)) (*C
 func authHeader(r *http.Request) string { return r.Header.Get("Authorization") }
 
 func TestNewValidatesURL(t *testing.T) {
-	if _, err := New("   "); err == nil {
+	if _, err := New("   ", Version74); err == nil {
 		t.Fatal("expected error for empty url")
 	}
 }
@@ -162,7 +162,7 @@ func TestDeleteSendsIDArray(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	c, _ := New(srv.URL)
+	c, _ := New(srv.URL, Version74)
 	ids, err := c.Host().Delete(context.Background(), "10084")
 	if err != nil {
 		t.Fatalf("Host.Delete: %v", err)
@@ -188,7 +188,7 @@ func TestContextCancellation(t *testing.T) {
 	defer srv.Close()
 	defer close(release) // LIFO: runs before srv.Close so the handler unblocks
 
-	c, _ := New(srv.URL)
+	c, _ := New(srv.URL, Version74)
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 
@@ -207,7 +207,7 @@ func TestNon200Status(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	c, _ := New(srv.URL)
+	c, _ := New(srv.URL, Version74)
 	_, err := c.Host().Get(context.Background(), HostGetParams{})
 	if err == nil || !strings.Contains(err.Error(), "502") {
 		t.Fatalf("err = %v, want http 502", err)
@@ -255,7 +255,7 @@ func TestEventAcknowledge(t *testing.T) {
 }
 
 func TestWithAPITokenOption(t *testing.T) {
-	c, err := New("https://example.invalid/api_jsonrpc.php", WithAPIToken("pretoken"))
+	c, err := New("https://example.invalid/api_jsonrpc.php", Version74, WithAPIToken("pretoken"))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

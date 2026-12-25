@@ -1,6 +1,9 @@
 package zabbix
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
 // MapAPI wraps the "map" API namespace.
 type MapAPI struct{ client *Client }
@@ -11,6 +14,15 @@ func (c *Client) Map() MapAPI { return MapAPI{c} }
 // Map object (network map / sysmap).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type Map struct {
+	BackgroundScale      string                  `json:"background_scale,omitempty"`
+	LabelStringHostGroup string                  `json:"label_string_hostgroup,omitempty"`
+	LabelStringImage     string                  `json:"label_string_image,omitempty"`
+	LabelStringMap       string                  `json:"label_string_map,omitempty"`
+	LabelStringTrigger   string                  `json:"label_string_trigger,omitempty"`
+	ShowElementLabel     string                  `json:"show_element_label,omitempty"`
+	ShowLinkLabel        string                  `json:"show_link_label,omitempty"`
+	IconMap              SelectedObject[IconMap] `json:"iconmap,omitzero"`
+
 	SysmapID           string `json:"sysmapid,omitempty"`
 	Name               string `json:"name,omitempty"`
 	Width              string `json:"width,omitempty"`
@@ -50,6 +62,16 @@ type Map struct {
 
 // MapSelement is a map element (icon) placed on a map.
 type MapSelement struct {
+	Elements          []MapObject     `json:"elements,omitzero"`
+	IconIDDisabled    string          `json:"iconid_disabled,omitempty"`
+	IconIDMaintenance string          `json:"iconid_maintenance,omitempty"`
+	Permission        json.Number     `json:"permission,omitempty"`
+	ShowLabel         string          `json:"show_label,omitempty"`
+	SysmapID          string          `json:"sysmapid,omitempty"`
+	URLs              []MapElementURL `json:"urls,omitzero"`
+	ZIndex            string          `json:"zindex,omitempty"`
+	Tags              []TagFilter     `json:"tags,omitzero"`
+
 	SelementID     string `json:"selementid,omitempty"`
 	ElementType    string `json:"elementtype,omitempty"`
 	IconIDOff      string `json:"iconid_off,omitempty"`
@@ -69,6 +91,15 @@ type MapSelement struct {
 
 // MapLink is a connection between two map elements.
 type MapLink struct {
+	SysmapID      string             `json:"sysmapid,omitempty"`
+	ShowLabel     string             `json:"show_label,omitempty"`
+	IndicatorType string             `json:"indicator_type,omitempty"`
+	LinkTriggers  []MapLinkTrigger   `json:"linktriggers,omitzero"`
+	ItemID        string             `json:"itemid,omitempty"`
+	Highlights    []MapLinkIndicator `json:"highlights,omitzero"`
+	Thresholds    []MapLinkIndicator `json:"thresholds,omitzero"`
+	Permission    json.Number        `json:"permission,omitempty"`
+
 	LinkID      string `json:"linkid,omitempty"`
 	SelementID1 string `json:"selementid1,omitempty"`
 	SelementID2 string `json:"selementid2,omitempty"`
@@ -79,6 +110,8 @@ type MapLink struct {
 
 // MapURL is a URL associated with a map.
 type MapURL struct {
+	SysmapID string `json:"sysmapid,omitempty"`
+
 	SysmapURLID string `json:"sysmapurlid,omitempty"`
 	Name        string `json:"name,omitempty"`
 	URL         string `json:"url,omitempty"`
@@ -87,22 +120,25 @@ type MapURL struct {
 
 // MapUser is a user share of a map.
 type MapUser struct {
-	SysmapUserID string `json:"sysmapuserid,omitempty"`
-	UserID       string `json:"userid,omitempty"`
-	Permission   string `json:"permission,omitempty"`
+	SysmapUserID string      `json:"sysmapuserid,omitempty"`
+	UserID       string      `json:"userid,omitempty"`
+	Permission   json.Number `json:"permission,omitempty"`
 }
 
 // MapUserGroup is a user-group share of a map.
 type MapUserGroup struct {
-	SysmapUsrGrpID string `json:"sysmapusrgrpid,omitempty"`
-	UsrGrpID       string `json:"usrgrpid,omitempty"`
-	Permission     string `json:"permission,omitempty"`
+	SysmapUsrGrpID string      `json:"sysmapusrgrpid,omitempty"`
+	UsrGrpID       string      `json:"usrgrpid,omitempty"`
+	Permission     json.Number `json:"permission,omitempty"`
 }
 
 // MapGetParams are the parameters for map.get.
 // MapGetParams queries the list form of map.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type MapGetParams struct {
+	ExpandURLs    *bool `json:"expandUrls,omitempty"`
+	SelectIconMap any   `json:"selectIconMap,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`

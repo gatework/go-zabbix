@@ -1,6 +1,11 @@
-# Zabbix 7.4 frontend chart contract
+# Zabbix 7.4 and 8.0 frontend chart contract
 
-This separate web adapter is based on the official **7.4.16** frontend source.
+Both **7.4.16** and **8.0.1** use this flow in `TestIntegrationWebCharts`.
+Pass the API version to `NewWebClient` so that logout uses the same contract.
+The table links the original 7.4.16 sources. See also the 8.0.1
+[login](https://github.com/zabbix/zabbix/blob/8.0.1/ui/index.php),
+[item chart](https://github.com/zabbix/zabbix/blob/8.0.1/ui/chart.php) and
+[graph chart](https://github.com/zabbix/zabbix/blob/8.0.1/ui/chart2.php) handlers.
 It is not a JSON-RPC image API. `graph.get` returns graph configuration;
 `image.get` returns stored icons/backgrounds, not rendered traffic history.
 

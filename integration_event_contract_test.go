@@ -10,13 +10,16 @@ import (
 	"time"
 )
 
+// The disposable Docker frontend forwards a private bridge or loopback address.
+const fixtureSources = "127.0.0.1,::1,192.168.0.0/16,172.16.0.0/12,10.0.0.0/8"
+
 // integrationProblemEvent creates only disposable fixture data. The server's
 // configuration cache may take a minute to see a new trapper item.
 func integrationProblemEvent(t *testing.T, c *Client, ctx context.Context) (string, string) {
 	t.Helper()
 	hostID, hostName, _ := integrationHost(t, c, ctx)
 	ids, err := c.Item().Create(ctx, ItemCreateParams{
-		HostID: hostID, Name: "SDK trapper", Key: "sdk.problem", Type: 2, ValueType: 3,
+		HostID: hostID, Name: "SDK trapper", Key: "sdk.problem", Type: 2, ValueType: 3, TrapperHosts: new(fixtureSources),
 	})
 	itemID := integrationID(t, ids, err)
 	ids, err = c.Trigger().Create(ctx, TriggerCreateParams{
@@ -30,21 +33,9 @@ func integrationProblemEvent(t *testing.T, c *Client, ctx context.Context) (stri
 	defer ticker.Stop()
 	var lastItemError string
 	for {
-		var pushed struct {
-			Response string `json:"response"`
-			Data     []struct {
-				ItemID json.Number `json:"itemid"`
-				Error  string      `json:"error"`
-			} `json:"data"`
-		}
-		// history.push is outside the typed namespace surface. Call is the
-		// supported escape hatch for this fixture-producing operation.
-		err := c.Call(poll, "history.push", []map[string]any{{"itemid": itemID, "value": 1}}, &pushed)
+		pushed, err := c.History().Push(poll, HistoryPushParams{ItemID: itemID, Value: json.RawMessage("1")})
 		integrationCheck(t, err)
-		if pushed.Response != "success" || len(pushed.Data) != 1 {
-			t.Fatalf("unexpected fixture history response: %+v", pushed)
-		}
-		lastItemError = pushed.Data[0].Error
+		lastItemError = pushed[0].Error
 		if lastItemError == "" {
 			events, err := c.Event().Get(poll, EventGetParams{
 				ObjectIDs: []string{triggerID}, Source: integrationValue(0), Object: integrationValue(0),
@@ -82,6 +73,23 @@ func TestIntegrationEventZeroValues(t *testing.T) {
 	integrationCheck(t, err)
 	if len(events) != 1 || events[0].Severity != "0" {
 		t.Fatalf("severity zero did not persist: %+v", events)
+	}
+	if c.Version() == Version80 {
+		problems, err := c.Problem().GetMap(ctx, ProblemGetParams{
+			EventIDs: []string{eventID}, Output: []string{"eventid", "flags", "cep_ruleid"},
+			SelectAcknowledges: []string{"action", "details", "cep_ruleid"}, SelectSuppressionData: []string{"userid", "cep_ruleid"},
+		})
+		integrationCheck(t, err)
+		if problems[eventID].Flags == "" || len(problems[eventID].Acknowledges.Items) < 2 {
+			t.Fatal("missing problem flags or updates")
+		}
+		event, err := c.Event().GetMap(ctx, EventGetParams{
+			EventIDs: []string{eventID}, Output: []string{"eventid", "flags", "cep_ruleid"}, SelectSuppressionData: []string{"userid", "cep_ruleid"},
+		})
+		integrationCheck(t, err)
+		if event[eventID].Flags != problems[eventID].Flags {
+			t.Fatal("unexpected event flags")
+		}
 	}
 	var changed, suppressed bool
 	for _, update := range events[0].Acknowledges.Items {

@@ -204,6 +204,12 @@ func TestEveryWriteFieldPreservesPresence(t *testing.T) {
 				if got := string(writeJSON(t, value.Interface())[key]); got != "[]" {
 					t.Errorf("%s.%s: explicit empty = %q, want []", typ, field.Name, got)
 				}
+			case reflect.Map:
+				value := reflect.New(typ).Elem()
+				value.Field(i).Set(reflect.MakeMap(field.Type))
+				if _, has := base[key]; has || string(writeJSON(t, value.Interface())[key]) != "{}" {
+					t.Errorf("%s.%s: inventory must distinguish nil from empty", typ, field.Name)
+				}
 			case reflect.Interface:
 				t.Errorf("unexpected dynamic field %s.%s", typ, field.Name)
 			default:
@@ -328,6 +334,7 @@ func TestEveryUpdateRequiresItsWireID(t *testing.T) {
 // Enumerate the public mutation family so newly added contracts join the common tests.
 func allMutationParams() []interface{ validate() error } {
 	return []interface{ validate() error }{
+		CEPRuleCreateParams{}, CEPRuleUpdateParams{}, DiscoveryRulePrototypeCreateParams{}, DiscoveryRulePrototypeUpdateParams{}, HTTPTestCreateParams{}, HTTPTestUpdateParams{},
 		ActionCreateParams{},
 		ActionUpdateParams{},
 		AuthenticationUpdateParams{},

@@ -12,6 +12,10 @@ func (c *Client) Authentication() AuthenticationAPI { return AuthenticationAPI{c
 // Authentication object (global authentication settings).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/authentication/object
 type Authentication struct {
+	SAMLCaseSensitive string `json:"saml_case_sensitive,omitempty"`
+	LDAPJITStatus     string `json:"ldap_jit_status,omitempty"`
+	SAMLJITStatus     string `json:"saml_jit_status,omitempty"`
+
 	AuthenticationType   string `json:"authentication_type,omitempty"`
 	HTTPAuthEnabled      string `json:"http_auth_enabled,omitempty"`
 	HTTPLoginForm        string `json:"http_login_form,omitempty"`
@@ -32,7 +36,12 @@ type Authentication struct {
 // Get retrieves the global authentication settings.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/authentication/get
 func (s AuthenticationAPI) Get(ctx context.Context) (*Authentication, error) {
-	return getSingleton[Authentication](ctx, s.client, "authentication.get")
+	return s.GetFields(ctx, "extend")
+}
+
+// GetFields retrieves selected singleton properties using "extend" or []string.
+func (s AuthenticationAPI) GetFields(ctx context.Context, output any) (*Authentication, error) {
+	return getSingleton[Authentication](ctx, s.client, "authentication.get", output)
 }
 
 // Update updates the global authentication settings and returns the updated

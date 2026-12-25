@@ -5,6 +5,23 @@ behavior.
 
 ## Language
 
+**API line** means the major and minor version chosen for a client. The
+patch release identifies the exact server used in a test.
+
+**Interface replacement** is a full desired set. The mutation receipt identifies
+the object acknowledged by the server. Observed interface IDs come from readback.
+Unverified fields are the names of supplied SNMP secrets excluded from that check.
+
+**Application performance monitoring (APM)** records telemetry such as logs,
+spans and metrics. A trace aggregates spans by trace ID. OpenTelemetry trace and
+span identifiers are hexadecimal, separate from decimal Zabbix object IDs.
+
+**Complex event processing (CEP)** applies a correlation rule across a time window.
+
+**Model Context Protocol (MCP)** connects a tool client such as Codex to the
+official Zabbix MCP server. The server calls the frontend API under the caller's
+identity. A tool allowlist and a Zabbix role enforce different restrictions.
+
 **API token**: A credential issued for API access without a user login session.
 It has its own permissions and expiration; session logout does not revoke it.
 

@@ -1,6 +1,6 @@
 package zabbix
 
-// ServiceStatusRuleInput contains writable Zabbix 7.4 fields.
+// ServiceStatusRuleInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/service/object
 type ServiceStatusRuleInput struct {
 	Type        int `json:"type"`
@@ -13,7 +13,7 @@ func (p ServiceStatusRuleInput) validate() error {
 	return nil
 }
 
-// ServiceProblemTagInput contains writable Zabbix 7.4 fields.
+// ServiceProblemTagInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/service/object
 type ServiceProblemTagInput struct {
 	Tag      string  `json:"tag"`
@@ -28,7 +28,7 @@ func (p ServiceProblemTagInput) validate() error {
 	return nil
 }
 
-// SLATagInput contains writable Zabbix 7.4 fields.
+// SLATagInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/sla/object
 type SLATagInput struct {
 	Tag      string  `json:"tag"`
@@ -43,7 +43,7 @@ func (p SLATagInput) validate() error {
 	return nil
 }
 
-// SLAScheduleInput contains writable Zabbix 7.4 fields.
+// SLAScheduleInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/sla/object
 type SLAScheduleInput struct {
 	PeriodFrom int `json:"period_from"`
@@ -54,7 +54,7 @@ func (p SLAScheduleInput) validate() error {
 	return nil
 }
 
-// SLAExcludedDowntimeInput contains writable Zabbix 7.4 fields.
+// SLAExcludedDowntimeInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/sla/object
 type SLAExcludedDowntimeInput struct {
 	Name       string `json:"name"`
@@ -69,7 +69,7 @@ func (p SLAExcludedDowntimeInput) validate() error {
 	return nil
 }
 
-// ServiceCreateParams contains writable Zabbix 7.4 fields.
+// ServiceCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/service/object
 type ServiceCreateParams struct {
 	Name             string                   `json:"name"`
@@ -122,7 +122,7 @@ func (p ServiceCreateParams) validate() error {
 	return nil
 }
 
-// ServiceUpdateParams contains writable Zabbix 7.4 fields.
+// ServiceUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/service/object
 type ServiceUpdateParams struct {
 	ServiceID        string                   `json:"serviceid"`
@@ -178,7 +178,7 @@ func (p ServiceUpdateParams) validate() error {
 
 func (p ServiceUpdateParams) writeID() string { return p.ServiceID }
 
-// SLACreateParams contains writable Zabbix 7.4 fields.
+// SLACreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/sla/object
 type SLACreateParams struct {
 	Name              string                     `json:"name"`
@@ -221,7 +221,7 @@ func (p SLACreateParams) validate() error {
 	return nil
 }
 
-// SLAUpdateParams contains writable Zabbix 7.4 fields.
+// SLAUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/sla/object
 type SLAUpdateParams struct {
 	SLAID             string                     `json:"slaid"`

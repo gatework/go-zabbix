@@ -16,6 +16,18 @@ func (c *Client) Host() HostAPI { return HostAPI{c} }
 // Host object (Zabbix 7.x).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/object
 type Host struct {
+	AssignedProxyID string                        `json:"assigned_proxyid,omitempty"`
+	DiscoveryData   SelectedObject[DiscoveryData] `json:"discoveryData,omitzero"`
+	DiscoveryRule   SelectedObject[DiscoveryRule] `json:"discoveryRule,omitzero"`
+	DiscoveryRules  Relation[DiscoveryRule]       `json:"discoveryRules,omitzero"`
+	Graphs          Relation[Graph]               `json:"graphs,omitzero"`
+	HTTPTests       Relation[HTTPTest]            `json:"httpTests,omitzero"`
+	Dashboards      Relation[HostDashboard]       `json:"dashboards,omitzero"`
+	InheritedTags   []InheritedTag                `json:"inheritedTags,omitzero"`
+	ValueMaps       []ValueMap                    `json:"valuemaps,omitzero"`
+	Discoveries     Relation[DiscoveryRule]       `json:"discoveries,omitzero"`
+	HostDiscovery   SelectedObject[DiscoveryData] `json:"hostDiscovery,omitzero"`
+
 	HostID            string `json:"hostid,omitempty"`
 	Host              string `json:"host,omitempty"`
 	Name              string `json:"name,omitempty"`
@@ -56,6 +68,10 @@ type Host struct {
 // HostInterface object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/object
 type HostInterface struct {
+	DisableUntil string `json:"disable_until,omitempty"`
+	Error        string `json:"error,omitempty"`
+	ErrorsFrom   string `json:"errors_from,omitempty"`
+
 	InterfaceID string           `json:"interfaceid,omitempty"`
 	HostID      string           `json:"hostid,omitempty"`
 	Main        string           `json:"main,omitempty"`
@@ -108,14 +124,18 @@ type HostInventory map[string]string
 
 // UnmarshalJSON accepts the inventory object or the empty array used by disabled inventory.
 func (h *HostInventory) UnmarshalJSON(data []byte) error {
+	return unmarshalStringMap(data, h)
+}
+
+func unmarshalStringMap[M ~map[string]string](data []byte, h *M) error {
 	raw := bytes.TrimSpace(data)
-	next := make(HostInventory)
+	next := make(M)
 	if isEmptyArray(raw) {
 		*h = next
 		return nil
 	}
 	if len(raw) == 0 || raw[0] != '{' {
-		return errors.New("host inventory must be an object or an empty array")
+		return errors.New("expected an object or an empty array")
 	}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil {
@@ -123,7 +143,7 @@ func (h *HostInventory) UnmarshalJSON(data []byte) error {
 	}
 	for key, value := range fields {
 		if raw := bytes.TrimSpace(value); len(raw) == 0 || raw[0] != '"' {
-			return errors.New("host inventory values must be strings")
+			return errors.New("object values must be strings")
 		}
 		var text string
 		if err := json.Unmarshal(value, &text); err != nil {
@@ -137,6 +157,8 @@ func (h *HostInventory) UnmarshalJSON(data []byte) error {
 
 // InterfaceDetail holds SNMP-specific interface settings.
 type InterfaceDetail struct {
+	Retries string `json:"retries,omitempty"`
+
 	Version        string `json:"version,omitempty"`
 	Bulk           string `json:"bulk,omitempty"`
 	Community      string `json:"community,omitempty"`
@@ -152,6 +174,14 @@ type InterfaceDetail struct {
 
 // UserMacro is a user-defined macro on a host or template.
 type UserMacro struct {
+	Config    SelectedObject[MacroConfig] `json:"config,omitzero"`
+	Automatic string                      `json:"automatic,omitempty"`
+
+	Hostgroups     []HostGroup     `json:"hostgroups,omitzero"`
+	Hosts          []Host          `json:"hosts,omitzero"`
+	Templategroups []TemplateGroup `json:"templategroups,omitzero"`
+	Templates      []Template      `json:"templates,omitzero"`
+
 	HostMacroID string `json:"hostmacroid,omitempty"`
 	Macro       string `json:"macro,omitempty"`
 	Value       string `json:"value,omitempty"`
@@ -164,6 +194,37 @@ type UserMacro struct {
 // HostGetParams queries the list form of host.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type HostGetParams struct {
+	DServiceIDs                   []string       `json:"dserviceids,omitzero"`
+	GraphIDs                      []string       `json:"graphids,omitzero"`
+	HTTPTestIDs                   []string       `json:"httptestids,omitzero"`
+	InterfaceIDs                  []string       `json:"interfaceids,omitzero"`
+	ProxyGroupIDs                 []string       `json:"proxy_groupids,omitzero"`
+	TemplatedHosts                *bool          `json:"templated_hosts,omitempty"`
+	WithItemPrototypes            *bool          `json:"with_item_prototypes,omitempty"`
+	WithSimpleGraphItemPrototypes *bool          `json:"with_simple_graph_item_prototypes,omitempty"`
+	WithGraphs                    *bool          `json:"with_graphs,omitempty"`
+	WithGraphPrototypes           *bool          `json:"with_graph_prototypes,omitempty"`
+	WithHttptests                 *bool          `json:"with_httptests,omitempty"`
+	WithMonitoredHttptests        *bool          `json:"with_monitored_httptests,omitempty"`
+	WithMonitoredItems            *bool          `json:"with_monitored_items,omitempty"`
+	WithMonitoredTriggers         *bool          `json:"with_monitored_triggers,omitempty"`
+	WithSimpleGraphItems          *bool          `json:"with_simple_graph_items,omitempty"`
+	WithProblemsSuppressed        *bool          `json:"withProblemsSuppressed,omitempty"`
+	Severities                    []Severity     `json:"severities,omitzero"`
+	InheritedTags                 *bool          `json:"inheritedTags,omitempty"`
+	SelectDiscoveryData           any            `json:"selectDiscoveryData,omitempty"`
+	SelectDiscoveryRule           any            `json:"selectDiscoveryRule,omitempty"`
+	SelectDiscoveryRules          any            `json:"selectDiscoveryRules,omitempty"`
+	SelectGraphs                  any            `json:"selectGraphs,omitempty"`
+	SelectHTTPTests               any            `json:"selectHttpTests,omitempty"`
+	SelectDashboards              any            `json:"selectDashboards,omitempty"`
+	SelectInheritedTags           any            `json:"selectInheritedTags,omitempty"`
+	SelectValueMaps               any            `json:"selectValueMaps,omitempty"`
+	LimitSelects                  int            `json:"limitSelects,omitempty"`
+	SearchInventory               map[string]any `json:"searchInventory,omitzero"`
+	SelectDiscoveries             any            `json:"selectDiscoveries,omitempty"`
+	SelectHostDiscovery           any            `json:"selectHostDiscovery,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -205,6 +266,26 @@ func (s HostAPI) Get(ctx context.Context, params HostGetParams) ([]Host, error) 
 
 // HostCountParams contains the filters for host.get counts.
 type HostCountParams struct {
+	DServiceIDs                   []string       `json:"dserviceids,omitzero"`
+	GraphIDs                      []string       `json:"graphids,omitzero"`
+	HTTPTestIDs                   []string       `json:"httptestids,omitzero"`
+	InterfaceIDs                  []string       `json:"interfaceids,omitzero"`
+	ProxyGroupIDs                 []string       `json:"proxy_groupids,omitzero"`
+	TemplatedHosts                *bool          `json:"templated_hosts,omitempty"`
+	WithItemPrototypes            *bool          `json:"with_item_prototypes,omitempty"`
+	WithSimpleGraphItemPrototypes *bool          `json:"with_simple_graph_item_prototypes,omitempty"`
+	WithGraphs                    *bool          `json:"with_graphs,omitempty"`
+	WithGraphPrototypes           *bool          `json:"with_graph_prototypes,omitempty"`
+	WithHttptests                 *bool          `json:"with_httptests,omitempty"`
+	WithMonitoredHttptests        *bool          `json:"with_monitored_httptests,omitempty"`
+	WithMonitoredItems            *bool          `json:"with_monitored_items,omitempty"`
+	WithMonitoredTriggers         *bool          `json:"with_monitored_triggers,omitempty"`
+	WithSimpleGraphItems          *bool          `json:"with_simple_graph_items,omitempty"`
+	WithProblemsSuppressed        *bool          `json:"withProblemsSuppressed,omitempty"`
+	Severities                    []Severity     `json:"severities,omitzero"`
+	InheritedTags                 *bool          `json:"inheritedTags,omitempty"`
+	SearchInventory               map[string]any `json:"searchInventory,omitzero"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

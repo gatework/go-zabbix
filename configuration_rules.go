@@ -3,6 +3,8 @@ package zabbix
 // ConfigurationExportOptions selects the object IDs in a configuration export.
 // Each nil slice omits the category and a non-nil empty slice sends [].
 type ConfigurationExportOptions struct {
+	GlobalRegexes []string `json:"global_regexes,omitzero"`
+
 	Hosts          []string `json:"hosts,omitzero"`
 	Images         []string `json:"images,omitzero"`
 	Maps           []string `json:"maps,omitzero"`
@@ -13,7 +15,7 @@ type ConfigurationExportOptions struct {
 }
 
 func (o ConfigurationExportOptions) validate() error {
-	for _, ids := range [][]string{o.Hosts, o.Images, o.Maps, o.MediaTypes, o.TemplateGroups, o.HostGroups, o.Templates} {
+	for _, ids := range [][]string{o.GlobalRegexes, o.Hosts, o.Images, o.Maps, o.MediaTypes, o.TemplateGroups, o.HostGroups, o.Templates} {
 		for _, id := range ids {
 			if !positiveDecimalID(id) {
 				return ValidationError("export options require positive decimal ids")
@@ -45,6 +47,9 @@ type ImportLinkRule struct {
 // ConfigurationImportRules restricts each category to its supported actions.
 // The zero value sends an empty rules object. Zabbix defaults each flag to false.
 type ConfigurationImportRules struct {
+	GlobalRegexes *ImportRule `json:"global_regexes,omitempty"`
+	Dashboards    *ImportRule `json:"dashboards,omitempty"`
+
 	DiscoveryRules     *ImportSyncRule `json:"discoveryRules,omitempty"`
 	Graphs             *ImportSyncRule `json:"graphs,omitempty"`
 	HostGroups         *ImportRule     `json:"host_groups,omitempty"`

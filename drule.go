@@ -27,6 +27,8 @@ type DRule struct {
 // DRuleGetParams queries the list form of drule.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type DRuleGetParams struct {
+	LimitSelects int `json:"limitSelects,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`

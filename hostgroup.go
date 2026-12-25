@@ -11,6 +11,11 @@ func (c *Client) HostGroup() HostGroupAPI { return HostGroupAPI{c} }
 // HostGroup object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostgroup/object
 type HostGroup struct {
+	DiscoveryRules   []DiscoveryRule `json:"discoveryRules,omitzero"`
+	DiscoveryData    []DiscoveryData `json:"discoveryData,omitzero"`
+	HostPrototypes   []HostPrototype `json:"hostPrototypes,omitzero"`
+	GroupDiscoveries []DiscoveryData `json:"groupDiscoveries,omitzero"`
+
 	GroupID string         `json:"groupid,omitempty"`
 	Name    string         `json:"name,omitempty"`
 	Flags   string         `json:"flags,omitempty"`
@@ -22,6 +27,21 @@ type HostGroup struct {
 // HostGroupGetParams queries the list form of hostgroup.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type HostGroupGetParams struct {
+	WithGraphs                    *bool `json:"with_graphs,omitempty"`
+	WithGraphPrototypes           *bool `json:"with_graph_prototypes,omitempty"`
+	WithHttptests                 *bool `json:"with_httptests,omitempty"`
+	WithItemPrototypes            *bool `json:"with_item_prototypes,omitempty"`
+	WithSimpleGraphItemPrototypes *bool `json:"with_simple_graph_item_prototypes,omitempty"`
+	WithMonitoredHttptests        *bool `json:"with_monitored_httptests,omitempty"`
+	WithMonitoredItems            *bool `json:"with_monitored_items,omitempty"`
+	WithMonitoredTriggers         *bool `json:"with_monitored_triggers,omitempty"`
+	WithSimpleGraphItems          *bool `json:"with_simple_graph_items,omitempty"`
+	SelectDiscoveryRules          any   `json:"selectDiscoveryRules,omitempty"`
+	SelectDiscoveryData           any   `json:"selectDiscoveryData,omitempty"`
+	SelectHostPrototypes          any   `json:"selectHostPrototypes,omitempty"`
+	LimitSelects                  int   `json:"limitSelects,omitempty"`
+	SelectGroupDiscoveries        any   `json:"selectGroupDiscoveries,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -53,6 +73,16 @@ func (s HostGroupAPI) Get(ctx context.Context, params HostGroupGetParams) ([]Hos
 
 // HostGroupCountParams contains the filters for hostgroup.get counts.
 type HostGroupCountParams struct {
+	WithGraphs                    *bool `json:"with_graphs,omitempty"`
+	WithGraphPrototypes           *bool `json:"with_graph_prototypes,omitempty"`
+	WithHttptests                 *bool `json:"with_httptests,omitempty"`
+	WithItemPrototypes            *bool `json:"with_item_prototypes,omitempty"`
+	WithSimpleGraphItemPrototypes *bool `json:"with_simple_graph_item_prototypes,omitempty"`
+	WithMonitoredHttptests        *bool `json:"with_monitored_httptests,omitempty"`
+	WithMonitoredItems            *bool `json:"with_monitored_items,omitempty"`
+	WithMonitoredTriggers         *bool `json:"with_monitored_triggers,omitempty"`
+	WithSimpleGraphItems          *bool `json:"with_simple_graph_items,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

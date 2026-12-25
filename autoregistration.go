@@ -21,7 +21,12 @@ type Autoregistration struct {
 // Get retrieves the global autoregistration settings.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/autoregistration/get
 func (s AutoregistrationAPI) Get(ctx context.Context) (*Autoregistration, error) {
-	return getSingleton[Autoregistration](ctx, s.client, "autoregistration.get")
+	return s.GetFields(ctx, "extend")
+}
+
+// GetFields retrieves selected singleton properties using "extend" or []string.
+func (s AutoregistrationAPI) GetFields(ctx context.Context, output any) (*Autoregistration, error) {
+	return getSingleton[Autoregistration](ctx, s.client, "autoregistration.get", output)
 }
 
 // Update updates global autoregistration settings and requires a true result.

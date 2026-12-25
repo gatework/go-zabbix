@@ -1,6 +1,6 @@
 package zabbix
 
-// UserGroupRightInput contains writable Zabbix 7.4 fields.
+// UserGroupRightInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usergroup/object
 type UserGroupRightInput struct {
 	Permission int    `json:"permission"`
@@ -14,7 +14,7 @@ func (p UserGroupRightInput) validate() error {
 	return nil
 }
 
-// UserGroupTagInput contains writable Zabbix 7.4 fields.
+// UserGroupTagInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usergroup/object
 type UserGroupTagInput struct {
 	GroupID string  `json:"groupid"`
@@ -29,7 +29,7 @@ func (p UserGroupTagInput) validate() error {
 	return nil
 }
 
-// UserMediaInput contains writable Zabbix 7.4 fields.
+// UserMediaInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/user/object
 type UserMediaInput struct {
 	MediaTypeID string          `json:"mediatypeid"`
@@ -65,9 +65,15 @@ func (p ServiceAccessTagInput) validate() error {
 	return nil
 }
 
-// RoleRulesInput contains writable Zabbix 7.4 fields.
+// RoleRulesInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/object
 type RoleRulesInput struct {
+	ProfileRedirectEnforce      *int              `json:"profile.redirect.enforce,omitempty"`
+	ProfileRedirectURL          *string           `json:"profile.redirect.url,omitempty"`
+	DevicesAccess               *int              `json:"devices.access,omitempty"`
+	DevicesActions              []RoleActionInput `json:"devices.actions,omitzero"`
+	DevicesActionsDefaultAccess *int              `json:"devices.actions.default_access,omitempty"`
+
 	UI                   []RoleUIInput          `json:"ui,omitzero"`
 	UIDefaultAccess      *int                   `json:"ui.default_access,omitempty"`
 	ServicesReadMode     *int                   `json:"services.read.mode,omitempty"`
@@ -86,6 +92,11 @@ type RoleRulesInput struct {
 }
 
 func (p RoleRulesInput) validate() error {
+	for _, value := range p.DevicesActions {
+		if err := value.validate(); err != nil {
+			return err
+		}
+	}
 	for _, value := range p.UI {
 		if err := value.validate(); err != nil {
 			return err
@@ -124,7 +135,7 @@ func (p RoleRulesInput) validate() error {
 	return nil
 }
 
-// RoleUIInput contains writable Zabbix 7.4 fields.
+// RoleUIInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/object
 type RoleUIInput struct {
 	Name   string `json:"name"`
@@ -138,7 +149,7 @@ func (p RoleUIInput) validate() error {
 	return nil
 }
 
-// RoleModuleInput contains writable Zabbix 7.4 fields.
+// RoleModuleInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/object
 type RoleModuleInput struct {
 	ModuleID string `json:"moduleid"`
@@ -152,7 +163,7 @@ func (p RoleModuleInput) validate() error {
 	return nil
 }
 
-// RoleActionInput contains writable Zabbix 7.4 fields.
+// RoleActionInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/object
 type RoleActionInput struct {
 	Name   string `json:"name"`
@@ -166,7 +177,7 @@ func (p RoleActionInput) validate() error {
 	return nil
 }
 
-// ProvisioningGroupInput contains writable Zabbix 7.4 fields.
+// ProvisioningGroupInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/userdirectory/object
 type ProvisioningGroupInput struct {
 	Name       string         `json:"name"`
@@ -192,7 +203,7 @@ func (p ProvisioningGroupInput) validate() error {
 	return nil
 }
 
-// ProvisioningMediaInput contains writable Zabbix 7.4 fields.
+// ProvisioningMediaInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/userdirectory/object
 type ProvisioningMediaInput struct {
 	Name        string  `json:"name"`
@@ -216,9 +227,15 @@ func (p ProvisioningMediaInput) validate() error {
 	return nil
 }
 
-// UserGroupCreateParams contains writable Zabbix 7.4 fields.
+// UserGroupCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usergroup/object
 type UserGroupCreateParams struct {
+	ProxyMode      *int             `json:"proxy_mode,omitempty"`
+	ProxyGroupMode *int             `json:"proxy_group_mode,omitempty"`
+	Proxies        []ProxyRef       `json:"proxies,omitzero"`
+	ProxyGroups    []ProxyGroupRef  `json:"proxy_groups,omitzero"`
+	APMFilters     []APMFilterInput `json:"apm_filters,omitzero"`
+
 	Name                string                `json:"name"`
 	GUIAccess           *int                  `json:"gui_access,omitempty"`
 	UsersStatus         *int                  `json:"users_status,omitempty"`
@@ -259,9 +276,15 @@ func (p UserGroupCreateParams) validate() error {
 	return nil
 }
 
-// UserGroupUpdateParams contains writable Zabbix 7.4 fields.
+// UserGroupUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usergroup/object
 type UserGroupUpdateParams struct {
+	ProxyMode      *int             `json:"proxy_mode,omitempty"`
+	ProxyGroupMode *int             `json:"proxy_group_mode,omitempty"`
+	Proxies        []ProxyRef       `json:"proxies,omitzero"`
+	ProxyGroups    []ProxyGroupRef  `json:"proxy_groups,omitzero"`
+	APMFilters     []APMFilterInput `json:"apm_filters,omitzero"`
+
 	UsrGrpID            string                `json:"usrgrpid"`
 	Name                *string               `json:"name,omitempty"`
 	GUIAccess           *int                  `json:"gui_access,omitempty"`
@@ -305,7 +328,7 @@ func (p UserGroupUpdateParams) validate() error {
 
 func (p UserGroupUpdateParams) writeID() string { return p.UsrGrpID }
 
-// TokenCreateParams contains writable Zabbix 7.4 fields.
+// TokenCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/token/object
 type TokenCreateParams struct {
 	Name        string  `json:"name"`
@@ -322,7 +345,7 @@ func (p TokenCreateParams) validate() error {
 	return nil
 }
 
-// TokenUpdateParams contains writable Zabbix 7.4 fields.
+// TokenUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/token/object
 type TokenUpdateParams struct {
 	TokenID     string  `json:"tokenid"`
@@ -341,9 +364,11 @@ func (p TokenUpdateParams) validate() error {
 
 func (p TokenUpdateParams) writeID() string { return p.TokenID }
 
-// UserCreateParams contains writable Zabbix 7.4 fields.
+// UserCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/user/object
 type UserCreateParams struct {
+	DefaultMaintenancePeriod *string `json:"default_maintenance_period,omitempty"`
+
 	Username    string           `json:"username"`
 	Passwd      *string          `json:"passwd,omitempty"`
 	RoleID      *string          `json:"roleid,omitempty"`
@@ -378,9 +403,11 @@ func (p UserCreateParams) validate() error {
 	return nil
 }
 
-// UserUpdateParams contains writable Zabbix 7.4 fields.
+// UserUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/user/object
 type UserUpdateParams struct {
+	DefaultMaintenancePeriod *string `json:"default_maintenance_period,omitempty"`
+
 	UserID          string           `json:"userid"`
 	Username        *string          `json:"username,omitempty"`
 	Passwd          *string          `json:"passwd,omitempty"`
@@ -419,7 +446,7 @@ func (p UserUpdateParams) validate() error {
 
 func (p UserUpdateParams) writeID() string { return p.UserID }
 
-// MFACreateParams contains writable Zabbix 7.4 fields.
+// MFACreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mfa/object
 type MFACreateParams struct {
 	Type         *int    `json:"type,omitempty"`
@@ -438,7 +465,7 @@ func (p MFACreateParams) validate() error {
 	return nil
 }
 
-// MFAUpdateParams contains writable Zabbix 7.4 fields.
+// MFAUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mfa/object
 type MFAUpdateParams struct {
 	MFAID        string  `json:"mfaid"`
@@ -460,7 +487,7 @@ func (p MFAUpdateParams) validate() error {
 
 func (p MFAUpdateParams) writeID() string { return p.MFAID }
 
-// RoleCreateParams contains writable Zabbix 7.4 fields.
+// RoleCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/object
 type RoleCreateParams struct {
 	Name  string          `json:"name"`
@@ -480,7 +507,7 @@ func (p RoleCreateParams) validate() error {
 	return nil
 }
 
-// RoleUpdateParams contains writable Zabbix 7.4 fields.
+// RoleUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/object
 type RoleUpdateParams struct {
 	RoleID string          `json:"roleid"`
@@ -503,9 +530,26 @@ func (p RoleUpdateParams) validate() error {
 
 func (p RoleUpdateParams) writeID() string { return p.RoleID }
 
-// UserDirectoryCreateParams contains writable Zabbix 7.4 fields.
+// UserDirectoryCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/userdirectory/object
 type UserDirectoryCreateParams struct {
+	GroupFilter         *string `json:"group_filter,omitempty"`
+	GroupMember         *string `json:"group_member,omitempty"`
+	GroupMembership     *string `json:"group_membership,omitempty"`
+	UserRefAttr         *string `json:"user_ref_attr,omitempty"`
+	EncryptNameID       *int    `json:"encrypt_nameid,omitempty"`
+	EncryptAssertions   *int    `json:"encrypt_assertions,omitempty"`
+	NameIDFormat        *string `json:"nameid_format,omitempty"`
+	SCIMStatus          *int    `json:"scim_status,omitempty"`
+	SignAssertions      *int    `json:"sign_assertions,omitempty"`
+	SignAuthnRequests   *int    `json:"sign_authn_requests,omitempty"`
+	SignMessages        *int    `json:"sign_messages,omitempty"`
+	SignLogoutRequests  *int    `json:"sign_logout_requests,omitempty"`
+	SignLogoutResponses *int    `json:"sign_logout_responses,omitempty"`
+	IDPCertificate      *string `json:"idp_certificate,omitempty"`
+	SPPrivateKey        *string `json:"sp_private_key,omitempty"`
+	SPCertificate       *string `json:"sp_certificate,omitempty"`
+
 	Name              *string                  `json:"name,omitempty"`
 	IDPType           int                      `json:"idp_type"`
 	ProvisionStatus   *int                     `json:"provision_status,omitempty"`
@@ -545,9 +589,26 @@ func (p UserDirectoryCreateParams) validate() error {
 	return nil
 }
 
-// UserDirectoryUpdateParams contains writable Zabbix 7.4 fields.
+// UserDirectoryUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/userdirectory/object
 type UserDirectoryUpdateParams struct {
+	GroupFilter         *string `json:"group_filter,omitempty"`
+	GroupMember         *string `json:"group_member,omitempty"`
+	GroupMembership     *string `json:"group_membership,omitempty"`
+	UserRefAttr         *string `json:"user_ref_attr,omitempty"`
+	EncryptNameID       *int    `json:"encrypt_nameid,omitempty"`
+	EncryptAssertions   *int    `json:"encrypt_assertions,omitempty"`
+	NameIDFormat        *string `json:"nameid_format,omitempty"`
+	SCIMStatus          *int    `json:"scim_status,omitempty"`
+	SignAssertions      *int    `json:"sign_assertions,omitempty"`
+	SignAuthnRequests   *int    `json:"sign_authn_requests,omitempty"`
+	SignMessages        *int    `json:"sign_messages,omitempty"`
+	SignLogoutRequests  *int    `json:"sign_logout_requests,omitempty"`
+	SignLogoutResponses *int    `json:"sign_logout_responses,omitempty"`
+	IDPCertificate      *string `json:"idp_certificate,omitempty"`
+	SPPrivateKey        *string `json:"sp_private_key,omitempty"`
+	SPCertificate       *string `json:"sp_certificate,omitempty"`
+
 	UserDirectoryID   string                   `json:"userdirectoryid"`
 	Name              *string                  `json:"name,omitempty"`
 	IDPType           *int                     `json:"idp_type,omitempty"`

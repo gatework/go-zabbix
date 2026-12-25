@@ -11,6 +11,8 @@ func (c *Client) Regexp() RegexpAPI { return RegexpAPI{c} }
 // Regexp is a global regular expression (Zabbix 7.0+).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/regexp/object
 type Regexp struct {
+	Description string `json:"description,omitempty"`
+
 	RegexpID   string `json:"regexpid,omitempty"`
 	Name       string `json:"name,omitempty"`
 	TestString string `json:"test_string,omitempty"`

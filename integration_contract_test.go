@@ -120,6 +120,9 @@ func TestIntegrationHostContractRoundTrip(t *testing.T) {
 		t.Fatalf("standalone macro ownership or clear failed: %+v", macros)
 	}
 
+	if c.Version() == Version80 {
+		return
+	} // 8.0 coverage in TestIntegrationReplaceVerified
 	ids, err = c.HostInterface().MassAdd(ctx, HostInterfaceMassAddParams{
 		Hosts:      []HostRef{{HostID: hostID}},
 		Interfaces: []HostInterfaceInput{{Type: 1, Main: 1, UseIP: 1, IP: "127.0.0.1", Port: "10050"}},
@@ -195,7 +198,7 @@ func TestIntegrationTemplateGroupsAndRights(t *testing.T) {
 
 func TestIntegrationDiscoveryDeletionResults(t *testing.T) {
 	c, ctx := loginClient(t)
-	hostID, _, _ := integrationHost(t, c, ctx)
+	hostID, _, groupID := integrationHost(t, c, ctx)
 	ids, err := c.DiscoveryRule().Create(ctx, DiscoveryRuleCreateParams{
 		HostID: hostID, Name: "SDK discovery", Key: "sdk.discovery", Type: 2,
 	})
@@ -204,6 +207,25 @@ func TestIntegrationDiscoveryDeletionResults(t *testing.T) {
 		HostID: hostID, RuleID: ruleID, Name: "SDK item {#ID}", Key: "sdk.item[{#ID}]", Type: 2, ValueType: 3,
 	})
 	prototypeID := integrationID(t, ids, err)
+
+	// Resolve groups to explicit host IDs. A second group must not see this
+	// prototype even if both groups are visible to the API user.
+	_, _, otherGroup := integrationHost(t, c, ctx)
+	for group, want := range map[string]uint64{groupID: 1, otherGroup: 0} {
+		hosts, err := c.Host().Get(ctx, HostGetParams{GroupIDs: []string{group}, Output: []string{"hostid"}})
+		integrationCheck(t, err)
+		if len(hosts) != 1 || hosts[0].HostID == "" {
+			t.Fatal("expected one fixture host")
+		}
+		hostIDs := []string{hosts[0].HostID}
+		prototypes, err := c.ItemPrototype().GetMap(ctx, ItemPrototypeGetParams{HostIDs: hostIDs, Output: []string{"itemid"}})
+		integrationCheck(t, err)
+		count, err := c.ItemPrototype().Count(ctx, ItemPrototypeCountParams{HostIDs: hostIDs})
+		integrationCheck(t, err)
+		if count != want || uint64(len(prototypes)) != want || (want == 1 && prototypes[prototypeID].ItemID != prototypeID) {
+			t.Fatal("unexpected prototype scope")
+		}
+	}
 	ids, err = c.ItemPrototype().Delete(ctx, prototypeID)
 	if got := integrationID(t, ids, err); got != prototypeID {
 		t.Fatalf("deleted prototype id = %s", got)
@@ -215,7 +237,7 @@ func TestIntegrationDiscoveryDeletionResults(t *testing.T) {
 }
 
 func TestIntegrationLoginWithUserData(t *testing.T) {
-	c, err := New(*zbxURL, WithTimeout(15*time.Second))
+	c, err := New(*zbxURL, Version(*zbxVersion), WithTimeout(15*time.Second))
 	integrationCheck(t, err)
 	defer c.CloseIdleConnections()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

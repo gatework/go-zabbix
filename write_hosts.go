@@ -1,8 +1,10 @@
 package zabbix
 
-// HostMacroInput contains writable Zabbix 7.4 fields.
+// HostMacroInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/object
 type HostMacroInput struct {
+	Config *MacroConfigInput `json:"config,omitempty"`
+
 	Macro       string  `json:"macro"`
 	Value       string  `json:"value"`
 	Type        *int    `json:"type,omitempty"`
@@ -16,9 +18,12 @@ func (p HostMacroInput) validate() error {
 	return nil
 }
 
-// HostMacroUpdateInput contains writable Zabbix 7.4 fields.
+// HostMacroUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/object
 type HostMacroUpdateInput struct {
+	Config    *MacroConfigInput `json:"config,omitempty"`
+	Automatic *int              `json:"automatic,omitempty"`
+
 	HostMacroID *string `json:"hostmacroid,omitempty"`
 	Macro       *string `json:"macro,omitempty"`
 	Value       *string `json:"value,omitempty"`
@@ -33,9 +38,11 @@ func (p HostMacroUpdateInput) validate() error {
 	return nil
 }
 
-// TemplateGroupCreateParams contains writable Zabbix 7.4 fields.
+// TemplateGroupCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templategroup/object
 type TemplateGroupCreateParams struct {
+	UUID *string `json:"uuid,omitempty"`
+
 	Name string `json:"name"`
 }
 
@@ -46,9 +53,11 @@ func (p TemplateGroupCreateParams) validate() error {
 	return nil
 }
 
-// TemplateGroupUpdateParams contains writable Zabbix 7.4 fields.
+// TemplateGroupUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templategroup/object
 type TemplateGroupUpdateParams struct {
+	UUID *string `json:"uuid,omitempty"`
+
 	GroupID string  `json:"groupid"`
 	Name    *string `json:"name,omitempty"`
 }
@@ -62,9 +71,11 @@ func (p TemplateGroupUpdateParams) validate() error {
 
 func (p TemplateGroupUpdateParams) writeID() string { return p.GroupID }
 
-// HostMacroCreateParams contains writable Zabbix 7.4 fields.
+// HostMacroCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/object
 type HostMacroCreateParams struct {
+	Config *MacroConfigInput `json:"config,omitempty"`
+
 	Macro       string  `json:"macro"`
 	Value       string  `json:"value"`
 	Type        *int    `json:"type,omitempty"`
@@ -82,9 +93,12 @@ func (p HostMacroCreateParams) validate() error {
 	return nil
 }
 
-// HostMacroUpdateParams contains writable Zabbix 7.4 fields.
+// HostMacroUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/object
 type HostMacroUpdateParams struct {
+	Config    *MacroConfigInput `json:"config,omitempty"`
+	Automatic *int              `json:"automatic,omitempty"`
+
 	HostMacroID string  `json:"hostmacroid"`
 	Macro       *string `json:"macro,omitempty"`
 	Value       *string `json:"value,omitempty"`
@@ -101,7 +115,7 @@ func (p HostMacroUpdateParams) validate() error {
 
 func (p HostMacroUpdateParams) writeID() string { return p.HostMacroID }
 
-// GlobalMacroCreateParams contains writable Zabbix 7.4 fields.
+// GlobalMacroCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/object
 type GlobalMacroCreateParams struct {
 	Macro       string  `json:"macro"`
@@ -117,7 +131,7 @@ func (p GlobalMacroCreateParams) validate() error {
 	return nil
 }
 
-// GlobalMacroUpdateParams contains writable Zabbix 7.4 fields.
+// GlobalMacroUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/object
 type GlobalMacroUpdateParams struct {
 	GlobalMacroID string  `json:"globalmacroid"`
@@ -136,7 +150,7 @@ func (p GlobalMacroUpdateParams) validate() error {
 
 func (p GlobalMacroUpdateParams) writeID() string { return p.GlobalMacroID }
 
-// HostGroupCreateParams contains writable Zabbix 7.4 fields.
+// HostGroupCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostgroup/object
 type HostGroupCreateParams struct {
 	Name string  `json:"name"`
@@ -150,7 +164,7 @@ func (p HostGroupCreateParams) validate() error {
 	return nil
 }
 
-// HostGroupUpdateParams contains writable Zabbix 7.4 fields.
+// HostGroupUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostgroup/object
 type HostGroupUpdateParams struct {
 	GroupID string  `json:"groupid"`
@@ -167,9 +181,12 @@ func (p HostGroupUpdateParams) validate() error {
 
 func (p HostGroupUpdateParams) writeID() string { return p.GroupID }
 
-// ProxyCreateParams contains writable Zabbix 7.4 fields.
+// ProxyCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxy/object
 type ProxyCreateParams struct {
+	TimeoutTelemetryQuery *string        `json:"timeout_telemetry_query,omitempty"`
+	APM                   *ProxyAPMInput `json:"apm,omitempty"`
+
 	Name                 string    `json:"name"`
 	ProxyGroupID         *string   `json:"proxy_groupid,omitempty"`
 	LocalAddress         *string   `json:"local_address,omitempty"`
@@ -211,9 +228,12 @@ func (p ProxyCreateParams) validate() error {
 	return nil
 }
 
-// ProxyUpdateParams contains writable Zabbix 7.4 fields.
+// ProxyUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxy/object
 type ProxyUpdateParams struct {
+	TimeoutTelemetryQuery *string        `json:"timeout_telemetry_query,omitempty"`
+	APM                   *ProxyAPMInput `json:"apm,omitempty"`
+
 	ProxyID              string    `json:"proxyid"`
 	Name                 *string   `json:"name,omitempty"`
 	ProxyGroupID         *string   `json:"proxy_groupid,omitempty"`
@@ -258,9 +278,11 @@ func (p ProxyUpdateParams) validate() error {
 
 func (p ProxyUpdateParams) writeID() string { return p.ProxyID }
 
-// HostCreateParams contains writable Zabbix 7.4 fields.
+// HostCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/object
 type HostCreateParams struct {
+	Inventory map[string]string `json:"inventory,omitzero"`
+
 	Host           string               `json:"host"`
 	Name           *string              `json:"name,omitempty"`
 	Description    *string              `json:"description,omitempty"`
@@ -321,9 +343,11 @@ func (p HostCreateParams) validate() error {
 	return validateMonitoring(p.MonitoredBy, p.ProxyID, p.ProxyGroupID, true)
 }
 
-// HostUpdateParams contains writable Zabbix 7.4 fields.
+// HostUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/object
 type HostUpdateParams struct {
+	Inventory map[string]string `json:"inventory,omitzero"`
+
 	HostID         string                     `json:"hostid"`
 	Host           *string                    `json:"host,omitempty"`
 	Name           *string                    `json:"name,omitempty"`
@@ -390,9 +414,12 @@ func (p HostUpdateParams) validate() error {
 
 func (p HostUpdateParams) writeID() string { return p.HostID }
 
-// TemplateCreateParams contains writable Zabbix 7.4 fields.
+// TemplateCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/template/object
 type TemplateCreateParams struct {
+	Readme      *string `json:"readme,omitempty"`
+	WizardReady *int    `json:"wizard_ready,omitempty"`
+
 	Host        string             `json:"host"`
 	Name        *string            `json:"name,omitempty"`
 	Description *string            `json:"description,omitempty"`
@@ -435,9 +462,12 @@ func (p TemplateCreateParams) validate() error {
 	return nil
 }
 
-// TemplateUpdateParams contains writable Zabbix 7.4 fields.
+// TemplateUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/template/object
 type TemplateUpdateParams struct {
+	Readme      *string `json:"readme,omitempty"`
+	WizardReady *int    `json:"wizard_ready,omitempty"`
+
 	TemplateID     string                 `json:"templateid"`
 	Host           *string                `json:"host,omitempty"`
 	Name           *string                `json:"name,omitempty"`
@@ -486,7 +516,7 @@ func (p TemplateUpdateParams) validate() error {
 
 func (p TemplateUpdateParams) writeID() string { return p.TemplateID }
 
-// ProxyGroupCreateParams contains writable Zabbix 7.4 fields.
+// ProxyGroupCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxygroup/object
 type ProxyGroupCreateParams struct {
 	Name          string  `json:"name"`
@@ -502,7 +532,7 @@ func (p ProxyGroupCreateParams) validate() error {
 	return nil
 }
 
-// ProxyGroupUpdateParams contains writable Zabbix 7.4 fields.
+// ProxyGroupUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxygroup/object
 type ProxyGroupUpdateParams struct {
 	ProxyGroupID  string  `json:"proxy_groupid"`

@@ -1,26 +1,51 @@
 # go-zabbix
 
-A standard-library-only Go client for the [Zabbix 7.4 JSON-RPC API](https://www.zabbix.com/documentation/7.4/en/manual/api).
-Requires **Go 1.26 or later**. The module is `github.com/gatework/go-zabbix` and
-the imported package is `zabbix`.
+A standard-library-only Go SDK for the [Zabbix 7.4](https://www.zabbix.com/documentation/7.4/en/manual/api)
+and [8.0](https://www.zabbix.com/documentation/8.0/en/manual/api) JSON-RPC APIs.
+The module is `github.com/gatework/go-zabbix`, the package is `zabbix` and the
+minimum Go version is **1.26**.
 
-Version `v0.6.0` includes **breaking changes** for callers of `v0.5.0`. See the
-[migration table](MIGRATION.md), [runnable migration examples](example_migration_test.go)
-and [SDK review](docs/sdk-review.md) before updating.
-The [namespace matrix](docs/api-7.4-contracts.md)
-records the supported parameters, selectors and result shapes; the
-[mutation matrix](docs/api-7.4-mutations.md) records write contracts. Coverage concerns
-the typed methods exposed by this library; it does not imply every Zabbix method
-or field is wrapped. `Client.Call` handles additional protocol operations.
+Upgrading to **v0.7.0** from v0.6.0 requires changes to client construction.
+The [migration guide](MIGRATION.md) also covers API cookies, prototype filters
+and interface replacement.
+See [API coverage and version differences](docs/api-contracts.md),
+[compiled examples](example_versions_test.go) and [Codex with the official Zabbix MCP server](docs/mcp.md).
 
-## Install
+## Install and select an API version
+
+From your application's Go module, install the SDK with
 
 ```sh
-go get github.com/gatework/go-zabbix@v0.6.0
+go get github.com/gatework/go-zabbix@v0.7.0
 ```
 
-Keep the version pinned in the consuming application's `go.mod`. When
-upgrading, migrate namespace types and write receipts together.
+Run `go test ./...` in the SDK checkout to check the examples.
+For local development, add both modules to a Go workspace.
+
+Choose the API line once per client. `New` never contacts the server.
+
+```go
+client, err := zabbix.New(apiURL, zabbix.Version74, zabbix.WithAPIToken(token))
+```
+
+For a mixed fleet, `Dial` sends one anonymous `apiinfo.version` request. It
+rejects unknown lines. `Supports` checks the API contract independently of
+the permissions and storage configured for this particular user and server.
+
+```go
+client, err := zabbix.Dial(ctx, apiURL, zabbix.WithAPIToken(token))
+if err != nil { return err }
+defer client.CloseIdleConnections()
+if client.Version().Supports("apmtrace.get") {
+    traces, err := client.APMTrace().Get(ctx, zabbix.APMTraceGetParams{
+        TimeFrom: new(time.Now().Add(-5*time.Minute).Unix()),
+        TimeTill: new(time.Now().Unix()),
+        Output: []string{"traceid", "duration", "span_count"}, Limit: 10,
+    })
+    if err != nil { return err }
+    fmt.Println(len(traces))
+}
+```
 
 ## Read hosts with an API token
 
@@ -38,7 +63,7 @@ import (
 )
 
 func main() {
-    client, err := zabbix.New(os.Getenv("ZABBIX_URL"),
+    client, err := zabbix.New(os.Getenv("ZABBIX_URL"), zabbix.Version80,
         zabbix.WithAPIToken(os.Getenv("ZABBIX_API_TOKEN")))
     if err != nil {
         log.Fatal(err)
@@ -67,6 +92,24 @@ Use `Host().Count(ctx, HostCountParams{...})` for a count, or
 `Host().GetMap(ctx, HostGetParams{...})` for an ID-keyed map. `Get` always returns
 a slice. A count-capable association such as `Interfaces` uses `Relation[T]`:
 `Items` contains records and `Count` contains a selected count, including zero.
+
+To scope item prototypes to a host group, resolve visible hosts first. The
+[compiled example](example_versions_test.go) returns an empty list for empty
+input or no matches. Use the resulting host IDs with `ItemPrototype().Get`,
+`GetMap` or `Count`. See the [group filter migration](MIGRATION.md#item-prototypes-by-host-group).
+
+### Read the server heartbeat on 8.0
+
+An authorized settings lookup supplies the server UUID. The subsequent
+heartbeat request runs without a bearer token or API cookies.
+
+```go
+settings, err := client.Settings().GetFields(ctx, []string{"serverid"})
+if err != nil { return err }
+info, err := client.ServerInfo().Get(ctx, zabbix.ServerInfoGetParams{ServerID: settings.ServerID})
+if err != nil { return err }
+fmt.Println(info.LastAccess)
+```
 
 ## Device traffic and alert images
 
@@ -113,7 +156,7 @@ the batch. The [monitoring guide](docs/monitoring.md) describes the limits.
 Native chart PNGs use a separate frontend session.
 
 ```go
-webClient, err := zabbix.NewWebClient("https://monitor.example/zabbix/",
+webClient, err := zabbix.NewWebClient("https://monitor.example/zabbix/", zabbix.Version80,
     zabbix.WebOptions{Timezone: time.UTC})
 if err != nil { return err }
 defer webClient.CloseIdleConnections()
@@ -149,10 +192,17 @@ session details. API tokens use `WithAPIToken` or `SetAPIToken`; session IDs use
 
 Namespace accessors return small values such as `HostAPI` and `Metrics` that
 share the client. A client is safe to share across goroutines. A request
-snapshots its credentials and
-a late login or logout cannot overwrite newer authentication state. Local token
-setters and `ClearCredentials` do not revoke server sessions. Log out a live
-session before replacing it when revocation is required.
+snapshots its credentials. Successful logout clears the revoked session even
+if a later login is pending or has failed. A newer installed identity survives.
+Local token setters and `ClearCredentials` do not revoke server sessions.
+Log out a live session before replacing it when revocation is required.
+
+API clients ignore the cookie jar on a borrowed HTTP client. If a reverse proxy
+needs cookies, pass a dedicated jar with `WithAPICookieJar(jar)`. Anonymous
+typed requests (`apiinfo.version`, `user.login`, `user.checkauthentication` and
+`serverinfo.get`) neither read nor update that jar. Raw `Call` uses ordinary
+API authentication. A custom transport controls headers it adds itself.
+The frontend `WebClient` keeps its separate cookie session.
 
 Defaults are a 30-second request timeout, TLS 1.2 minimum, a 64 MiB response cap,
 and a finite idle connection timeout. `WithHTTPClient` copies a supplied client
@@ -165,6 +215,7 @@ option for the same setting wins.
 | --- | --- |
 | `WithTimeout(d)` | Override the request timeout; zero disables it |
 | `WithHTTPClient(client)` | Borrow caller-managed transport and connection pool |
+| `WithAPICookieJar(jar)` | Opt in to proxy cookies on ordinary API calls |
 | `WithAPIToken(token)` / `WithSessionToken(token)` | Select credential kind |
 | `WithTLSConfig(config)` | Clone a custom TLS configuration |
 | `WithInsecureSkipVerify(true)` | Explicitly disable certificate verification |
@@ -208,11 +259,15 @@ for partial updates, clearing lists and role service-access tags.
 check receipt correspondence including ID multiplicity. `Configuration().Import`
 and `Autoregistration().Update` return only an error.
 
-`HostInterface().ReplaceHostInterfaces` sends one full replacement. Omitted
-interfaces can be removed. Use `ReplaceVerified(ctx, params, expectedIDs)`
-to check the complete reviewed ID set and read back the result. The operation
-spans three RPCs. A readback failure preserves the receipt. Review the
-[recovery rules](MIGRATION.md#replacing-all-interfaces) before retrying.
+Omitting an interface during replacement can remove it. Use
+`HostInterface().ReplaceVerified(ctx, params, expectedIDs)` to check the full
+editable set, perform one write and verify the result. Zabbix 7.4 acknowledges
+interface IDs via `hostinterface.replacehostinterfaces`. Zabbix 8.0 acknowledges
+the host via `host.update`. `ObservedIDs()` returns verified IDs in lexical order.
+The SDK compares readable SNMP settings. `UnverifiedFields()` lists submitted
+community and passphrase field names without their values. A successful readback
+cannot establish that these credentials work on the device.
+[Reconcile before retrying](MIGRATION.md#interface-replacement-on-80) if readback fails.
 
 ## Errors and raw calls
 
@@ -245,18 +300,28 @@ err = client.Call(ctx, "maintenance.get", map[string]any{"output": "extend"}, &r
 `Call` retains the common timeout, response limit, envelope checks and atomic
 output decoding. It does not apply typed namespace validation.
 
+## Codex and the official MCP server
+
+The Go client talks directly to `api_jsonrpc.php`. Codex connects separately to
+the official Zabbix 8.0 MCP server at `/mcp`. Start a disposable read-only lab
+with `make mcp-up`, verify all seven read tools and hidden-group isolation with
+`make mcp-codex`, then remove it with `make mcp-down`. The [operator guide](docs/mcp.md)
+covers the token boundary, deployment template and human approval checks.
+The change profile is disabled.
+
 ## Verification
 
 ```sh
 make check
-make integration
+make integration       # 7.4.16 and 8.0.1 with PostgreSQL
+make integration-apm   # 8.0.1 with OpenTelemetry, Zabbix Proxy and ClickHouse
+make integration-mcp   # 8.0.1 with disposable read and change identities
 ```
 
-Unit tests use local HTTP fixtures. The integration script requires Docker and
-creates a separate Zabbix 7.4/PostgreSQL stack with random loopback ports. It
-prints the server version and image digests, runs read/write round trips, then
-removes its containers and volumes. Use only disposable databases for integration
-tests. CI runs the minimum Go version, stable Go, lint and the Docker suite.
+The integration targets require Docker Compose and run mutations only on
+new disposable databases. They assign random loopback ports, report the
+server version and image digests and remove each project and its volumes.
+See [verification and prerequisites](docs/api-contracts.md#verification).
 
 ## License
 

@@ -14,6 +14,7 @@ func (c *Client) Task() TaskAPI { return TaskAPI{c} }
 // Task object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/task/object
 type Task struct {
+	Request json.RawMessage `json:"request,omitempty"`
 	TaskID  string          `json:"taskid,omitempty"`
 	Type    string          `json:"type,omitempty"`
 	Status  string          `json:"status,omitempty"`

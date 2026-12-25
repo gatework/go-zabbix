@@ -11,6 +11,12 @@ func (c *Client) UserGroup() UserGroupAPI { return UserGroupAPI{c} }
 // UserGroup object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usergroup/object
 type UserGroup struct {
+	ProxyMode      string       `json:"proxy_mode,omitempty"`
+	ProxyGroupMode string       `json:"proxy_group_mode,omitempty"`
+	Proxies        []Proxy      `json:"proxies,omitzero"`
+	ProxyGroups    []ProxyGroup `json:"proxy_groups,omitzero"`
+	APMFilters     []APMFilter  `json:"apm_filters,omitzero"`
+
 	UsrGrpID        string `json:"usrgrpid,omitempty"`
 	Name            string `json:"name,omitempty"`
 	GUIAccess       string `json:"gui_access,omitempty"`
@@ -43,6 +49,16 @@ type UserGroupTagFilter struct {
 // UserGroupGetParams queries the list form of usergroup.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type UserGroupGetParams struct {
+	MFAIDs    []string `json:"mfaids,omitzero"`
+	MFAStatus *int     `json:"mfa_status,omitempty"`
+	// LimitSelects is rejected when nonzero. Neither supported server applies it.
+	LimitSelects      int      `json:"limitSelects,omitempty"`
+	ProxyIDs          []string `json:"proxyids,omitzero"`
+	ProxyGroupIDs     []string `json:"proxy_groupids,omitzero"`
+	SelectProxies     any      `json:"selectProxies,omitempty"`
+	SelectProxyGroups any      `json:"selectProxyGroups,omitempty"`
+	SelectAPMFilters  any      `json:"selectApmFilters,omitempty"`
+
 	Output                    any            `json:"output,omitempty"`
 	Filter                    map[string]any `json:"filter,omitzero"`
 	Search                    map[string]any `json:"search,omitzero"`
@@ -71,6 +87,11 @@ func (s UserGroupAPI) Get(ctx context.Context, params UserGroupGetParams) ([]Use
 
 // UserGroupCountParams contains the filters for usergroup.get counts.
 type UserGroupCountParams struct {
+	MFAIDs        []string `json:"mfaids,omitzero"`
+	MFAStatus     *int     `json:"mfa_status,omitempty"`
+	ProxyIDs      []string `json:"proxyids,omitzero"`
+	ProxyGroupIDs []string `json:"proxy_groupids,omitzero"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

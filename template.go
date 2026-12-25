@@ -11,6 +11,18 @@ func (c *Client) Template() TemplateAPI { return TemplateAPI{c} }
 // Template object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/template/object
 type Template struct {
+	Readme          string                      `json:"readme,omitempty"`
+	WizardReady     string                      `json:"wizard_ready,omitempty"`
+	DiscoveryRules  Relation[DiscoveryRule]     `json:"discoveryRules,omitzero"`
+	Templates       Relation[Template]          `json:"templates,omitzero"`
+	ParentTemplates Relation[Template]          `json:"parentTemplates,omitzero"`
+	HTTPTests       Relation[HTTPTest]          `json:"httpTests,omitzero"`
+	Graphs          Relation[Graph]             `json:"graphs,omitzero"`
+	Dashboards      Relation[TemplateDashboard] `json:"dashboards,omitzero"`
+	ValueMaps       []ValueMap                  `json:"valuemaps,omitzero"`
+	Discoveries     Relation[DiscoveryRule]     `json:"discoveries,omitzero"`
+	InheritedTags   []InheritedTag              `json:"inheritedTags,omitzero"`
+
 	TemplateID  string `json:"templateid,omitempty"`
 	Host        string `json:"host,omitempty"` // technical name
 	Name        string `json:"name,omitempty"` // visible name
@@ -31,6 +43,8 @@ type Template struct {
 // TemplateGroup is a template-group reference (Zabbix 6.2+ split templates into
 // their own group type).
 type TemplateGroup struct {
+	UUID string `json:"uuid,omitempty"`
+
 	GroupID   string             `json:"groupid,omitempty"`
 	Name      string             `json:"name,omitempty"`
 	Templates Relation[Template] `json:"templates,omitzero"`
@@ -40,6 +54,23 @@ type TemplateGroup struct {
 // TemplateGetParams queries the list form of template.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type TemplateGetParams struct {
+	GraphIDs              []string `json:"graphids,omitzero"`
+	WithItems             *bool    `json:"with_items,omitempty"`
+	WithTriggers          *bool    `json:"with_triggers,omitempty"`
+	WithGraphs            *bool    `json:"with_graphs,omitempty"`
+	WithHttptests         *bool    `json:"with_httptests,omitempty"`
+	SelectDiscoveryRules  any      `json:"selectDiscoveryRules,omitempty"`
+	SelectTemplates       any      `json:"selectTemplates,omitempty"`
+	SelectParentTemplates any      `json:"selectParentTemplates,omitempty"`
+	SelectHTTPTests       any      `json:"selectHttpTests,omitempty"`
+	SelectGraphs          any      `json:"selectGraphs,omitempty"`
+	SelectDashboards      any      `json:"selectDashboards,omitempty"`
+	SelectValueMaps       any      `json:"selectValueMaps,omitempty"`
+	LimitSelects          int      `json:"limitSelects,omitempty"`
+	SelectDiscoveries     any      `json:"selectDiscoveries,omitempty"`
+	InheritedTags         *bool    `json:"inheritedTags,omitempty"`
+	SelectInheritedTags   any      `json:"selectInheritedTags,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -75,6 +106,13 @@ func (s TemplateAPI) Get(ctx context.Context, params TemplateGetParams) ([]Templ
 
 // TemplateCountParams contains the filters for template.get counts.
 type TemplateCountParams struct {
+	GraphIDs      []string `json:"graphids,omitzero"`
+	WithItems     *bool    `json:"with_items,omitempty"`
+	WithTriggers  *bool    `json:"with_triggers,omitempty"`
+	WithGraphs    *bool    `json:"with_graphs,omitempty"`
+	WithHttptests *bool    `json:"with_httptests,omitempty"`
+	InheritedTags *bool    `json:"inheritedTags,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

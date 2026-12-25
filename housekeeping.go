@@ -12,6 +12,10 @@ func (c *Client) Housekeeping() HousekeepingAPI { return HousekeepingAPI{c} }
 // Housekeeping object (global housekeeping/retention settings).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/housekeeping/object
 type Housekeeping struct {
+	HkEventsService         string `json:"hk_events_service,omitempty"`
+	DBExtension             string `json:"db_extension,omitempty"`
+	CompressionAvailability string `json:"compression_availability,omitempty"`
+
 	HKEventsMode      string `json:"hk_events_mode,omitempty"`
 	HKEventsTrigger   string `json:"hk_events_trigger,omitempty"`
 	HKEventsInternal  string `json:"hk_events_internal,omitempty"`
@@ -36,7 +40,12 @@ type Housekeeping struct {
 // Get retrieves the global housekeeping settings.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/housekeeping/get
 func (s HousekeepingAPI) Get(ctx context.Context) (*Housekeeping, error) {
-	return getSingleton[Housekeeping](ctx, s.client, "housekeeping.get")
+	return s.GetFields(ctx, "extend")
+}
+
+// GetFields retrieves selected singleton properties using "extend" or []string.
+func (s HousekeepingAPI) GetFields(ctx context.Context, output any) (*Housekeeping, error) {
+	return getSingleton[Housekeeping](ctx, s.client, "housekeeping.get", output)
 }
 
 // Update updates the global housekeeping settings and returns the updated parameter

@@ -70,24 +70,46 @@ func (e *InterfaceReplaceError) Error() string {
 
 func (e *InterfaceReplaceError) Unwrap() error { return e.Err }
 
+// InterfaceReplacement separates the acknowledged write from the readback.
+// InterfaceReceipt is set only for 7.4, HostReceipt only for 8.0.
+type InterfaceReplacement struct {
+	InterfaceReceipt IDReceipt
+	HostReceipt      IDReceipt
+	observed         []string
+	unverified       []string
+}
+
+// ObservedIDs returns a sorted copy of the verified interface set. It is nil
+// on failure and non-nil after a successful clear. Order does not imply ownership.
+func (r InterfaceReplacement) ObservedIDs() []string { return slices.Clone(r.observed) }
+
+// UnverifiedFields lists the supplied secret field names excluded from
+// readback. Values never appear in the receipt. The caller owns the slice.
+func (r InterfaceReplacement) UnverifiedFields() []string { return slices.Clone(r.unverified) }
+
 // ReplaceVerified checks the editable host's complete set of interface IDs,
 // replaces its interfaces once, then reads them back. expectedIDs must be
 // non-nil. An empty slice requires a host with no interfaces. Duplicate IDs
 // in either the expected set or the replacement are invalid.
 //
 // Verification covers membership, type, main, useip, IP, DNS and port. It
-// excludes SNMP details. The requests are not atomic with respect to other
+// also checks readable SNMP settings. See [InterfaceReplacement.UnverifiedFields]
+// for supplied secrets. The requests are not atomic with respect to other
 // writers. On [InterfaceReplaceStageReadback] failure the receipt is returned
 // alongside an [InterfaceReplaceError]. Reconcile before retrying a write.
 func (s HostInterfaceAPI) ReplaceVerified(
 	ctx context.Context, params HostInterfaceReplaceParams, expectedIDs []string,
-) (IDReceipt, error) {
-	const method = "hostinterface.replacehostinterfaces"
-	if err := s.client.checkRequest(ctx, method); err != nil {
-		return IDReceipt{}, &InterfaceReplaceError{Stage: InterfaceReplaceStagePreflight, Err: err}
+) (InterfaceReplacement, error) {
+	method := "hostinterface.replacehostinterfaces"
+	version := s.client.Version()
+	if version == Version80 {
+		method = "host.update"
 	}
-	if err := params.validateReplacement(expectedIDs); err != nil {
-		return IDReceipt{}, &InterfaceReplaceError{
+	if err := s.client.checkRequest(ctx, method); err != nil {
+		return InterfaceReplacement{}, &InterfaceReplaceError{Stage: InterfaceReplaceStagePreflight, Err: err}
+	}
+	if err := params.validateReplacement(expectedIDs, version, method); err != nil {
+		return InterfaceReplacement{}, &InterfaceReplaceError{
 			Stage: InterfaceReplaceStagePreflight, Err: requestError(method, ErrorKindInvalidParams, err),
 		}
 	}
@@ -96,27 +118,42 @@ func (s HostInterfaceAPI) ReplaceVerified(
 	params.HostID = canonicalID(params.HostID)
 	before, err := s.interfaceSnapshot(ctx, params.HostID)
 	if err != nil {
-		return IDReceipt{}, &InterfaceReplaceError{Stage: InterfaceReplaceStagePreflight, Err: err}
+		return InterfaceReplacement{}, &InterfaceReplaceError{Stage: InterfaceReplaceStagePreflight, Err: err}
 	}
 	if err := before.prepare(&params, expectedIDs); err != nil {
-		return IDReceipt{}, &InterfaceReplaceError{Stage: InterfaceReplaceStagePreflight, Err: err}
+		return InterfaceReplacement{}, &InterfaceReplaceError{Stage: InterfaceReplaceStagePreflight, Err: err}
 	}
 
-	receipt, err := s.ReplaceHostInterfaces(ctx, params)
+	desired, err := before.desired(params.Interfaces, version)
 	if err != nil {
-		return IDReceipt{}, &InterfaceReplaceError{Stage: InterfaceReplaceStageWrite, Err: err}
+		return InterfaceReplacement{}, &InterfaceReplaceError{Stage: InterfaceReplaceStagePreflight, Err: requestError(method, ErrorKindInvalidParams, err)}
 	}
+	var receipt InterfaceReplacement
+	if version == Version80 {
+		receipt.HostReceipt, err = s.client.Host().Update(ctx, HostUpdateParams{HostID: params.HostID, Interfaces: params.Interfaces})
+	} else {
+		receipt.InterfaceReceipt, err = s.ReplaceHostInterfaces(ctx, params)
+	}
+	if err != nil {
+		return InterfaceReplacement{}, &InterfaceReplaceError{Stage: InterfaceReplaceStageWrite, Err: err}
+	}
+	receipt.unverified = unverifiedSecrets(params.Interfaces)
 	after, err := s.interfaceSnapshot(ctx, params.HostID)
 	if err == nil {
-		err = before.verify(after, params.Interfaces, receipt.ids)
+		err = before.verify(after, params.Interfaces, desired, receipt.InterfaceReceipt.ids)
 	}
 	if err != nil {
 		return receipt, &InterfaceReplaceError{Stage: InterfaceReplaceStageReadback, Err: err}
 	}
+	receipt.observed = make([]string, 0, len(after))
+	for _, v := range after {
+		receipt.observed = append(receipt.observed, v.InterfaceID)
+	}
+	slices.Sort(receipt.observed)
 	return receipt, nil
 }
 
-func (p HostInterfaceReplaceParams) validateReplacement(expectedIDs []string) error {
+func (p HostInterfaceReplaceParams) validateReplacement(expectedIDs []string, version Version, method string) error {
 	if err := p.validate(); err != nil {
 		return err
 	}
@@ -130,6 +167,15 @@ func (p HostInterfaceReplaceParams) validateReplacement(expectedIDs []string) er
 	}
 	retained := make([]string, 0, len(p.Interfaces))
 	for _, item := range p.Interfaces {
+		if d := item.Details; version == Version74 && d != nil {
+			var maxRepetitions string
+			if d.MaxRepetitions != nil {
+				maxRepetitions = *d.MaxRepetitions
+			}
+			if field := unsupportedSNMP(d.Retries != nil, maxRepetitions); field != "" {
+				return &CompatibilityError{Version: version, Method: method, Parameter: field, Err: ErrUnsupportedParameter}
+			}
+		}
 		if item.InterfaceID != nil {
 			retained = append(retained, *item.InterfaceID)
 		}
@@ -143,14 +189,15 @@ func (p HostInterfaceReplaceParams) validateReplacement(expectedIDs []string) er
 // Both address fields may legitimately be empty. A missing or null field
 // cannot establish that the corresponding address was cleared.
 type verifiedInterface struct {
-	InterfaceID string  `json:"interfaceid"`
-	HostID      string  `json:"hostid"`
-	Main        string  `json:"main"`
-	Type        string  `json:"type"`
-	UseIP       string  `json:"useip"`
-	IP          *string `json:"ip"`
-	DNS         *string `json:"dns"`
-	Port        string  `json:"port"`
+	InterfaceID string                       `json:"interfaceid"`
+	HostID      string                       `json:"hostid"`
+	Main        string                       `json:"main"`
+	Type        string                       `json:"type"`
+	UseIP       string                       `json:"useip"`
+	IP          *string                      `json:"ip"`
+	DNS         *string                      `json:"dns"`
+	Port        string                       `json:"port"`
+	Details     SelectedObject[snmpReadback] `json:"details"`
 }
 
 type interfaceSnapshot map[string]verifiedInterface
@@ -162,7 +209,7 @@ func (s HostInterfaceAPI) interfaceSnapshot(ctx context.Context, hostID string) 
 	}
 	hosts, err := getList[host](ctx, s.client, "host.get", HostGetParams{
 		HostIDs: []string{hostID}, Editable: true, Output: []string{"hostid"},
-		SelectInterfaces: []string{"interfaceid", "hostid", "main", "type", "useip", "ip", "dns", "port"},
+		SelectInterfaces: []string{"interfaceid", "hostid", "main", "type", "useip", "ip", "dns", "port", "details"},
 	})
 	if err != nil {
 		return nil, err
@@ -180,7 +227,7 @@ func (s HostInterfaceAPI) interfaceSnapshot(ctx context.Context, hostID string) 
 	result := make(interfaceSnapshot, len(items))
 	for _, item := range items {
 		key := canonicalID(item.InterfaceID)
-		if _, duplicate := result[key]; duplicate || !item.validFor(hostID) {
+		if _, duplicate := result[key]; duplicate || !item.validFor(hostID, s.client.version) {
 			return nil, InterfaceErrorMismatch
 		}
 		result[key] = item
@@ -188,7 +235,10 @@ func (s HostInterfaceAPI) interfaceSnapshot(ctx context.Context, hostID string) 
 	return result, nil
 }
 
-func (v verifiedInterface) validFor(hostID string) bool {
+func (v verifiedInterface) validFor(hostID string, version Version) bool {
+	if v.Type == "2" && !v.Details.Value.valid(version) {
+		return false
+	}
 	return canonicalID(v.HostID) == hostID && positiveDecimalID(v.InterfaceID) &&
 		(v.Main == "0" || v.Main == "1") && (v.UseIP == "0" || v.UseIP == "1") &&
 		len(v.Type) == 1 && v.Type >= "1" && v.Type <= "4" &&
@@ -220,38 +270,95 @@ func (before interfaceSnapshot) prepare(params *HostInterfaceReplaceParams, expe
 	return nil
 }
 
-func (before interfaceSnapshot) verify(after interfaceSnapshot, inputs []HostInterfaceUpdateInput, ids []string) error {
-	// ReplaceHostInterfaces has already checked the receipt against input order.
-	if len(after) != len(ids) {
+// An endpoint is comparable so that host.update can acknowledge a set of
+// new interfaces without specifying their IDs or a readback order.
+type interfaceConfig struct {
+	main, kind, useIP, ip, dns, port string
+	snmp                             snmpConfig
+}
+
+func (v verifiedInterface) config() interfaceConfig {
+	c := interfaceConfig{main: v.Main, kind: v.Type, useIP: v.UseIP, ip: *v.IP, dns: *v.DNS, port: v.Port}
+	if v.Type == "2" {
+		c.snmp = v.Details.Value.config()
+	}
+	return c
+}
+
+func (before interfaceSnapshot) desired(inputs []HostInterfaceUpdateInput, version Version) ([]interfaceConfig, error) {
+	want := make([]interfaceConfig, len(inputs))
+	for i, p := range inputs {
+		var c interfaceConfig
+		if p.InterfaceID != nil {
+			c = before[*p.InterfaceID].config()
+		}
+		if p.Type != nil {
+			c.kind = strconv.Itoa(int(*p.Type))
+		}
+		if p.Main != nil {
+			c.main = strconv.Itoa(*p.Main)
+		}
+		if p.UseIP != nil {
+			c.useIP = strconv.Itoa(*p.UseIP)
+		}
+		if p.IP != nil {
+			c.ip = *p.IP
+		}
+		if p.DNS != nil {
+			c.dns = *p.DNS
+		}
+		if p.Port != nil {
+			c.port = *p.Port
+		}
+		if c.kind == "2" {
+			if err := c.snmp.apply(p.Details, version); err != nil {
+				return nil, err
+			}
+		} else {
+			if p.Details != nil {
+				return nil, ValidationError("snmp details require an snmp interface")
+			}
+			c.snmp = snmpConfig{}
+		}
+		want[i] = c
+	}
+	return want, nil
+}
+
+func (before interfaceSnapshot) verify(after interfaceSnapshot, inputs []HostInterfaceUpdateInput, want []interfaceConfig, ids []string) error {
+	if len(after) != len(inputs) {
 		return InterfaceErrorMismatch
 	}
+	// Only 8.0 omits the per-interface receipt. Never allow an old ID to
+	// satisfy a new interface, even if every setting matches.
+	var added map[interfaceConfig]int
+	if ids == nil {
+		added = make(map[interfaceConfig]int)
+		for id, v := range after {
+			if _, old := before[id]; !old {
+				added[v.config()]++
+			}
+		}
+	}
 	for i, input := range inputs {
-		key := canonicalID(ids[i])
-		original, existed := before[key]
-		current, found := after[key]
-		if !found || existed != (input.InterfaceID != nil) || !current.matches(original, input) {
+		var id string
+		switch {
+		case ids != nil:
+			id = canonicalID(ids[i])
+		case input.InterfaceID != nil:
+			id = *input.InterfaceID
+		default:
+			if added[want[i]] == 0 {
+				return InterfaceErrorMismatch
+			}
+			added[want[i]]--
+			continue
+		}
+		_, existed := before[id]
+		v, found := after[id]
+		if !found || existed != (input.InterfaceID != nil) || v.config() != want[i] {
 			return InterfaceErrorMismatch
 		}
 	}
 	return nil
-}
-
-func (v verifiedInterface) matches(want verifiedInterface, input HostInterfaceUpdateInput) bool {
-	if input.Main != nil {
-		want.Main = strconv.Itoa(*input.Main)
-	}
-	if input.Type != nil {
-		want.Type = strconv.Itoa(int(*input.Type))
-	}
-	if input.UseIP != nil {
-		want.UseIP = strconv.Itoa(*input.UseIP)
-	}
-	if input.Port != nil {
-		want.Port = *input.Port
-	}
-	// New interfaces require both addresses. Retained interfaces inherit
-	// each omitted address from the validated preflight snapshot.
-	ip, dns := cmp.Or(input.IP, want.IP), cmp.Or(input.DNS, want.DNS)
-	return v.Main == want.Main && v.Type == want.Type && v.UseIP == want.UseIP &&
-		v.Port == want.Port && *v.IP == *ip && *v.DNS == *dns
 }

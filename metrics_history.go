@@ -18,12 +18,12 @@ func (m Metrics) History(ctx context.Context, id, valueType string, from, till i
 	if valueType == "3" {
 		history = ItemValueTypeUnsigned
 	}
-	rows, err := queryMetrics(ctx, m, func(ctx context.Context) ([]HistoryValue, error) {
-		return m.client.History().Get(ctx, HistoryGetParams{
+	rows, err := queryMetrics(ctx, m, func(ctx context.Context) ([]metricReading, error) {
+		return getListWithDecoder(ctx, m.client, "history.get", HistoryGetParams{
 			Output: []string{"itemid", "clock", "value"}, ItemIDs: []string{id}, History: &history,
 			TimeFrom: &from, TimeTill: &till,
 			SortField: []string{"clock"}, SortOrder: []string{"DESC"}, Limit: 12001,
-		})
+		}, decodeMetricReadings)
 	})
 	if err != nil {
 		return nil, false, err

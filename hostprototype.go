@@ -11,6 +11,10 @@ func (c *Client) HostPrototype() HostPrototypeAPI { return HostPrototypeAPI{c} }
 // HostPrototype object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/object
 type HostPrototype struct {
+	DiscoveryData          SelectedObject[DiscoveryData]          `json:"discoveryData,omitzero"`
+	DiscoveryRulePrototype SelectedObject[DiscoveryRulePrototype] `json:"discoveryRulePrototype,omitzero"`
+	InheritedTags          []InheritedTag                         `json:"inheritedTags,omitzero"`
+
 	HostID           string `json:"hostid,omitempty"`
 	Host             string `json:"host,omitempty"`
 	Name             string `json:"name,omitempty"`
@@ -52,6 +56,11 @@ type HostPrototypeGroupPrototype struct {
 // HostPrototypeGetParams queries the list form of hostprototype.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type HostPrototypeGetParams struct {
+	Inherited                    *bool `json:"inherited,omitempty"`
+	SelectDiscoveryData          any   `json:"selectDiscoveryData,omitempty"`
+	SelectDiscoveryRulePrototype any   `json:"selectDiscoveryRulePrototype,omitempty"`
+	SelectInheritedTags          any   `json:"selectInheritedTags,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -83,6 +92,8 @@ func (s HostPrototypeAPI) Get(ctx context.Context, params HostPrototypeGetParams
 
 // HostPrototypeCountParams contains the filters for hostprototype.get counts.
 type HostPrototypeCountParams struct {
+	Inherited *bool `json:"inherited,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`
