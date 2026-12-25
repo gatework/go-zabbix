@@ -5,7 +5,7 @@ import "context"
 // ServiceService wraps the "service" API namespace.
 type ServiceService struct{ client *Client }
 
-// Service returns the service service.
+// Service provides access to the Zabbix service API.
 func (c *Client) Service() *ServiceService { return &ServiceService{c} }
 
 // Service object (Zabbix 7.x).
@@ -45,7 +45,6 @@ type ServiceProblemTag struct {
 	Value    string `json:"value,omitempty"`
 }
 
-// ServiceGetParams are the parameters for service.get.
 // ServiceGetParams queries the list form of service.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type ServiceGetParams struct {

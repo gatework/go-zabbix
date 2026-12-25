@@ -93,6 +93,7 @@ type RequestError struct {
 
 func (e *RequestError) Error() string {
 	detail := string(e.Kind)
+	//nolint:exhaustive // Only categories with specialized safe messages override the default metadata label.
 	switch e.Kind {
 	case ErrorKindUnknown:
 		detail = "unknown request error"

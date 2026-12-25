@@ -112,6 +112,7 @@ func isNilTransport(transport http.RoundTripper) bool {
 		return false
 	}
 	value := reflect.ValueOf(transport)
+	//nolint:exhaustive // IsNil applies only to the listed nil-capable reflection kinds.
 	switch value.Kind() {
 	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
 		return value.IsNil()

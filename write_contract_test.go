@@ -166,6 +166,7 @@ func TestEveryWriteFieldPreservesPresence(t *testing.T) {
 				t.Fatalf("%s.%s has no wire property", typ, field.Name)
 			}
 			check(field.Type)
+			//nolint:exhaustive // Only optional pointer and collection fields need omission contract checks.
 			switch field.Type.Kind() {
 			case reflect.Pointer:
 				if _, present := base[key]; present && strings.Contains(field.Tag.Get("json"), "omit") {
