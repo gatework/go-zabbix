@@ -8,6 +8,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -118,6 +119,110 @@ func TestWebClient_CookiesArePrivateAndFailedLogoutRetainsSession(t *testing.T) 
 	}
 	if _, err := client.Chart(t.Context(), chartRequest()); !errors.Is(err, zabbix.WebErrorAuthenticationRequired) {
 		t.Fatal(err)
+	}
+}
+
+func TestWebClient_FailedLogoutDiscardsResponseCookies(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		status int
+		cookie http.Cookie
+	}{
+		{"http failure deletes cookie", http.StatusServiceUnavailable, http.Cookie{MaxAge: -1}},
+		{"rpc false replaces cookie", http.StatusOK, http.Cookie{Value: "replacement"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var calls atomic.Int32
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				cookie, err := r.Cookie("zbx_session")
+				if err != nil || cookie.Value != webSessionCookie() {
+					t.Error("logout did not use the original session cookie")
+				}
+				var req struct{ ID int64 }
+				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+					t.Error(err)
+					return
+				}
+				success := calls.Add(1) == 2
+				if !success {
+					change := tc.cookie
+					change.Name, change.Path = "zbx_session", "/zabbix"
+					http.SetCookie(w, &change)
+					w.WriteHeader(tc.status)
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": success})
+			}))
+			t.Cleanup(server.Close)
+			client := newTestWebClient(t, server, zabbix.WebOptions{})
+			if err := client.Logout(t.Context()); err == nil {
+				t.Fatal("failed revoke accepted")
+			}
+			if err := client.Logout(t.Context()); err != nil || calls.Load() != 2 {
+				t.Fatalf("retry lost the original session: %v, calls = %d", err, calls.Load())
+			}
+		})
+	}
+}
+
+func TestWebClient_LogoutPreservesNewGeneration(t *testing.T) {
+	t.Parallel()
+	started, release := make(chan struct{}), make(chan struct{})
+	picture := chartPNG(t, 940, 280)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/zabbix/api_jsonrpc.php":
+			var req struct{ ID int64 }
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Error(err)
+				return
+			}
+			close(started)
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			}
+			http.SetCookie(w, &http.Cookie{Name: "zbx_session", MaxAge: -1, Path: "/zabbix/"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": true})
+		case "/zabbix/index.php":
+			http.SetCookie(w, &http.Cookie{Name: "zbx_session", Value: webSessionCookie(), Path: "/zabbix/"})
+			http.Redirect(w, r, "/zabbix/zabbix.php", http.StatusSeeOther)
+		case "/zabbix/chart.php":
+			assertChartRequest(t, r)
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(picture)
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(server.Close)
+	unblock := sync.OnceFunc(func() { close(release) })
+	t.Cleanup(unblock)
+	client := newTestWebClient(t, server, zabbix.WebOptions{Timezone: time.FixedZone("UTC+8", 8*3600)})
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- client.Logout(ctx) }()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if err := client.ClearSession(); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.Login(ctx, "monitor", "fixture"); err != nil {
+		t.Fatal(err)
+	}
+	unblock()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Chart(ctx, chartRequest()); err != nil {
+		t.Fatalf("older logout removed the new session: %v", err)
 	}
 }
 

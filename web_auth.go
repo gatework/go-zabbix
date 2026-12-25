@@ -116,7 +116,15 @@ func (w *WebClient) logoutSession(ctx context.Context, hc *http.Client) error {
 	if err != nil {
 		return err
 	}
-	client, err := New(w.endpoint("api_jsonrpc.php").String(), WithHTTPClient(hc), WithSessionToken(sessionID))
+	// net/http applies Set-Cookie even on a failed revoke. Send the original
+	// cookies but discard changes until Logout commits the generation change.
+	isolated, err := freshWebClient(hc)
+	if err != nil {
+		return err
+	}
+	endpoint := w.endpoint("api_jsonrpc.php")
+	isolated.Jar.SetCookies(endpoint, hc.Jar.Cookies(endpoint))
+	client, err := New(endpoint.String(), WithHTTPClient(isolated), WithSessionToken(sessionID))
 	if err != nil {
 		return WebErrorInvalidRequest
 	}

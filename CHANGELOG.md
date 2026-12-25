@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Web logout now isolates response cookies until revocation succeeds. A failed logout preserves the current session for a retry.
+
 ## v0.5.0 - 2026-11-16
 
 - Unify error definitions around `XxxError` types, typed authentication/metric/web constants, `ValidationError`, `HTTPStatusError` and fully prefixed `ErrorKind*` values; replace `AsAPIError` with standard-library `errors.AsType` and normalize SDK error text.
