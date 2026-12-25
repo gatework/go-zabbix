@@ -4,7 +4,9 @@ A standard-library-only Go client for the [Zabbix 7.4 JSON-RPC API](https://www.
 Requires **Go 1.26 or later**. The module is `github.com/gatework/go-zabbix` and
 the imported package is `zabbix`.
 
-See the [migration table](MIGRATION.md) before updating.
+Version `v0.6.0` includes **breaking changes** for callers of `v0.5.0`. See the
+[migration table](MIGRATION.md), [runnable migration examples](example_migration_test.go)
+and [SDK review](docs/sdk-review.md) before updating.
 The [namespace matrix](docs/api-7.4-contracts.md)
 records the supported parameters, selectors and result shapes; the
 [mutation matrix](docs/api-7.4-mutations.md) records write contracts. Coverage concerns
@@ -14,11 +16,11 @@ or field is wrapped. `Client.Call` handles additional protocol operations.
 ## Install
 
 ```sh
-go get github.com/gatework/go-zabbix@v0.5.0
+go get github.com/gatework/go-zabbix@v0.6.0
 ```
 
-Keep the tagged version pinned in application `go.mod` files. Read
-[MIGRATION.md](MIGRATION.md) when upgrading from an earlier snapshot.
+Keep the version pinned in the consuming application's `go.mod`. When
+upgrading, migrate namespace types and write receipts together.
 
 ## Read hosts with an API token
 
@@ -80,6 +82,33 @@ series, err := client.Metrics().Traffic(ctx, zabbix.TrafficQuery{
 Results preserve missing samples, observed peaks, staleness and truncation.
 Bind a physical port using its host and inbound/outbound item IDs; Zabbix
 `hostinterfaceid` describes an agent/SNMP connection endpoint.
+
+For a circuit view, pass only authorized host/item bindings to `TrafficBatch`.
+Check the batch error first and each result's error before plotting.
+
+```go
+queries := []zabbix.TrafficQuery{
+    {HostID: "10084", ItemID: "42001", From: from.Unix(), Till: till.Unix()},
+    {HostID: "10084", ItemID: "42002", From: from.Unix(), Till: till.Unix()},
+    {HostID: "10085", ItemID: "42003", From: from.Unix(), Till: till.Unix()},
+    {HostID: "10085", ItemID: "42004", From: from.Unix(), Till: till.Unix()},
+}
+results, err := client.Metrics().TrafficBatch(ctx, queries)
+if err != nil {
+    return err
+}
+for i, result := range results {
+    if result.Err != nil {
+        reportError(result.Err)
+        continue
+    }
+    fmt.Println(queries[i].ItemID, result.Series.SampleCount)
+}
+```
+
+These four series use at most six RPCs. A missing item affects its own
+result. Shared lookup errors, cancellation or a credential change discard
+the batch. The [monitoring guide](docs/monitoring.md) describes the limits.
 
 Native chart PNGs use a separate frontend session.
 

@@ -1,18 +1,36 @@
 # 7.4 contract verification
 
-Local verification on 2026-11-07 used macOS arm64, Go 1.24.13 and Go 1.27.1.
-The module has no third-party Go dependencies. GitHub Actions repeats the minimum
-and stable Go checks and runs the disposable Docker suite on Linux; its result
-must be read for the published commit separately from these local results.
+## v0.6.0
+
+Local checks on 2026-12-25 used macOS arm64 and `GOWORK=off`. This supersedes
+the earlier local verification with Go 1.24. The current module requires
+Go 1.26 or later and has no third-party Go dependencies. Results below are
+local. Published commit CI results must be checked separately.
 
 | Check | Local result |
 | --- | --- |
-| Go 1.24.13 `go test -race -shuffle=on -count=1 ./...` | Passed |
-| Go 1.24.13 integration-tag compilation | Passed |
-| `go vet ./...` and `go build ./...` | Passed |
-| golangci-lint v2.12.2 | 0 issues |
-| `bash scripts/integration.sh -v` | Passed, including unit tests and live regressions with the race detector |
+| `make check` on Go 1.26.12 and Go 1.27.5 | Passed, including shuffled race tests, vet, build, integration compilation and govulncheck |
+| golangci-lint v2.15.0 | Zero issues. The local runner used `--allow-serial-runners` to wait for other lint processes. |
+| `go vet -tags=integration ./...` | Passed |
+| `go test -count=1 -shuffle=on -cover ./...` | Passed with 61.8% statement coverage |
+| Examples | 14 compiled, five with checked output, including the motor and go-admin migrations |
+| Fuzz smoke tests | Eight targets, three seconds each with two workers on Go 1.27.5 |
+| `make integration` on Go 1.27.5 | Passed with the race detector and 26 top-level integration tests |
 | Temporary stack cleanup | Containers, network and volumes removed by the driver |
+
+The default local Go 1.27.4 toolchain produced four standard-library findings
+in the same govulncheck run on this tree (`GO-2026-7052`, `GO-2026-7051`,
+`GO-2026-7049` and `GO-2026-7038`). Both patch versions in the table returned
+zero findings. To reproduce with per-command toolchain selection, run
+
+```sh
+make GOTOOLCHAIN=go1.26.12 check
+make GOTOOLCHAIN=go1.27.5 check
+make GOTOOLCHAIN=go1.27.5 integration
+```
+
+The [SDK review](sdk-review.md) records the measurement method, allocation
+changes and remaining limitations. No downstream application was modified.
 
 ## Live fixture
 
@@ -25,6 +43,23 @@ The disposable stack reported Zabbix API **7.4.16** and these image digests:
 Compose targets the 7.4 image series. The driver prints the actual version and
 digests on each run; later image updates must not be mistaken for this fixture.
 Ports bind to loopback and are selected independently for each stack.
+
+## New operational checks
+
+The [traffic fixture](../integration_metrics_test.go) created two hosts with
+two rate items and an unrelated packet item each. Name and key searches
+returned only the eligible items. Closed-hour trend rows were seeded directly
+into the isolated PostgreSQL project. The first batch read all four series in
+six RPCs, including unit conversion and peaks. After a real deletion, five RPCs
+returned three valid series in the original positions and an unavailable
+error in the second position. [Elasticsearch coverage](api-7.4-contracts.md#history-and-trend-storage)
+uses offline samples.
+
+The [verified replacement fixture](../integration_verified_test.go) exercised
+the editable-host checks and readback. The [configuration fixture](../integration_special_contract_test.go)
+exported a disposable host group, imported an updated name and read the group
+again. Script lookups exercised local ID validation and raw API failures.
+The existing frontend round trip verified sample push, chart rendering and logout.
 
 ## Evidence covered
 

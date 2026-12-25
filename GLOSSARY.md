@@ -65,6 +65,10 @@ which identifies an SNMP/agent connection endpoint.
 **Traffic series**: Rate observations normalized to bits per second, preserving
 missing samples, observed peaks and whether the requested window is incomplete.
 
+A **traffic batch** resolves host and item identities once for several traffic
+queries. Each position has a `TrafficResult`. The application associates
+positions with circuit endpoints and directions.
+
 **Web session**: The signed cookie issued by the Zabbix web login. It is
 separate from a JSON-RPC API token or login-session bearer credential.
 

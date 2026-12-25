@@ -70,6 +70,32 @@ Unknown/future last clocks do not supply a current value. `SampleCount == 0`
 means no valid received rate observations. On a sample-fetch failure, a series
 may retain validated identity/latest-sample metadata; always handle the error.
 
+## Read several series together
+
+`Metrics().TrafficBatch(ctx, queries)` accepts up to 64 entries, including
+duplicates. An empty input returns a non-nil empty slice without an RPC.
+See the [four-series example](../example_migration_test.go).
+
+1. Build the list from authorized bindings and remember the direction of each
+   entry. The SDK only receives host IDs, item IDs, windows and sampling modes.
+2. One `host.get` and one `item.get` resolve the distinct eligible IDs. The SDK
+   checks that each item belongs to its requested host. Each distinct valid
+   query then uses one bounded `history.get` or `trend.get`. Four independent
+   series therefore need at most six RPCs. At most four sample requests run
+   concurrently per batch. Different windows or modes use separate reads.
+3. Check the returned error first. A shared lookup failure, cancellation or
+   credential change discards the batch. The SDK pins a credential generation
+   for the operation, including single-series `Traffic`. A custom `TrafficSource`
+   must provide its own credential consistency.
+4. In input order, inspect `results[i].Err` before using `results[i].Series`.
+   Invalid input, missing items and sample failures affect the corresponding
+   entries. Other curves remain available. Repeated queries share the network
+   read and get independent copies of mutable data. A failed curve has no
+   implied zero rate.
+
+The [storage contracts](api-7.4-contracts.md#history-and-trend-storage) describe
+the SQL and Elasticsearch response shapes and their different test coverage.
+
 ## Attach the Zabbix image to an alert
 
 1. Obtain problems/events with `Problem().Get` or `Event().Get`. For trigger

@@ -54,6 +54,23 @@ func TestMetrics_ElasticsearchResponses(t *testing.T) {
 	if err != nil || len(trends) != 1 || trends[0] != want {
 		t.Fatalf("Elasticsearch trends = %+v, %v", trends, err)
 	}
+	results, err := client.Metrics().TrafficBatch(t.Context(), []zabbix.TrafficQuery{
+		{HostID: "1", ItemID: id, From: 3500, Till: 3600},
+		{HostID: "1", ItemID: id, From: 3500, Till: 3600, UseTrends: true},
+	})
+	if err != nil || len(results) != 2 || calls.Load() != 6 {
+		t.Fatalf("series=%d calls=%d err=%v", len(results), calls.Load(), err)
+	}
+	for i, result := range results {
+		got := result.Series
+		if result.Err != nil || got.SampleCount != 2-i || got.PeakBPS == nil || *got.PeakBPS != 1000 {
+			t.Fatalf("result %d = %+v", i, result)
+		}
+	}
+	if points := results[1].Series.Points; len(points) != 1 || points[0].BPS == nil || *points[0].BPS != 500 {
+		t.Fatalf("trend points = %+v", points)
+	}
+
 	logClient := newMetricClient(t, func(context.Context, metricRPC) any { return fixture.Log })
 	logs, err := logClient.History().Get(t.Context(), zabbix.HistoryGetParams{History: new(zabbix.ItemValueTypeLog)})
 	if err != nil || len(logs) != 1 || logs[0].LogEventID != "9007199254740995" ||

@@ -1,6 +1,8 @@
 package zabbix_test
 
 import (
+	"context"
+	"errors"
 	"math"
 	"slices"
 	"strconv"
@@ -8,6 +10,49 @@ import (
 
 	"github.com/gatework/go-zabbix"
 )
+
+func TestMetrics_TrafficBatchUsesIndependentProbes(t *testing.T) {
+	t.Parallel()
+	m := newMetricClient(t, func(_ context.Context, rpc metricRPC) any {
+		switch rpc.Method {
+		case "host.get":
+			return []zabbix.Host{{HostID: "1"}}
+		case "item.get":
+			return []zabbix.Item{rateItem("1", "10"), rateItem("1", "11")}
+		case "history.get":
+			rows := make([]zabbix.HistoryValue, 12001)
+			for i := range rows {
+				rows[i] = zabbix.HistoryValue{ItemID: "10", Clock: strconv.Itoa(12000 - i), Value: "1"}
+			}
+			rows[12000].Value = "100"
+			return rows
+		case "trend.get":
+			rows := make([]zabbix.Trend, 201)
+			for i := range rows {
+				rows[i] = zabbix.Trend{
+					ItemID: "11", Clock: strconv.Itoa(i * 3600), Num: "1", ValueAvg: "2", ValueMax: "3",
+				}
+			}
+			rows[200].ValueMax = "200"
+			return rows
+		}
+		return errors.New("unexpected RPC")
+	}).Metrics()
+	got, err := m.TrafficBatch(t.Context(), []zabbix.TrafficQuery{
+		{HostID: "1", ItemID: "10", Till: 12000},
+		{HostID: "1", ItemID: "11", Till: 200 * 3600, UseTrends: true},
+	})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("series=%d err=%v", len(got), err)
+	}
+	for i, count := range []int{12001, 201} {
+		s := got[i].Series
+		if got[i].Err != nil || s.SampleCount != count || !s.Partial || len(s.Points) > 720 ||
+			s.PeakBPS == nil || *s.PeakBPS != float64(800*(i+1)) {
+			t.Fatalf("series %d: count=%d partial=%t points=%d peak=%v err=%v", i, s.SampleCount, s.Partial, len(s.Points), s.PeakBPS, got[i].Err)
+		}
+	}
+}
 
 func TestReadTraffic_InvalidRatesAndWeightedTrends(t *testing.T) {
 	t.Parallel()

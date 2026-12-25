@@ -47,5 +47,5 @@ for service in postgresql-server zabbix-server zabbix-web-nginx-pgsql; do
   docker image inspect --format '{{json .RepoDigests}} {{.Architecture}}' "$image"
 done
 
-GOWORK=off go test -tags=integration -race -count=1 -timeout=10m "$@" ./... \
+ZABBIX_FIXTURE_PROJECT="$project" GOWORK=off go test -tags=integration -race -count=1 -timeout=10m "$@" ./... \
   -args -zbx.url="$api" -zbx.user=Admin -zbx.pass=zabbix

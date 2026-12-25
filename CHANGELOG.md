@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.6.0 - 2026-12-25
 
 - **Breaking** — replace pointer service types with value namespace handles and `Metrics`. Return `IDReceipt` or `FieldReceipt` for acknowledged writes and only an error for boolean success. See the [migration table](MIGRATION.md).
 - Introduce named domain values, typed task requests, media recipients, configuration rules and explicit raw JSON for dynamic fields. Keep the existing query syntax.
-- Add `HostInterface().ReplaceVerified` with preflight and readback.
+- Add `HostInterface().ReplaceVerified` with preflight and readback, and `Metrics().TrafficBatch` with ordered individual results and shared lookups.
 - Reject ambiguous RPC envelopes and mismatched script results. Keep composite calls on one credential generation. Correct keyword item search and normalize SQL and Elasticsearch metric shapes.
 - Reduce allocations in query encoding, history bucketing and weighted trend aggregation. Add offline benchmarks and disposable PostgreSQL round trips.
 - Sync development checks with go-standards v1.2.0 while keeping the SDK standard-library-only.

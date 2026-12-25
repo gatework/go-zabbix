@@ -1,8 +1,9 @@
-# Unreleased
+# v0.6.0
 
 Migrate the public types and writes together. The module path, Go 1.26 minimum,
 root package and Zabbix 7.4 target are unchanged. There are no compatibility
-aliases.
+aliases. The [contract inventory](docs/sdk-review.md) identifies the read and
+write surfaces and their regression tests.
 
 ## Calls and receipts
 
@@ -85,6 +86,26 @@ Use `errors.Is(err, zabbix.InterfaceErrorMismatch)` for observed mismatches.
 Another writer can change the host between RPCs. Serialize conflicting changes
 in the application when required. The check covers membership, addresses,
 type, primary status, address selection and port. It excludes SNMP details.
+
+## Downstream migration examples
+
+The [offline examples](example_migration_test.go) exercise the exported client
+against local HTTP responses. They have no imports from either application.
+
+| Consumer and previous dependency | Migration |
+| --- | --- |
+| motor circuit service, v0.5.0 | The consumer's `Hosts/Items/Item/Traffic` interface still accepts `client.Metrics()`. For a circuit view add `TrafficBatch` to the consumer interface and its test doubles. Apply permissions first, skip unbound directions, then map each ordered result back to A/Z and in/out. Preserve the 20-second budget and the application's window choice. |
+| go-admin inventory provider, v0.3.0 | Change `Monitoring()` to `Metrics()`. Map `ErrMonitoringInput`, `ErrMonitoringBinding` and `ErrMonitoringData` to `MetricErrorInvalidQuery`, `MetricErrorUnavailable` and `MetricErrorInvalidData` with `errors.Is`. Keep the borrowed transport, 4 MiB cap and 20-second timeout. Keep `TrafficSource` and `ReadTraffic` for the provider and convert seconds to milliseconds at the HTTP boundary. |
+
+Each SDK composite operation uses one installed credential generation. A
+credential change can return `AuthenticationErrorStateChanged`. A custom
+`TrafficSource` is responsible for identity consistency across its own calls.
+Keyword item searches issue two filtered requests and merge by ID before the
+200-item limit. See [traffic semantics](docs/monitoring.md).
+
+```sh
+go test -run '^Example(Metrics_TrafficBatch_motor|ReadTraffic_goAdmin)$' -v .
+```
 
 # v0.5.0
 
