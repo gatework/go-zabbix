@@ -67,7 +67,7 @@ type ScriptRef struct {
 
 func (p ScriptRef) validate() error { return requireWriteID(p.ScriptID, "ScriptRef.ScriptID") }
 
-// TagInput contains writable Zabbix 7.4 fields.
+// TagInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/object
 type TagInput struct {
 	Tag   string  `json:"tag"`

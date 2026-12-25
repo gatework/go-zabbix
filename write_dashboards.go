@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 )
 
-// GraphItemInput contains writable Zabbix 7.4 fields.
+// GraphItemInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphitem/object
 type GraphItemInput struct {
 	ItemID    string `json:"itemid"`
@@ -27,7 +27,7 @@ func (p GraphItemInput) validate() error {
 	return nil
 }
 
-// GraphItemUpdateInput contains writable Zabbix 7.4 fields.
+// GraphItemUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphitem/object
 type GraphItemUpdateInput struct {
 	GItemID   *string `json:"gitemid,omitempty"`
@@ -47,7 +47,7 @@ func (p GraphItemUpdateInput) validate() error {
 	return nil
 }
 
-// DashboardPageInput contains writable Zabbix 7.4 fields.
+// DashboardPageInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardPageInput struct {
 	Name          *string                `json:"name,omitempty"`
@@ -64,7 +64,7 @@ func (p DashboardPageInput) validate() error {
 	return nil
 }
 
-// DashboardPageUpdateInput contains writable Zabbix 7.4 fields.
+// DashboardPageUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardPageUpdateInput struct {
 	DashboardPageID *string                      `json:"dashboard_pageid,omitempty"`
@@ -82,7 +82,7 @@ func (p DashboardPageUpdateInput) validate() error {
 	return nil
 }
 
-// DashboardWidgetInput contains writable Zabbix 7.4 fields.
+// DashboardWidgetInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardWidgetInput struct {
 	Type     string             `json:"type"`
@@ -107,7 +107,7 @@ func (p DashboardWidgetInput) validate() error {
 	return nil
 }
 
-// DashboardWidgetUpdateInput contains writable Zabbix 7.4 fields.
+// DashboardWidgetUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardWidgetUpdateInput struct {
 	WidgetID *string            `json:"widgetid,omitempty"`
@@ -133,7 +133,7 @@ func (p DashboardWidgetUpdateInput) validate() error {
 	return nil
 }
 
-// TemplateDashboardPageInput contains writable Zabbix 7.4 fields.
+// TemplateDashboardPageInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templatedashboard/object
 type TemplateDashboardPageInput struct {
 	Name          *string                        `json:"name,omitempty"`
@@ -150,7 +150,7 @@ func (p TemplateDashboardPageInput) validate() error {
 	return nil
 }
 
-// TemplateDashboardPageUpdateInput contains writable Zabbix 7.4 fields.
+// TemplateDashboardPageUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templatedashboard/object
 type TemplateDashboardPageUpdateInput struct {
 	DashboardPageID *string                              `json:"dashboard_pageid,omitempty"`
@@ -168,7 +168,7 @@ func (p TemplateDashboardPageUpdateInput) validate() error {
 	return nil
 }
 
-// TemplateDashboardWidgetInput contains writable Zabbix 7.4 fields.
+// TemplateDashboardWidgetInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templatedashboard/object
 type TemplateDashboardWidgetInput struct {
 	Type     string             `json:"type"`
@@ -193,7 +193,7 @@ func (p TemplateDashboardWidgetInput) validate() error {
 	return nil
 }
 
-// TemplateDashboardWidgetUpdateInput contains writable Zabbix 7.4 fields.
+// TemplateDashboardWidgetUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templatedashboard/object
 type TemplateDashboardWidgetUpdateInput struct {
 	WidgetID *string            `json:"widgetid,omitempty"`
@@ -219,7 +219,7 @@ func (p TemplateDashboardWidgetUpdateInput) validate() error {
 	return nil
 }
 
-// WidgetFieldInput contains writable Zabbix 7.4 fields.
+// WidgetFieldInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type WidgetFieldInput struct {
 	Type  int             `json:"type"`
@@ -238,7 +238,7 @@ func (p WidgetFieldInput) validate() error {
 	return nil
 }
 
-// DashboardUserInput contains writable Zabbix 7.4 fields.
+// DashboardUserInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardUserInput struct {
 	UserID     string `json:"userid"`
@@ -252,7 +252,7 @@ func (p DashboardUserInput) validate() error {
 	return nil
 }
 
-// DashboardUserGroupInput contains writable Zabbix 7.4 fields.
+// DashboardUserGroupInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardUserGroupInput struct {
 	UsrGrpID   string `json:"usrgrpid"`
@@ -266,7 +266,7 @@ func (p DashboardUserGroupInput) validate() error {
 	return nil
 }
 
-// TemplateDashboardCreateParams contains writable Zabbix 7.4 fields.
+// TemplateDashboardCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templatedashboard/object
 type TemplateDashboardCreateParams struct {
 	TemplateID    string                       `json:"templateid"`
@@ -295,7 +295,7 @@ func (p TemplateDashboardCreateParams) validate() error {
 	return nil
 }
 
-// TemplateDashboardUpdateParams contains writable Zabbix 7.4 fields.
+// TemplateDashboardUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templatedashboard/object
 type TemplateDashboardUpdateParams struct {
 	DashboardID   string                             `json:"dashboardid"`
@@ -320,7 +320,7 @@ func (p TemplateDashboardUpdateParams) validate() error {
 
 func (p TemplateDashboardUpdateParams) writeID() string { return p.DashboardID }
 
-// GraphPrototypeCreateParams contains writable Zabbix 7.4 fields.
+// GraphPrototypeCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphprototype/object
 type GraphPrototypeCreateParams struct {
 	Name           string           `json:"name"`
@@ -359,7 +359,7 @@ func (p GraphPrototypeCreateParams) validate() error {
 	return nil
 }
 
-// GraphPrototypeUpdateParams contains writable Zabbix 7.4 fields.
+// GraphPrototypeUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphprototype/object
 type GraphPrototypeUpdateParams struct {
 	GraphID        string                 `json:"graphid"`
@@ -398,7 +398,7 @@ func (p GraphPrototypeUpdateParams) validate() error {
 
 func (p GraphPrototypeUpdateParams) writeID() string { return p.GraphID }
 
-// GraphCreateParams contains writable Zabbix 7.4 fields.
+// GraphCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graph/object
 type GraphCreateParams struct {
 	Name           string           `json:"name"`
@@ -436,7 +436,7 @@ func (p GraphCreateParams) validate() error {
 	return nil
 }
 
-// GraphUpdateParams contains writable Zabbix 7.4 fields.
+// GraphUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graph/object
 type GraphUpdateParams struct {
 	GraphID        string                 `json:"graphid"`
@@ -474,7 +474,7 @@ func (p GraphUpdateParams) validate() error {
 
 func (p GraphUpdateParams) writeID() string { return p.GraphID }
 
-// DashboardCreateParams contains writable Zabbix 7.4 fields.
+// DashboardCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardCreateParams struct {
 	Name          string                    `json:"name"`
@@ -512,7 +512,7 @@ func (p DashboardCreateParams) validate() error {
 	return nil
 }
 
-// DashboardUpdateParams contains writable Zabbix 7.4 fields.
+// DashboardUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardUpdateParams struct {
 	DashboardID   string                     `json:"dashboardid"`

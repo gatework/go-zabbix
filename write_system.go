@@ -1,6 +1,6 @@
 package zabbix
 
-// ConnectorTagInput contains writable Zabbix 7.4 fields.
+// ConnectorTagInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/object
 type ConnectorTagInput struct {
 	Tag      string  `json:"tag"`
@@ -15,7 +15,7 @@ func (p ConnectorTagInput) validate() error {
 	return nil
 }
 
-// RegexpExpressionInput contains writable Zabbix 7.4 fields.
+// RegexpExpressionInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/regexp/object
 type RegexpExpressionInput struct {
 	Expression     string  `json:"expression"`
@@ -31,7 +31,7 @@ func (p RegexpExpressionInput) validate() error {
 	return nil
 }
 
-// ConnectorCreateParams contains writable Zabbix 7.4 fields.
+// ConnectorCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/object
 type ConnectorCreateParams struct {
 	Name            string              `json:"name"`
@@ -75,7 +75,7 @@ func (p ConnectorCreateParams) validate() error {
 	return nil
 }
 
-// ConnectorUpdateParams contains writable Zabbix 7.4 fields.
+// ConnectorUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/object
 type ConnectorUpdateParams struct {
 	ConnectorID     string              `json:"connectorid"`
@@ -119,9 +119,11 @@ func (p ConnectorUpdateParams) validate() error {
 
 func (p ConnectorUpdateParams) writeID() string { return p.ConnectorID }
 
-// RegexpCreateParams contains writable Zabbix 7.4 fields.
+// RegexpCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/regexp/object
 type RegexpCreateParams struct {
+	Description *string `json:"description,omitempty"`
+
 	Name        string                  `json:"name"`
 	TestString  *string                 `json:"test_string,omitempty"`
 	Expressions []RegexpExpressionInput `json:"expressions"`
@@ -142,9 +144,11 @@ func (p RegexpCreateParams) validate() error {
 	return nil
 }
 
-// RegexpUpdateParams contains writable Zabbix 7.4 fields.
+// RegexpUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/regexp/object
 type RegexpUpdateParams struct {
+	Description *string `json:"description,omitempty"`
+
 	RegexpID    string                  `json:"regexpid"`
 	Name        *string                 `json:"name,omitempty"`
 	TestString  *string                 `json:"test_string,omitempty"`

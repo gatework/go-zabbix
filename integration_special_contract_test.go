@@ -24,7 +24,7 @@ func TestIntegrationRawConfigurationExport(t *testing.T) {
 		} `json:"zabbix_export"`
 	}
 	integrationCheck(t, json.Unmarshal(raw, &exported))
-	if exported.Configuration.Version != "7.4" || len(exported.Configuration.Groups) != 1 || exported.Configuration.Groups[0].Name == "" {
+	if exported.Configuration.Version != *zbxVersion || len(exported.Configuration.Groups) != 1 || exported.Configuration.Groups[0].Name == "" {
 		t.Fatalf("incomplete raw export: %s", raw)
 	}
 	group := &exported.Configuration.Groups[0]
@@ -34,7 +34,25 @@ func TestIntegrationRawConfigurationExport(t *testing.T) {
 	params := ConfigurationImportParams{Format: "json", Source: string(source),
 		Rules: ConfigurationImportRules{HostGroups: &ImportRule{UpdateExisting: new(true)}},
 	}
-	integrationCheck(t, c.Configuration().Import(ctx, params))
+	if c.Version() == Version80 {
+		preview, err := c.Configuration().ImportCompareWithReport(ctx, params)
+		integrationCheck(t, err)
+		if len(preview.MissingObjects) == 0 {
+			t.Fatal("missing preview report")
+		}
+		before, err := c.HostGroup().Get(ctx, HostGroupGetParams{GroupIDs: []string{groupID}, Output: []string{"name"}})
+		integrationCheck(t, err)
+		if len(before) != 1 || before[0].Name == group.Name {
+			t.Fatal("compare applied changes")
+		}
+		report, err := c.Configuration().ImportWithReport(ctx, params)
+		integrationCheck(t, err)
+		if len(report.MissingObjects) == 0 {
+			t.Fatal("missing import report")
+		}
+	} else {
+		integrationCheck(t, c.Configuration().Import(ctx, params))
+	}
 	groups, err := c.HostGroup().Get(ctx, HostGroupGetParams{GroupIDs: []string{groupID}, Output: []string{"name"}})
 	integrationCheck(t, err)
 	if len(groups) != 1 || groups[0].Name != group.Name {
@@ -93,7 +111,7 @@ func TestIntegrationTokenGeneration(t *testing.T) {
 	if len(generated) != 1 || generated[0].TokenID != tokenID || generated[0].Token == "" {
 		t.Fatal("generated token identity or secret is missing")
 	}
-	apiClient, err := New(*zbxURL, WithAPIToken(generated[0].Token))
+	apiClient, err := New(*zbxURL, Version(*zbxVersion), WithAPIToken(generated[0].Token))
 	integrationCheck(t, err)
 	defer apiClient.CloseIdleConnections()
 	_, err = apiClient.HostGroup().Count(ctx, HostGroupCountParams{})

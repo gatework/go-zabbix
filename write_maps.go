@@ -1,6 +1,13 @@
 package zabbix
 
-// IconMappingInput contains writable Zabbix 7.4 fields.
+// MapElementTagInput selects problems for a network map element.
+type MapElementTagInput struct {
+	Tag      string  `json:"tag"`
+	Value    *string `json:"value,omitempty"`
+	Operator *int    `json:"operator,omitempty"`
+}
+
+// IconMappingInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/iconmap/object
 type IconMappingInput struct {
 	IconID        string `json:"iconid"`
@@ -18,9 +25,16 @@ func (p IconMappingInput) validate() error {
 	return nil
 }
 
-// MapElementInput contains writable Zabbix 7.4 fields.
+// MapElementInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type MapElementInput struct {
+	IconIDDisabled    *string              `json:"iconid_disabled,omitempty"`
+	IconIDMaintenance *string              `json:"iconid_maintenance,omitempty"`
+	ShowLabel         *int                 `json:"show_label,omitempty"`
+	URLs              []MapElementURLInput `json:"urls,omitzero"`
+	ZIndex            *int                 `json:"zindex,omitempty"`
+	Tags              []MapElementTagInput `json:"tags,omitzero"`
+
 	SelementID     *string         `json:"selementid,omitempty"`
 	ElementType    int             `json:"elementtype"`
 	IconIDOff      string          `json:"iconid_off"`
@@ -51,9 +65,16 @@ func (p MapElementInput) validate() error {
 	return nil
 }
 
-// MapLinkInput contains writable Zabbix 7.4 fields.
+// MapLinkInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type MapLinkInput struct {
+	ShowLabel     *int                    `json:"show_label,omitempty"`
+	IndicatorType *int                    `json:"indicator_type,omitempty"`
+	LinkTriggers  []MapLinkTriggerInput   `json:"linktriggers,omitzero"`
+	ItemID        *string                 `json:"itemid,omitempty"`
+	Highlights    []MapLinkIndicatorInput `json:"highlights,omitzero"`
+	Thresholds    []MapLinkIndicatorInput `json:"thresholds,omitzero"`
+
 	LinkID      *string `json:"linkid,omitempty"`
 	SelementID1 string  `json:"selementid1"`
 	SelementID2 string  `json:"selementid2"`
@@ -72,7 +93,7 @@ func (p MapLinkInput) validate() error {
 	return nil
 }
 
-// MapURLInput contains writable Zabbix 7.4 fields.
+// MapURLInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type MapURLInput struct {
 	Name        string `json:"name"`
@@ -90,7 +111,7 @@ func (p MapURLInput) validate() error {
 	return nil
 }
 
-// MapUserInput contains writable Zabbix 7.4 fields.
+// MapUserInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type MapUserInput struct {
 	UserID     string `json:"userid"`
@@ -104,7 +125,7 @@ func (p MapUserInput) validate() error {
 	return nil
 }
 
-// MapUserGroupInput contains writable Zabbix 7.4 fields.
+// MapUserGroupInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type MapUserGroupInput struct {
 	UsrGrpID   string `json:"usrgrpid"`
@@ -118,7 +139,7 @@ func (p MapUserGroupInput) validate() error {
 	return nil
 }
 
-// MapShapeInput contains writable Zabbix 7.4 fields.
+// MapShapeInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type MapShapeInput struct {
 	Type            int     `json:"type"`
@@ -143,7 +164,7 @@ func (p MapShapeInput) validate() error {
 	return nil
 }
 
-// MapLineInput contains writable Zabbix 7.4 fields.
+// MapLineInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type MapLineInput struct {
 	X1        *int    `json:"x1,omitempty"`
@@ -160,7 +181,7 @@ func (p MapLineInput) validate() error {
 	return nil
 }
 
-// MapShapeUpdateInput contains writable Zabbix 7.4 fields.
+// MapShapeUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type MapShapeUpdateInput struct {
 	SysmapShapeID   *string `json:"sysmap_shapeid,omitempty"`
@@ -186,7 +207,7 @@ func (p MapShapeUpdateInput) validate() error {
 	return nil
 }
 
-// MapLineUpdateInput contains writable Zabbix 7.4 fields.
+// MapLineUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type MapLineUpdateInput struct {
 	SysmapShapeID *string `json:"sysmap_shapeid,omitempty"`
@@ -204,7 +225,7 @@ func (p MapLineUpdateInput) validate() error {
 	return nil
 }
 
-// MapElementRef contains writable Zabbix 7.4 fields.
+// MapElementRef contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type MapElementRef struct {
 	HostID    *string `json:"hostid,omitempty"`
@@ -217,9 +238,17 @@ func (p MapElementRef) validate() error {
 	return nil
 }
 
-// MapCreateParams contains writable Zabbix 7.4 fields.
+// MapCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type MapCreateParams struct {
+	BackgroundScale      *int    `json:"background_scale,omitempty"`
+	LabelStringHostGroup *string `json:"label_string_hostgroup,omitempty"`
+	LabelStringImage     *string `json:"label_string_image,omitempty"`
+	LabelStringMap       *string `json:"label_string_map,omitempty"`
+	LabelStringTrigger   *string `json:"label_string_trigger,omitempty"`
+	ShowElementLabel     *int    `json:"show_element_label,omitempty"`
+	ShowLinkLabel        *int    `json:"show_link_label,omitempty"`
+
 	Name               string              `json:"name"`
 	Width              int                 `json:"width"`
 	Height             int                 `json:"height"`
@@ -297,9 +326,17 @@ func (p MapCreateParams) validate() error {
 	return nil
 }
 
-// MapUpdateParams contains writable Zabbix 7.4 fields.
+// MapUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
 type MapUpdateParams struct {
+	BackgroundScale      *int    `json:"background_scale,omitempty"`
+	LabelStringHostGroup *string `json:"label_string_hostgroup,omitempty"`
+	LabelStringImage     *string `json:"label_string_image,omitempty"`
+	LabelStringMap       *string `json:"label_string_map,omitempty"`
+	LabelStringTrigger   *string `json:"label_string_trigger,omitempty"`
+	ShowElementLabel     *int    `json:"show_element_label,omitempty"`
+	ShowLinkLabel        *int    `json:"show_link_label,omitempty"`
+
 	SysmapID           string                `json:"sysmapid"`
 	Name               *string               `json:"name,omitempty"`
 	Width              *int                  `json:"width,omitempty"`
@@ -380,7 +417,7 @@ func (p MapUpdateParams) validate() error {
 
 func (p MapUpdateParams) writeID() string { return p.SysmapID }
 
-// ImageCreateParams contains writable Zabbix 7.4 fields.
+// ImageCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/image/object
 type ImageCreateParams struct {
 	ImageType int    `json:"imagetype"`
@@ -398,7 +435,7 @@ func (p ImageCreateParams) validate() error {
 	return nil
 }
 
-// ImageUpdateParams contains writable Zabbix 7.4 fields.
+// ImageUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/image/object
 type ImageUpdateParams struct {
 	ImageID string  `json:"imageid"`
@@ -415,7 +452,7 @@ func (p ImageUpdateParams) validate() error {
 
 func (p ImageUpdateParams) writeID() string { return p.ImageID }
 
-// IconMapCreateParams contains writable Zabbix 7.4 fields.
+// IconMapCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/iconmap/object
 type IconMapCreateParams struct {
 	Name          string             `json:"name"`
@@ -441,7 +478,7 @@ func (p IconMapCreateParams) validate() error {
 	return nil
 }
 
-// IconMapUpdateParams contains writable Zabbix 7.4 fields.
+// IconMapUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/iconmap/object
 type IconMapUpdateParams struct {
 	IconMapID     string             `json:"iconmapid"`

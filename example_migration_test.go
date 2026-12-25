@@ -49,7 +49,7 @@ func exampleProvider(calls *atomic.Int32) *zabbix.Client {
 		}
 	})
 	hc := &http.Client{Transport: transport, Timeout: 20 * time.Second}
-	client, err := zabbix.New("https://monitor.example/api_jsonrpc.php",
+	client, err := zabbix.New("https://monitor.example/api_jsonrpc.php", zabbix.Version74,
 		zabbix.WithHTTPClient(hc), zabbix.WithAPIToken("fixture-only"), zabbix.WithMaxResponseBytes(4<<20))
 	if err != nil {
 		panic(err)

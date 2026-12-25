@@ -11,6 +11,39 @@ func (c *Client) DiscoveryRule() DiscoveryRuleAPI { return DiscoveryRuleAPI{c} }
 // DiscoveryRule object (low-level discovery rule).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/object
 type DiscoveryRule struct {
+	Flags                   string                           `json:"flags,omitempty"`
+	AllowTraps              string                           `json:"allow_traps,omitempty"`
+	FollowRedirects         string                           `json:"follow_redirects,omitempty"`
+	Headers                 []ItemHTTPField                  `json:"headers,omitzero"`
+	HTTPProxy               string                           `json:"http_proxy,omitempty"`
+	OutputFormat            string                           `json:"output_format,omitempty"`
+	Parameters              []ItemHTTPField                  `json:"parameters,omitzero"`
+	PostType                string                           `json:"post_type,omitempty"`
+	Posts                   string                           `json:"posts,omitempty"`
+	PrivateKey              string                           `json:"privatekey,omitempty"`
+	PublicKey               string                           `json:"publickey,omitempty"`
+	QueryFields             []ItemHTTPField                  `json:"query_fields,omitzero"`
+	RequestMethod           string                           `json:"request_method,omitempty"`
+	RetrieveMode            string                           `json:"retrieve_mode,omitempty"`
+	SSLCertFile             string                           `json:"ssl_cert_file,omitempty"`
+	SSLKeyFile              string                           `json:"ssl_key_file,omitempty"`
+	SSLKeyPassword          string                           `json:"ssl_key_password,omitempty"`
+	StatusCodes             string                           `json:"status_codes,omitempty"`
+	UUID                    string                           `json:"uuid,omitempty"`
+	VerifyHost              string                           `json:"verify_host,omitempty"`
+	VerifyPeer              string                           `json:"verify_peer,omitempty"`
+	Query                   SelectedObject[TelemetryQuery]   `json:"query,omitzero"`
+	TimeShift               string                           `json:"time_shift,omitempty"`
+	LookbackLimit           string                           `json:"lookback_limit,omitempty"`
+	Granularity             string                           `json:"granularity,omitempty"`
+	DiscoveryData           SelectedObject[DiscoveryData]    `json:"discoveryData,omitzero"`
+	DiscoveryRulePrototypes Relation[DiscoveryRulePrototype] `json:"discoveryRulePrototypes,omitzero"`
+	Graphs                  Relation[GraphPrototype]         `json:"graphs,omitzero"`
+	HostPrototypes          Relation[HostPrototype]          `json:"hostPrototypes,omitzero"`
+	Items                   Relation[ItemPrototype]          `json:"items,omitzero"`
+	Triggers                Relation[TriggerPrototype]       `json:"triggers,omitzero"`
+	LLDRuleOverrides        []LLDOverride                    `json:"overrides,omitzero"`
+
 	ItemID              string                              `json:"itemid,omitempty"`
 	HostID              string                              `json:"hostid,omitempty"`
 	Name                string                              `json:"name,omitempty"`
@@ -78,6 +111,15 @@ type DiscoveryRulePreprocessing struct {
 // DiscoveryRuleGetParams queries the list form of discoveryrule.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type DiscoveryRuleGetParams struct {
+	SelectDiscoveryData           any `json:"selectDiscoveryData,omitempty"`
+	SelectDiscoveryRulePrototypes any `json:"selectDiscoveryRulePrototypes,omitempty"`
+	SelectGraphs                  any `json:"selectGraphs,omitempty"`
+	SelectHostPrototypes          any `json:"selectHostPrototypes,omitempty"`
+	SelectItems                   any `json:"selectItems,omitempty"`
+	SelectTriggers                any `json:"selectTriggers,omitempty"`
+	SelectOverrides               any `json:"selectOverrides,omitempty"`
+	LimitSelects                  int `json:"limitSelects,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`

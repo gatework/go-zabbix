@@ -15,6 +15,29 @@ func (c *Client) UserDirectory() UserDirectoryAPI { return UserDirectoryAPI{c} }
 // UserDirectory object (LDAP or SAML identity provider configuration).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/userdirectory/object
 type UserDirectory struct {
+	GroupName           string              `json:"group_name,omitempty"`
+	GroupFilter         string              `json:"group_filter,omitempty"`
+	GroupMember         string              `json:"group_member,omitempty"`
+	GroupMembership     string              `json:"group_membership,omitempty"`
+	UserRefAttr         string              `json:"user_ref_attr,omitempty"`
+	EncryptNameID       string              `json:"encrypt_nameid,omitempty"`
+	EncryptAssertions   string              `json:"encrypt_assertions,omitempty"`
+	NameIDFormat        string              `json:"nameid_format,omitempty"`
+	SCIMStatus          string              `json:"scim_status,omitempty"`
+	SignAssertions      string              `json:"sign_assertions,omitempty"`
+	SignAuthnRequests   string              `json:"sign_authn_requests,omitempty"`
+	SignMessages        string              `json:"sign_messages,omitempty"`
+	SignLogoutRequests  string              `json:"sign_logout_requests,omitempty"`
+	SignLogoutResponses string              `json:"sign_logout_responses,omitempty"`
+	IDPCertificate      string              `json:"idp_certificate,omitempty"`
+	SPCertificate       string              `json:"sp_certificate,omitempty"`
+	IDPCertificateHash  string              `json:"idp_certificate_hash,omitempty"`
+	SPPrivateKeyHash    string              `json:"sp_private_key_hash,omitempty"`
+	SPCertificateHash   string              `json:"sp_certificate_hash,omitempty"`
+	UserGroups          Relation[UserGroup] `json:"usrgrps,omitzero"`
+	ProvisionMedia      []ProvisionMedia    `json:"provision_media,omitzero"`
+	ProvisionGroups     []ProvisionGroup    `json:"provision_groups,omitzero"`
+
 	UserDirectoryID string `json:"userdirectoryid,omitempty"`
 	Name            string `json:"name,omitempty"`
 	IDPType         string `json:"idp_type,omitempty"`
@@ -43,6 +66,10 @@ type UserDirectory struct {
 // UserDirectoryGetParams queries the list form of userdirectory.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type UserDirectoryGetParams struct {
+	SelectUserGroups      any `json:"selectUsrgrps,omitempty"`
+	SelectProvisionMedia  any `json:"selectProvisionMedia,omitempty"`
+	SelectProvisionGroups any `json:"selectProvisionGroups,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -164,7 +191,7 @@ func (s UserDirectoryAPI) Test(ctx context.Context, params UserDirectoryTestPara
 		return nil, requestError(method, ErrorKindInvalidParams, err)
 	}
 	var raw json.RawMessage
-	if err := s.client.Call(ctx, method, params, &raw); err != nil {
+	if err := s.client.call(ctx, method, params, &raw); err != nil {
 		return nil, err
 	}
 	var username string

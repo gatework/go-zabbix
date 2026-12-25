@@ -1,6 +1,6 @@
 package zabbix
 
-// ScriptParameterInput contains writable Zabbix 7.4 fields.
+// ScriptParameterInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/object
 type ScriptParameterInput struct {
 	Name  string  `json:"name"`
@@ -14,7 +14,7 @@ func (p ScriptParameterInput) validate() error {
 	return nil
 }
 
-// CorrelationFilterInput contains writable Zabbix 7.4 fields.
+// CorrelationFilterInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/object
 type CorrelationFilterInput struct {
 	EvalType   int                         `json:"evaltype"`
@@ -34,7 +34,7 @@ func (p CorrelationFilterInput) validate() error {
 	return nil
 }
 
-// CorrelationConditionInput contains writable Zabbix 7.4 fields.
+// CorrelationConditionInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/object
 type CorrelationConditionInput struct {
 	Type      int     `json:"type"`
@@ -51,7 +51,7 @@ func (p CorrelationConditionInput) validate() error {
 	return nil
 }
 
-// CorrelationOperationInput contains writable Zabbix 7.4 fields.
+// CorrelationOperationInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/object
 type CorrelationOperationInput struct {
 	Type int `json:"type"`
@@ -61,7 +61,7 @@ func (p CorrelationOperationInput) validate() error {
 	return nil
 }
 
-// ActionFilterInput contains writable Zabbix 7.4 fields.
+// ActionFilterInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionFilterInput struct {
 	EvalType   int                    `json:"evaltype"`
@@ -81,7 +81,7 @@ func (p ActionFilterInput) validate() error {
 	return nil
 }
 
-// ActionConditionInput contains writable Zabbix 7.4 fields.
+// ActionConditionInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionConditionInput struct {
 	ConditionType int     `json:"conditiontype"`
@@ -95,7 +95,7 @@ func (p ActionConditionInput) validate() error {
 	return nil
 }
 
-// ActionMessageInput contains writable Zabbix 7.4 fields.
+// ActionMessageInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionMessageInput struct {
 	DefaultMsg  *int    `json:"default_msg,omitempty"`
@@ -108,7 +108,7 @@ func (p ActionMessageInput) validate() error {
 	return nil
 }
 
-// ActionOperationConditionInput contains writable Zabbix 7.4 fields.
+// ActionOperationConditionInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionOperationConditionInput struct {
 	ConditionType int    `json:"conditiontype"`
@@ -120,7 +120,7 @@ func (p ActionOperationConditionInput) validate() error {
 	return nil
 }
 
-// ActionHostInput contains writable Zabbix 7.4 fields.
+// ActionHostInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionHostInput struct {
 	HostID string `json:"hostid"`
@@ -135,7 +135,7 @@ func (p ActionHostInput) validate() error {
 	return nil
 }
 
-// ActionOperationInput contains writable Zabbix 7.4 fields.
+// ActionOperationInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionOperationInput struct {
 	OperationType int                             `json:"operationtype"`
@@ -203,7 +203,7 @@ func (p ActionOperationInput) validate() error {
 	return p.validateOperationType()
 }
 
-// ActionRecoveryOperationInput contains writable Zabbix 7.4 fields.
+// ActionRecoveryOperationInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionRecoveryOperationInput struct {
 	OperationType int                 `json:"operationtype"`
@@ -258,7 +258,7 @@ func (p ActionRecoveryOperationInput) validate() error {
 	return nil
 }
 
-// ActionUpdateOperationInput contains writable Zabbix 7.4 fields.
+// ActionUpdateOperationInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionUpdateOperationInput struct {
 	OperationType int                 `json:"operationtype"`
@@ -313,7 +313,7 @@ func (p ActionUpdateOperationInput) validate() error {
 	return nil
 }
 
-// ActionInventoryInput contains writable Zabbix 7.4 fields.
+// ActionInventoryInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/object
 type ActionInventoryInput struct {
 	InventoryMode int `json:"inventory_mode"`
@@ -364,7 +364,7 @@ func (p ActionOperationInput) validateMessageTargets() error {
 	return nil
 }
 
-// ActionCreateParams contains writable Zabbix 7.4 fields.
+// ActionCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionCreateParams struct {
 	Name               string                         `json:"name"`
@@ -410,7 +410,7 @@ func (p ActionCreateParams) validate() error {
 	return nil
 }
 
-// ActionUpdateParams contains writable Zabbix 7.4 fields.
+// ActionUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionUpdateParams struct {
 	ActionID           string                         `json:"actionid"`
@@ -455,7 +455,7 @@ func (p ActionUpdateParams) validate() error {
 
 func (p ActionUpdateParams) writeID() string { return p.ActionID }
 
-// CorrelationCreateParams contains writable Zabbix 7.4 fields.
+// CorrelationCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/object
 type CorrelationCreateParams struct {
 	Name        string                      `json:"name"`
@@ -488,7 +488,7 @@ func (p CorrelationCreateParams) validate() error {
 	return nil
 }
 
-// CorrelationUpdateParams contains writable Zabbix 7.4 fields.
+// CorrelationUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/object
 type CorrelationUpdateParams struct {
 	CorrelationID string                      `json:"correlationid"`
@@ -518,7 +518,7 @@ func (p CorrelationUpdateParams) validate() error {
 
 func (p CorrelationUpdateParams) writeID() string { return p.CorrelationID }
 
-// ScriptCreateParams contains writable Zabbix 7.4 fields.
+// ScriptCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/object
 type ScriptCreateParams struct {
 	Name                     string                 `json:"name"`
@@ -561,7 +561,7 @@ func (p ScriptCreateParams) validate() error {
 	return nil
 }
 
-// ScriptUpdateParams contains writable Zabbix 7.4 fields.
+// ScriptUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/object
 type ScriptUpdateParams struct {
 	ScriptID                 string                 `json:"scriptid"`

@@ -13,14 +13,14 @@ func TestTypedDomainInputs(t *testing.T) {
 	if !ItemValueTypeFloat.Valid() || !SeverityNotClassified.Valid() || !MonitoredByServer.Valid() || !InterfaceTypeSNMP.Valid() || !SNMPVersion2c.Valid() || !(AckActionAcknowledge | AckActionAddMessage).Valid() {
 		t.Fatal("valid domain value rejected")
 	}
-	if ItemValueType(6).Valid() || Severity(-1).Valid() || MonitoredBy(3).Valid() || InterfaceTypeUnset.Valid() || SNMPVersionUnset.Valid() || (AckActionSuppress | AckActionUnsuppress).Valid() {
+	if ItemValueType(7).Valid() || Severity(-1).Valid() || MonitoredBy(3).Valid() || InterfaceTypeUnset.Valid() || SNMPVersionUnset.Valid() || (AckActionSuppress | AckActionUnsuppress).Valid() {
 		t.Fatal("invalid domain value accepted")
 	}
 	for _, p := range []writeParams{
 		HostCreateParams{Host: "a", Groups: []HostGroupRef{{GroupID: "1"}}, MonitoredBy: new(MonitoredByProxy), ProxyID: new("0")},
 		HostCreateParams{Host: "a", Groups: []HostGroupRef{{GroupID: "1"}}, MonitoredBy: new(MonitoredByProxyGroup), ProxyGroupID: new("-2")},
 		HostUpdateParams{HostID: "1", ProxyID: new("invalid")}, HostUpdateParams{HostID: "1", MonitoredBy: new(MonitoredBy(9))},
-		ItemCreateParams{HostID: "1", Name: "a", Key: "demo", Type: 2, ValueType: 6},
+		ItemCreateParams{HostID: "1", Name: "a", Key: "demo", Type: 2, ValueType: 7},
 		ItemPrototypeUpdateParams{ItemID: "1", ValueType: new(ItemValueType(-1))}, TriggerUpdateParams{TriggerID: "1", Priority: new(Severity(6))},
 		HostInterfaceUpdateParams{InterfaceID: "1", UseIP: new(3)}, HostInterfaceUpdateInput{InterfaceID: new("7"), Main: new(7)},
 		ModuleUpdateParams{ModuleID: "1", Config: json.RawMessage("null")},

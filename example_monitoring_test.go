@@ -9,7 +9,7 @@ import (
 )
 
 func ExampleMetrics_Traffic() {
-	client, err := zabbix.New("https://monitor.example/api_jsonrpc.php", zabbix.WithAPIToken("configured-api-token"))
+	client, err := zabbix.New("https://monitor.example/api_jsonrpc.php", zabbix.Version74, zabbix.WithAPIToken("configured-api-token"))
 	if err != nil {
 		panic(err)
 	}
@@ -29,7 +29,7 @@ func ExampleMetrics_Traffic() {
 func ExampleWebClient_Chart() {
 	// The configured frontend account uses UTC. SSO/MFA users can instead
 	// supply a real CookieJar through WebOptions.HTTPClient.
-	webClient, err := zabbix.NewWebClient("https://monitor.example/zabbix/", zabbix.WebOptions{Timezone: time.UTC})
+	webClient, err := zabbix.NewWebClient("https://monitor.example/zabbix/", zabbix.Version74, zabbix.WebOptions{Timezone: time.UTC})
 	if err != nil {
 		panic(err)
 	}

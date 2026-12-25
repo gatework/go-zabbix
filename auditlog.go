@@ -29,6 +29,8 @@ type AuditLog struct {
 // AuditLogGetParams queries the list form of auditlog.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type AuditLogGetParams struct {
+	AuditIDs []string `json:"auditids,omitzero"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -52,6 +54,8 @@ func (s AuditLogAPI) Get(ctx context.Context, params AuditLogGetParams) ([]Audit
 
 // AuditLogCountParams contains the filters for auditlog.get counts.
 type AuditLogCountParams struct {
+	AuditIDs []string `json:"auditids,omitzero"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

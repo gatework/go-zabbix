@@ -5,6 +5,7 @@ package zabbix
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"image/png"
 	"net/url"
@@ -19,7 +20,7 @@ func TestIntegrationWebCharts(t *testing.T) {
 	hostID, _, _ := integrationHost(t, c, ctx)
 	itemIDs, err := c.Item().Create(ctx, ItemCreateParams{
 		HostID: hostID, Name: "SDK interface traffic", Key: "sdk.traffic", Type: 2,
-		ValueType: 3, Units: integrationValue("bps"),
+		ValueType: 3, TrapperHosts: new(fixtureSources), Units: integrationValue("bps"),
 	})
 	itemID := integrationID(t, itemIDs, err)
 	graphIDs, err := c.Graph().Create(ctx, GraphCreateParams{
@@ -36,7 +37,7 @@ func TestIntegrationWebCharts(t *testing.T) {
 	integrationTrafficSample(t, c, ctx, hostID, itemID, till)
 	endpoint, err := url.Parse(*zbxURL)
 	integrationCheck(t, err)
-	webClient, err := NewWebClient(endpoint.ResolveReference(&url.URL{Path: "./"}).String(), WebOptions{Timezone: time.UTC})
+	webClient, err := NewWebClient(endpoint.ResolveReference(&url.URL{Path: "./"}).String(), Version(*zbxVersion), WebOptions{Timezone: time.UTC})
 	integrationCheck(t, err)
 	t.Cleanup(webClient.CloseIdleConnections)
 	integrationCheck(t, webClient.Login(ctx, *zbxUser, *zbxPass))
@@ -80,22 +81,9 @@ func integrationTrafficSample(t *testing.T, client *Client, ctx context.Context,
 	pushed := false
 	for {
 		if !pushed {
-			var response struct {
-				Response string `json:"response"`
-				Data     []struct {
-					Error string `json:"error"`
-				} `json:"data"`
-			}
-			// A newly created trapper must first reach the server configuration cache.
-			// The raw call is fixture setup, not a new public write API.
-			err := client.Call(poll, "history.push", []map[string]any{{
-				"itemid": itemID, "clock": till.Add(-time.Minute).Unix(), "value": 12345,
-			}}, &response)
+			rows, err := client.History().Push(poll, HistoryPushParams{ItemID: itemID, Clock: new(till.Add(-time.Minute).Unix()), Value: json.RawMessage("12345")})
 			integrationCheck(t, err)
-			if response.Response != "success" || len(response.Data) != 1 {
-				t.Fatal("unexpected history.push receipt")
-			}
-			pushed = response.Data[0].Error == ""
+			pushed = rows[0].Error == ""
 		}
 		if pushed {
 			series, err := client.Metrics().Traffic(poll, TrafficQuery{

@@ -11,6 +11,10 @@ func (c *Client) Proxy() ProxyAPI { return ProxyAPI{c} }
 // Proxy object (Zabbix 7.0+).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/proxy/object
 type Proxy struct {
+	TimeoutTelemetryQuery string                   `json:"timeout_telemetry_query,omitempty"`
+	AssignedHosts         Relation[ProxyHost]      `json:"assignedHosts,omitzero"`
+	APM                   SelectedObject[ProxyAPM] `json:"apm,omitzero"`
+
 	ProxyID              string `json:"proxyid,omitempty"`
 	Name                 string `json:"name,omitempty"`
 	ProxyGroupID         string `json:"proxy_groupid,omitempty"`
@@ -56,6 +60,9 @@ type ProxyHost struct {
 // ProxyGetParams queries the list form of proxy.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type ProxyGetParams struct {
+	SelectAssignedHosts any `json:"selectAssignedHosts,omitempty"`
+	SelectAPM           any `json:"selectApm,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`

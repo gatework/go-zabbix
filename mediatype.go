@@ -11,6 +11,16 @@ func (c *Client) MediaType() MediaTypeAPI { return MediaTypeAPI{c} }
 // MediaType object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mediatype/object
 type MediaType struct {
+	Provider           string   `json:"provider,omitempty"`
+	RedirectionURL     string   `json:"redirection_url,omitempty"`
+	ClientID           string   `json:"client_id,omitempty"`
+	AuthorizationURL   string   `json:"authorization_url,omitempty"`
+	TokenURL           string   `json:"token_url,omitempty"`
+	TokensStatus       string   `json:"tokens_status,omitempty"`
+	AccessTokenUpdated string   `json:"access_token_updated,omitempty"`
+	AccessExpiresIn    string   `json:"access_expires_in,omitempty"`
+	Actions            []Action `json:"actions,omitzero"`
+
 	MediaTypeID        string `json:"mediatypeid,omitempty"`
 	Name               string `json:"name,omitempty"`
 	Type               string `json:"type,omitempty"`
@@ -63,6 +73,8 @@ type MediaTypeMessageTemplate struct {
 // MediaTypeGetParams queries the list form of mediatype.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type MediaTypeGetParams struct {
+	SelectActions any `json:"selectActions,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`

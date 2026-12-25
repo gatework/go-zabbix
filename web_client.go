@@ -21,10 +21,11 @@ type WebOptions struct {
 	MaxImageBytes int64
 }
 
-// WebClient accesses the Zabbix 7.4 web chart endpoints using a signed cookie.
+// WebClient accesses the Zabbix web chart endpoints using a signed cookie.
 // Construct it with NewWebClient; zero-value operations return errors.
 // A WebClient is safe for concurrent use and never retains login passwords.
 type WebClient struct {
+	version        Version
 	base           *url.URL
 	location       *time.Location
 	maxBytes       int64
@@ -39,7 +40,10 @@ type WebClient struct {
 // NewWebClient constructs a client without network I/O. baseURL is the frontend
 // directory, for example https://monitor.example/zabbix/, not api_jsonrpc.php.
 // The borrowed client's timeout is preserved when positive; otherwise it is 30s.
-func NewWebClient(baseURL string, options WebOptions) (*WebClient, error) {
+func NewWebClient(baseURL string, version Version, options WebOptions) (*WebClient, error) {
+	if !version.Valid() {
+		return nil, &CompatibilityError{Err: ErrUnsupportedVersion}
+	}
 	base, err := url.Parse(baseURL)
 	if err != nil || base.Hostname() == "" || base.User != nil || base.RawQuery != "" || base.ForceQuery ||
 		strings.Contains(baseURL, "#") || (base.Scheme != "https" && base.Scheme != "http") {
@@ -85,7 +89,7 @@ func NewWebClient(baseURL string, options WebOptions) (*WebClient, error) {
 	if location == nil {
 		location = time.UTC
 	}
-	return &WebClient{
+	return &WebClient{version: version,
 		base: base, location: location, maxBytes: options.MaxImageBytes,
 		ownedTransport: owned, client: hc, loginGate: make(chan struct{}, 1),
 	}, nil

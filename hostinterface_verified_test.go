@@ -17,7 +17,7 @@ import (
 
 const (
 	verifiedQuery = `{"hostids":["7"],"editable":true,"output":["hostid"],
-		"selectInterfaces":["interfaceid","hostid","main","type","useip","ip","dns","port"]}`
+		"selectInterfaces":["interfaceid","hostid","main","type","useip","ip","dns","port","details"]}`
 	primary     = `{"interfaceid":"41","hostid":"7","main":"1","type":"1","useip":"1","ip":"192.0.2.1","dns":"","port":"10050"}`
 	secondary   = `{"interfaceid":"42","hostid":"7","main":"0","type":"1","useip":"1","ip":"192.0.2.2","dns":"","port":"10050"}`
 	keptReceipt = `{"interfaceids":["41"]}`
@@ -40,8 +40,13 @@ type replacementRPC struct {
 
 func replacementFixture(t *testing.T, results ...string) *replacementRPC {
 	t.Helper()
+	return replacementFixtureFor(t, zabbix.Version74, results...)
+}
+
+func replacementFixtureFor(t *testing.T, version zabbix.Version, results ...string) *replacementRPC {
+	t.Helper()
 	rpc := &replacementRPC{t: t, results: results}
-	client, err := zabbix.New("https://zabbix.invalid/api_jsonrpc.php",
+	client, err := zabbix.New("https://zabbix.invalid/api_jsonrpc.php", version,
 		zabbix.WithHTTPClient(&http.Client{Transport: rpc}), zabbix.WithAPIToken("fixture-secret"))
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +76,11 @@ func (r *replacementRPC) RoundTrip(req *http.Request) (*http.Response, error) {
 		r.t.Fatal(err)
 	}
 	if r.calls == 2 {
-		if call.Method != "hostinterface.replacehostinterfaces" {
+		want := "hostinterface.replacehostinterfaces"
+		if r.client.Version() == zabbix.Version80 {
+			want = "host.update"
+		}
+		if call.Method != want {
 			r.t.Fatalf("write method = %s", call.Method)
 		}
 		r.write = call.Params
@@ -143,7 +152,7 @@ func TestReplaceVerifiedMembershipAndSettings(t *testing.T) {
 	}
 	expected := []string{"041", "42"}
 	receipt, err := rpc.client.HostInterface().ReplaceVerified(t.Context(), params, expected)
-	if err != nil || !slices.Equal(receipt.IDs(), []string{"41", newID}) {
+	if err != nil || !slices.Equal(receipt.InterfaceReceipt.IDs(), []string{"41", newID}) {
 		t.Fatalf("unexpected receipt or error = %v, %v", receipt, err)
 	}
 	if *params.Interfaces[0].InterfaceID != "0041" || !slices.Equal(expected, []string{"041", "42"}) {
@@ -166,7 +175,7 @@ func TestReplaceVerifiedEmptySet(t *testing.T) {
 			rpc := replacementFixture(t, before, `{"interfaceids":[]}`, observed())
 			params := zabbix.HostInterfaceReplaceParams{HostID: "7", Interfaces: []zabbix.HostInterfaceUpdateInput{}}
 			receipt, err := rpc.client.HostInterface().ReplaceVerified(t.Context(), params, expected)
-			if err != nil || receipt.IDs() == nil || receipt.Len() != 0 {
+			if err != nil || receipt.InterfaceReceipt.IDs() == nil || receipt.InterfaceReceipt.Len() != 0 {
 				t.Fatalf("expected non-nil empty receipt, got %v, %v", receipt, err)
 			}
 			checkReplacementParams(t, rpc.write, `{"hostid":"7","interfaces":[]}`)
@@ -195,7 +204,7 @@ func TestReplaceVerifiedInvalidInput(t *testing.T) {
 			params := zabbix.HostInterfaceReplaceParams{HostID: "7", Interfaces: test.inputs}
 			receipt, err := rpc.client.HostInterface().ReplaceVerified(t.Context(), params, test.expected)
 			checkReplacementError(t, err, zabbix.InterfaceReplaceStagePreflight, nil)
-			if _, ok := errors.AsType[zabbix.ValidationError](err); !ok || receipt.IDs() != nil {
+			if _, ok := errors.AsType[zabbix.ValidationError](err); !ok || receipt.InterfaceReceipt.IDs() != nil {
 				t.Fatalf("expected validation failure without receipt, got %v, %v", receipt, err)
 			}
 		})
@@ -229,7 +238,7 @@ func TestReplaceVerifiedPreflight(t *testing.T) {
 			}
 			receipt, err := rpc.client.HostInterface().ReplaceVerified(t.Context(), p, test.expected)
 			checkReplacementError(t, err, zabbix.InterfaceReplaceStagePreflight, zabbix.InterfaceErrorMismatch)
-			if receipt.IDs() != nil {
+			if receipt.InterfaceReceipt.IDs() != nil {
 				t.Fatal("preflight failure returned a receipt")
 			}
 		})
@@ -254,7 +263,7 @@ func TestReplaceVerifiedReadback(t *testing.T) {
 			rpc := replacementFixture(t, observed(primary), keptReceipt, after)
 			receipt, err := rpc.client.HostInterface().ReplaceVerified(t.Context(), keepPrimary(), []string{"41"})
 			checkReplacementError(t, err, zabbix.InterfaceReplaceStageReadback, zabbix.InterfaceErrorMismatch)
-			if id, ok := receipt.SingleID(); !ok || id != "41" {
+			if id, ok := receipt.InterfaceReceipt.SingleID(); !ok || id != "41" {
 				t.Fatal("readback failure lost the acknowledged IDs")
 			}
 		})
@@ -269,7 +278,7 @@ func TestReplaceVerifiedRejectsReusedID(t *testing.T) {
 	}}}
 	receipt, err := rpc.client.HostInterface().ReplaceVerified(t.Context(), params, []string{"41"})
 	checkReplacementError(t, err, zabbix.InterfaceReplaceStageReadback, zabbix.InterfaceErrorMismatch)
-	if receipt.Len() != 1 {
+	if receipt.InterfaceReceipt.Len() != 1 {
 		t.Fatal("readback failure lost receipt")
 	}
 }
@@ -292,7 +301,7 @@ func TestReplaceVerifiedRPCFailure(t *testing.T) {
 			if api, ok := errors.AsType[*zabbix.APIError](err); !ok || api.Code != -32500 {
 				t.Fatalf("lost API cause: %v", err)
 			}
-			if (receipt.IDs() != nil) != (test.stage == zabbix.InterfaceReplaceStageReadback) {
+			if (receipt.InterfaceReceipt.IDs() != nil) != (test.stage == zabbix.InterfaceReplaceStageReadback) {
 				t.Fatalf("unexpected receipt on %s failure", test.stage)
 			}
 		})
@@ -317,7 +326,7 @@ func TestReplaceVerifiedCredentialChange(t *testing.T) {
 				stage = zabbix.InterfaceReplaceStagePreflight
 			}
 			checkReplacementError(t, err, stage, zabbix.AuthenticationErrorStateChanged)
-			if (receipt.IDs() != nil) != (call >= 2) {
+			if (receipt.InterfaceReceipt.IDs() != nil) != (call >= 2) {
 				t.Fatal("credential change misreported the write outcome")
 			}
 		})
@@ -336,7 +345,141 @@ func TestReplaceVerifiedCanceledAfterWrite(t *testing.T) {
 	}
 	receipt, err := rpc.client.HostInterface().ReplaceVerified(ctx, keepPrimary(), []string{"41"})
 	checkReplacementError(t, err, zabbix.InterfaceReplaceStageReadback, context.Canceled)
-	if id, ok := receipt.SingleID(); !ok || id != "41" {
+	if id, ok := receipt.InterfaceReceipt.SingleID(); !ok || id != "41" {
 		t.Fatal("cancellation lost the successful write receipt")
+	}
+}
+
+func TestReplaceVerifiedHostUpdate(t *testing.T) {
+	t.Parallel()
+	const hostReceipt = `{"hostids":["7"]}`
+	newInterface := strings.Replace(secondary, `"42"`, `"43"`, 1)
+	p := keepPrimary()
+	p.Interfaces = append(p.Interfaces, zabbix.HostInterfaceUpdateInput{
+		Type: new(zabbix.InterfaceTypeAgent), Main: new(0), UseIP: new(1),
+		IP: new("192.0.2.2"), DNS: new(""), Port: new("10050"),
+	})
+	for _, tc := range []struct {
+		name, readback string
+		success        bool
+	}{
+		{"reordered", observed(newInterface, primary), true},
+		{"old ID was not removed", observed(secondary, primary), false},
+		{"wrong IP", observed(primary, strings.Replace(newInterface, ".2.2", ".2.3", 1)), false},
+		{"unavailable", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			rpc := replacementFixtureFor(t, zabbix.Version80, observed(secondary, primary), hostReceipt, tc.readback)
+			receipt, err := rpc.client.HostInterface().ReplaceVerified(t.Context(), p, []string{"41", "42"})
+			if !slices.Equal(receipt.HostReceipt.IDs(), []string{"7"}) || receipt.InterfaceReceipt.Len() != 0 {
+				t.Fatalf("lost host acknowledgement: %v", err)
+			}
+			if !tc.success {
+				checkReplacementError(t, err, zabbix.InterfaceReplaceStageReadback, nil)
+				if receipt.ObservedIDs() != nil {
+					t.Fatal("unverified IDs escaped")
+				}
+				return
+			}
+			ids := receipt.ObservedIDs()
+			if err != nil || !slices.Equal(ids, []string{"41", "43"}) {
+				t.Fatalf("verified IDs %v: %v", ids, err)
+			}
+			ids[0] = "changed"
+			if receipt.ObservedIDs()[0] != "41" {
+				t.Fatal("shared readback slice")
+			}
+		})
+	}
+}
+
+func TestVerifiedRejectsUnsupportedSNMPBeforeIO(t *testing.T) {
+	rpc := replacementFixture(t)
+	p := keepPrimary()
+	p.Interfaces[0].Details = &zabbix.SNMPInterfaceUpdateInput{Retries: new("3")}
+	_, err := rpc.client.HostInterface().ReplaceVerified(t.Context(), p, []string{"41"})
+	checkReplacementError(t, err, zabbix.InterfaceReplaceStagePreflight, zabbix.ErrUnsupportedParameter)
+}
+
+func TestVerifiedSNMPReadback(t *testing.T) {
+	const base = `{"interfaceid":"41","hostid":"7","main":"1","type":"2","useip":"1","ip":"192.0.2.1","dns":"","port":"161","details":{"version":"2","bulk":"1","community":"secret-test","max_repetitions":"10"`
+	for _, v := range []zabbix.Version{zabbix.Version74, zabbix.Version80} {
+		p := keepPrimary()
+		d := &zabbix.SNMPInterfaceUpdateInput{Bulk: new(0), Community: new("new-secret")}
+		row, ack := base, keptReceipt
+		if v == zabbix.Version80 {
+			row += `,"retries":"5"`
+			ack = `{"hostids":["7"]}`
+			d.Retries = new("3")
+		}
+		p.Interfaces[0].Details = d
+		before := observed(row + "}}")
+		after := strings.Replace(before, `"bulk":"1"`, `"bulk":"0"`, 1)
+		expected := strings.Replace(after, `"retries":"5"`, `"retries":"3"`, 1)
+		for _, result := range []string{before, after, expected, strings.Replace(expected, `"max_repetitions":"10"`, `"max_repetitions":"20"`, 1)} {
+			rpc := replacementFixtureFor(t, v, before, ack, result)
+			r, err := rpc.client.HostInterface().ReplaceVerified(t.Context(), p, []string{"41"})
+			fields := r.UnverifiedFields()
+			if !slices.Equal(fields, []string{"community"}) {
+				t.Fatal("missing unverified community field")
+			}
+			fields[0] = "other"
+			if r.UnverifiedFields()[0] != "community" {
+				t.Fatal("unverified field names aliased")
+			}
+			if result != expected {
+				checkReplacementError(t, err, zabbix.InterfaceReplaceStageReadback, zabbix.InterfaceErrorMismatch)
+				if r.HostReceipt.Len()+r.InterfaceReceipt.Len() != 1 || r.ObservedIDs() != nil || strings.Contains(err.Error(), "secret") {
+					t.Error("invalid readback receipt")
+				}
+			} else if err != nil || !slices.Equal(r.ObservedIDs(), []string{"41"}) {
+				t.Fatalf("expected verified readback: %v", err)
+			}
+		}
+	}
+}
+
+func TestVerifiedSNMPNewInterfaces(t *testing.T) {
+	t.Parallel()
+	// Distinguish new secondary interfaces with the same endpoint by their
+	// readable SNMP settings, independent of the order used by host.get.
+	input := func(details *zabbix.SNMPInterfaceUpdateInput) zabbix.HostInterfaceUpdateInput {
+		return zabbix.HostInterfaceUpdateInput{Main: new(0), Type: new(zabbix.InterfaceTypeSNMP), UseIP: new(1),
+			IP: new("192.0.2.8"), DNS: new(""), Port: new("161"), Details: details}
+	}
+	v1 := input(&zabbix.SNMPInterfaceUpdateInput{Version: new(zabbix.SNMPVersion1), Community: new("secret-v1")})
+	v3 := input(&zabbix.SNMPInterfaceUpdateInput{
+		Version: new(zabbix.SNMPVersion3), SecurityLevel: new(2), SecurityName: new("router"), AuthProtocol: new(3),
+		PrivProtocol: new(1), AuthPassphrase: new("secret-auth"), PrivPassphrase: new("secret-priv"),
+	})
+	const head = `{"hostid":"7","main":"0","type":"2","useip":"1","ip":"192.0.2.8","dns":"","port":"161","interfaceid":`
+	const first = head + `"41","details":{"version":"1","bulk":"1","retries":"5","community":"redacted"}}`
+	const last = head + `"42","details":{"version":"3","bulk":"1","retries":"5","max_repetitions":"10","securitylevel":"2","contextname":"","securityname":"router","authprotocol":"3","privprotocol":"1","authpassphrase":"secret-response"}}`
+	const main = head + `"43","details":{"version":"1","bulk":"1","retries":"5"}}`
+	mainSNMP := strings.Replace(main, `"main":"0"`, `"main":"1"`, 1)
+	p := zabbix.HostInterfaceReplaceParams{HostID: "7", Interfaces: []zabbix.HostInterfaceUpdateInput{{InterfaceID: new("43")}, v1, v3}}
+	for name, row := range map[string]string{
+		"reordered":          last,
+		"duplicate settings": strings.Replace(first, `"41"`, `"42"`, 1),
+		"missing context":    strings.Replace(last, `"contextname":"",`, "", 1),
+		"security name":      strings.Replace(last, "router", "switch", 1),
+		"security level":     strings.Replace(last, `"securitylevel":"2"`, `"securitylevel":"1"`, 1),
+		"auth protocol":      strings.Replace(last, `"authprotocol":"3"`, `"authprotocol":"2"`, 1),
+		"privacy protocol":   strings.Replace(last, `"privprotocol":"1"`, `"privprotocol":"0"`, 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			rpc := replacementFixtureFor(t, zabbix.Version80, observed(mainSNMP), `{"hostids":["7"]}`, observed(row, first, mainSNMP))
+			got, err := rpc.client.HostInterface().ReplaceVerified(t.Context(), p, []string{"43"})
+			if !slices.Equal(got.UnverifiedFields(), []string{"authpassphrase", "community", "privpassphrase"}) || strings.Contains(fmt.Sprint(got, err), "secret") {
+				t.Fatal("invalid secret handling in receipt or error")
+			}
+			if name != "reordered" {
+				checkReplacementError(t, err, zabbix.InterfaceReplaceStageReadback, zabbix.InterfaceErrorMismatch)
+			} else if err != nil || !slices.Equal(got.ObservedIDs(), []string{"41", "42", "43"}) {
+				t.Fatalf("unexpected verification failure: %v", err)
+			}
+		})
 	}
 }

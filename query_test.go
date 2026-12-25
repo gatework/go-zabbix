@@ -13,6 +13,11 @@ import (
 
 func queryFixtureClient(t *testing.T, method, wantParams, result string) *Client {
 	t.Helper()
+	return versionedQueryFixture(t, Version74, method, wantParams, result)
+}
+
+func versionedQueryFixture(t *testing.T, version Version, method, wantParams, result string) *Client {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Method string          `json:"method"`
@@ -34,10 +39,11 @@ func queryFixtureClient(t *testing.T, method, wantParams, result string) *Client
 		}
 	}))
 	t.Cleanup(srv.Close)
-	c, err := New(srv.URL)
+	c, err := New(srv.URL, version)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(c.CloseIdleConnections)
 	return c
 }
 

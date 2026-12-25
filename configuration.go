@@ -41,7 +41,7 @@ func (s ConfigurationAPI) Export(ctx context.Context, params ConfigurationExport
 		return "", requestError("configuration.export", ErrorKindInvalidParams, err)
 	}
 	var out string
-	err := s.client.Call(ctx, "configuration.export", params, &out)
+	err := s.client.call(ctx, "configuration.export", params, &out)
 	return out, err
 }
 
@@ -55,7 +55,7 @@ func (s ConfigurationAPI) ExportRaw(ctx context.Context, options ConfigurationEx
 	}
 	params := ConfigurationExportParams{Format: "raw", Options: options}
 	var raw json.RawMessage
-	if err := s.client.Call(ctx, "configuration.export", params, &raw); err != nil {
+	if err := s.client.call(ctx, "configuration.export", params, &raw); err != nil {
 		return nil, err
 	}
 	if result := bytes.TrimSpace(raw); len(result) == 0 || result[0] != '{' {
@@ -95,11 +95,48 @@ func (s ConfigurationAPI) ImportCompare(ctx context.Context, params Configuratio
 		return nil, requestError(method, ErrorKindInvalidParams, err)
 	}
 	var out json.RawMessage
-	if err := s.client.Call(ctx, method, params, &out); err != nil {
+	if err := s.client.call(ctx, method, params, &out); err != nil {
 		return nil, err
 	}
 	if !bytes.HasPrefix(out, []byte("{")) && !isEmptyArray(out) {
 		return nil, requestError(method, ErrorKindProtocol, errors.New("expected configuration differences or an empty array"))
 	}
 	return out, nil
+}
+
+// ImportReport is returned when Zabbix 8.0 collects missing references.
+// MissingObjects and Changes retain the format-specific object structure.
+type ImportReport struct {
+	MissingObjects json.RawMessage            `json:"missingObjects"`
+	Changes        map[string]json.RawMessage `json:"-"`
+}
+
+// ImportWithReport applies the import once, requesting missing references.
+func (s ConfigurationAPI) ImportWithReport(ctx context.Context, p ConfigurationImportParams) (*ImportReport, error) {
+	return s.importReport(ctx, "configuration.import", p)
+}
+
+// ImportCompareWithReport previews changes and includes missing references.
+func (s ConfigurationAPI) ImportCompareWithReport(ctx context.Context, p ConfigurationImportParams) (*ImportReport, error) {
+	return s.importReport(ctx, "configuration.importcompare", p)
+}
+
+func (s ConfigurationAPI) importReport(ctx context.Context, method string, p ConfigurationImportParams) (*ImportReport, error) {
+	if err := p.validate(); err != nil {
+		return nil, requestError(method, ErrorKindInvalidParams, err)
+	}
+	args := struct {
+		ConfigurationImportParams
+		ReturnMissingObjects bool `json:"returnMissingObjects"`
+	}{p, true}
+	var fields map[string]json.RawMessage
+	if err := s.client.call(ctx, method, args, &fields); err != nil {
+		return nil, err
+	}
+	missing := bytes.TrimSpace(fields["missingObjects"])
+	if len(missing) == 0 || (missing[0] != '{' && missing[0] != '[') {
+		return nil, requestError(method, ErrorKindProtocol, errors.New("missing reference report"))
+	}
+	delete(fields, "missingObjects")
+	return &ImportReport{MissingObjects: missing, Changes: fields}, nil
 }

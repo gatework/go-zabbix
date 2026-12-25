@@ -29,6 +29,7 @@ const (
 // Client return an error. Its methods are safe for concurrent use. Each request snapshots its
 // credentials; changing credentials does not alter requests already in flight.
 type Client struct {
+	version        Version
 	url            string
 	userAgent      string
 	httpClient     *http.Client
@@ -40,13 +41,20 @@ type Client struct {
 	mu          sync.RWMutex // protects authentication operations and installed credentials
 	credentials credentials
 	generation  uint64 // newest reserved authentication operation
-	installed   uint64 // generation that last replaced the credentials
+	installed   uint64 // advances only when the installed identity changes
 }
 
 // New constructs a client without network I/O. The endpoint must have an HTTP
 // or HTTPS scheme and a hostname, with no user information or fragment. Query
 // parameters are allowed but are never included in default errors or logs.
-func New(apiURL string, opts ...Option) (*Client, error) {
+func New(apiURL string, version Version, opts ...Option) (*Client, error) {
+	if !version.Valid() {
+		return nil, &CompatibilityError{Err: ErrUnsupportedVersion}
+	}
+	return newClient(apiURL, version, opts...)
+}
+
+func newClient(apiURL string, version Version, opts ...Option) (*Client, error) {
 	endpoint, err := url.Parse(apiURL)
 	if err != nil || endpoint.Hostname() == "" || endpoint.User != nil || strings.Contains(apiURL, "#") {
 		return nil, ValidationError("invalid api endpoint")
@@ -69,12 +77,13 @@ func New(apiURL string, opts ...Option) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	hc.Jar = cfg.apiJar
 	logger := cfg.logger
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
 	return &Client{
-		url: endpoint.String(), userAgent: cfg.userAgent, httpClient: hc,
+		version: version, url: endpoint.String(), userAgent: cfg.userAgent, httpClient: hc,
 		ownedTransport: owned, maxBytes: cfg.maxBytes, logger: logger,
 		credentials: cfg.credentials,
 	}, nil
@@ -114,7 +123,7 @@ func (c *Client) do(ctx context.Context, method string, params, out any, authent
 		}
 		token = state.token
 	}
-	return c.doWithToken(ctx, method, params, out, token)
+	return c.doWithToken(ctx, method, params, out, token, authenticate)
 }
 
 func (c *Client) checkRequest(ctx context.Context, method string) error {
@@ -132,7 +141,7 @@ func (c *Client) checkRequest(ctx context.Context, method string) error {
 
 // doWithToken binds a request to an explicit credential snapshot. Login uses an
 // empty token; Logout and compensating cleanup use the exact session they own.
-func (c *Client) doWithToken(ctx context.Context, method string, params, out any, token string) error {
+func (c *Client) doWithToken(ctx context.Context, method string, params, out any, token string, useCookies bool) error {
 	if err := c.checkRequest(ctx, method); err != nil {
 		return err
 	}
@@ -159,7 +168,14 @@ func (c *Client) doWithToken(ctx context.Context, method string, params, out any
 		httpReq.Header.Set("Authorization", "Bearer "+token)
 	}
 	c.logger.DebugContext(ctx, "zabbix request", "method", method, "id", reqBody.ID)
-	httpResp, err := c.httpClient.Do(httpReq)
+	hc := c.httpClient
+	if !useCookies && hc.Jar != nil {
+		// Suppress both Cookie and Set-Cookie without touching a shared client.
+		anonymous := *hc
+		anonymous.Jar = nil
+		hc = &anonymous
+	}
+	httpResp, err := hc.Do(httpReq)
 	if err != nil {
 		return requestError(method, ErrorKindTransport, err)
 	}

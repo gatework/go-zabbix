@@ -53,7 +53,7 @@ func newTestWebClient(t *testing.T, server *httptest.Server, options zabbix.WebO
 	jar.SetCookies(base, []*http.Cookie{{Name: "zbx_session", Value: webSessionCookie(), Path: "/zabbix/"}})
 	hc.Jar = jar
 	options.HTTPClient = hc
-	client, err := zabbix.NewWebClient(base.String(), options)
+	client, err := zabbix.NewWebClient(base.String(), zabbix.Version74, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestWebClient_LoginChartLogout(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	client, err := zabbix.NewWebClient(server.URL+"/zabbix", zabbix.WebOptions{HTTPClient: server.Client(), Timezone: time.FixedZone("UTC+8", 8*3600)})
+	client, err := zabbix.NewWebClient(server.URL+"/zabbix", zabbix.Version74, zabbix.WebOptions{HTTPClient: server.Client(), Timezone: time.FixedZone("UTC+8", 8*3600)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestWebClient_LoginRejectsRedirectsAndForms(t *testing.T) {
 				w.WriteHeader(tc.status)
 			}))
 			t.Cleanup(server.Close)
-			client, err := zabbix.NewWebClient(server.URL+"/zabbix/", zabbix.WebOptions{HTTPClient: server.Client()})
+			client, err := zabbix.NewWebClient(server.URL+"/zabbix/", zabbix.Version74, zabbix.WebOptions{HTTPClient: server.Client()})
 			if err != nil {
 				t.Fatal(err)
 			}

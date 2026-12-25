@@ -1,5 +1,7 @@
 # Zabbix 7.4 mutation contracts
 
+> Historical v0.6.0 snapshot. See the [current versioned contracts](api-contracts.md) for both API lines.
+
 The SDK separates returned objects from mutation inputs. This table covers the
 existing typed mutations; it is not a list of every Zabbix write operation.
 The `write_*.go` files group parameters, nested inputs and identity checks

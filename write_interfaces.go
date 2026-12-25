@@ -1,8 +1,10 @@
 package zabbix
 
-// SNMPInterfaceInput contains writable Zabbix 7.4 fields.
+// SNMPInterfaceInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/object
 type SNMPInterfaceInput struct {
+	Retries *string `json:"retries,omitempty"`
+
 	Version        SNMPVersion `json:"version"`
 	Bulk           *int        `json:"bulk,omitempty"`
 	Community      *string     `json:"community,omitempty"`
@@ -13,7 +15,7 @@ type SNMPInterfaceInput struct {
 	AuthProtocol   *int        `json:"authprotocol,omitempty"`
 	PrivProtocol   *int        `json:"privprotocol,omitempty"`
 	ContextName    *string     `json:"contextname,omitempty"`
-	MaxRepetitions *int        `json:"max_repetitions,omitempty"`
+	MaxRepetitions *string     `json:"max_repetitions,omitempty"`
 }
 
 func (p SNMPInterfaceInput) validate() error {
@@ -26,9 +28,11 @@ func (p SNMPInterfaceInput) validate() error {
 	return nil
 }
 
-// SNMPInterfaceUpdateInput contains writable Zabbix 7.4 fields.
+// SNMPInterfaceUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/object
 type SNMPInterfaceUpdateInput struct {
+	Retries *string `json:"retries,omitempty"`
+
 	Version        *SNMPVersion `json:"version,omitempty"`
 	Bulk           *int         `json:"bulk,omitempty"`
 	Community      *string      `json:"community,omitempty"`
@@ -39,7 +43,7 @@ type SNMPInterfaceUpdateInput struct {
 	AuthProtocol   *int         `json:"authprotocol,omitempty"`
 	PrivProtocol   *int         `json:"privprotocol,omitempty"`
 	ContextName    *string      `json:"contextname,omitempty"`
-	MaxRepetitions *int         `json:"max_repetitions,omitempty"`
+	MaxRepetitions *string      `json:"max_repetitions,omitempty"`
 }
 
 func (p SNMPInterfaceUpdateInput) validate() error {
@@ -49,7 +53,7 @@ func (p SNMPInterfaceUpdateInput) validate() error {
 	return nil
 }
 
-// HostInterfaceInput contains writable Zabbix 7.4 fields.
+// HostInterfaceInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/object
 type HostInterfaceInput struct {
 	Main    int                 `json:"main"`
@@ -88,7 +92,7 @@ func (p HostInterfaceInput) validate() error {
 	return nil
 }
 
-// HostInterfaceUpdateInput contains writable Zabbix 7.4 fields.
+// HostInterfaceUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/object
 type HostInterfaceUpdateInput struct {
 	InterfaceID *string                   `json:"interfaceid,omitempty"`
@@ -148,7 +152,7 @@ func (p HostInterfaceUpdateInput) validateNewInterface() error {
 	return nil
 }
 
-// HostInterfaceCreateParams contains writable Zabbix 7.4 fields.
+// HostInterfaceCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/object
 type HostInterfaceCreateParams struct {
 	HostID  string              `json:"hostid"`
@@ -168,7 +172,7 @@ func (p HostInterfaceCreateParams) validate() error {
 	return HostInterfaceInput{Main: p.Main, Type: p.Type, UseIP: p.UseIP, IP: p.IP, DNS: p.DNS, Port: p.Port, Details: p.Details}.validate()
 }
 
-// HostInterfaceUpdateParams contains writable Zabbix 7.4 fields.
+// HostInterfaceUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/object
 type HostInterfaceUpdateParams struct {
 	InterfaceID string                    `json:"interfaceid"`

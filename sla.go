@@ -167,7 +167,7 @@ func (s SLAAPI) GetSLI(ctx context.Context, params SLAGetSLIParams) (*SLIResult,
 	// as JSON integers. RawMessage avoids converting those IDs through float64.
 	// Pointer scalars and non-nil arrays distinguish missing fields from zero.
 	var wire sliResponse
-	if err := s.client.Call(ctx, "sla.getsli", params, &wire); err != nil {
+	if err := s.client.call(ctx, "sla.getsli", params, &wire); err != nil {
 		return nil, err
 	}
 	return wire.result()

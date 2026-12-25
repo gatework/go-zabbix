@@ -1,3 +1,123 @@
+# v0.7.0
+
+Migrate a v0.6.0 client by selecting its server version first. Keep existing
+7.4 installations on `Version74`. The module path, package, Go 1.26 minimum and
+standard-library dependency policy stay the same. The [compiled examples](example_versions_test.go)
+cover explicit and detected versions.
+
+| v0.6.0 call or field | v0.7.0 equivalent |
+| --- | --- |
+| `New(url, opts...)` | `New(url, Version74, opts...)` or `New(url, Version80, opts...)` for a known API line |
+| Version unknown at startup | `Dial(ctx, url, opts...)` makes one anonymous probe. Check `err` before using the client. |
+| `NewWebClient(base, opts)` | `NewWebClient(base, client.Version(), opts)`. Continue to authenticate the frontend separately. |
+| `ReplaceVerified` returns `IDReceipt` | Returns `InterfaceReplacement`. Inspect `InterfaceReceipt` on 7.4 or `HostReceipt` on 8.0 and `ObservedIDs()` after successful verification. |
+| `WithHTTPClient(hc)` implicitly uses `hc.Jar` | Use `WithAPICookieJar(jar)` for proxy cookies on ordinary API calls. Anonymous typed calls bypass cookies even with this option. `WebClient` retains its separate session. |
+| `ItemPrototypeGetParams.GroupIDs` and `ItemPrototypeCountParams.GroupIDs` | Removed. Resolve host IDs with `Host().Get` first. See the [migration below](#item-prototypes-by-host-group). |
+| `DiscoveryRule.LLDRuleOverrides` and `DiscoveryRulePrototype.LLDRuleOverrides` | The Go names stay the same. The JSON key is `overrides`. Update stored JSON and fixtures that used `lld_rule_overrides`. |
+| `HostInterface().Create/Update/Delete/MassAdd/MassRemove/ReplaceHostInterfaces` | 7.4 only. On 8.0 supply interfaces during host creation or replace the complete set on the host. |
+| `TriggerGetParams.MinSeverity` and `TriggerCountParams.MinSeverity` as `int` | Use `*Severity`. Omit with `nil`, or use `new(SeverityNotClassified)` to include zero. |
+| `MaxRepetitions` as `*int` in SNMP create/update details | Use `new("10")`. 8.0 also supports macros and `Retries`. |
+| `Session.MFAID` as `int` | Use its decimal string. A returned `"0"` means no MFA. |
+| `MapUser.Permission` and `MapUserGroup.Permission` as `string` | Use `json.Number.String()` for the decimal text. The frontend can send numbers or strings. |
+| Positional literals of SDK structs | Use named fields. New selectors and read properties change struct layouts. |
+| Raw calls to 7.4 `massupdate` | Typed `MassUpdate` exists only on 7.4 for hosts, host groups, templates and template groups. On 8.0 select an explicit update or link operation. |
+
+## Item prototypes by host group
+
+The 7.4.16 and 8.0.1 services ignore `groupids` in `itemprototype.get`.
+A successful request could previously include unrelated prototypes. Resolve
+the visible hosts with a client dedicated to one identity. Stop before the
+next request when the group list or matching host set is empty.
+
+```go
+func prototypesForGroups(ctx context.Context, client *zabbix.Client, groupIDs []string) ([]zabbix.ItemPrototype, error) {
+    if len(groupIDs) == 0 {
+        return []zabbix.ItemPrototype{}, nil
+    }
+    hosts, err := client.Host().Get(ctx, zabbix.HostGetParams{GroupIDs: groupIDs, Output: []string{"hostid"}})
+    if err != nil { return nil, err }
+    if len(hosts) == 0 {
+        return []zabbix.ItemPrototype{}, nil
+    }
+    hostIDs := make([]string, len(hosts))
+    for i, host := range hosts {
+        if host.HostID == "" { return nil, errors.New("missing host ID") }
+        hostIDs[i] = host.HostID
+    }
+    return client.ItemPrototype().Get(ctx, zabbix.ItemPrototypeGetParams{HostIDs: hostIDs})
+}
+```
+
+For a count, use `client.ItemPrototype().Count(ctx, zabbix.ItemPrototypeCountParams{HostIDs: hostIDs})`
+and return zero on either empty branch. `GetMap` takes the same parameters
+as `Get`. If the caller already has a host filter, intersect both sets first.
+The [example and scope checks](example_versions_test.go) cover the empty cases.
+
+## Interface replacement on 8.0
+
+`host.update` acknowledges host IDs. The SDK keeps this receipt separate
+from the interfaces observed by the following `host.get`. Read the complete
+editable interface list first, review all removals and pass the reviewed
+IDs separately. An empty, non-nil expected list means the host must have no
+interfaces. An empty replacement requests removal of every interface.
+
+```go
+result, err := client.HostInterface().ReplaceVerified(ctx, replacement, expectedIDs)
+if err != nil {
+    if failure, ok := errors.AsType[*zabbix.InterfaceReplaceError](err); ok &&
+        failure.Stage == zabbix.InterfaceReplaceStageReadback {
+        // The write was acknowledged. Re-read the host before any retry.
+        fmt.Println(result.HostReceipt.Len(), result.InterfaceReceipt.Len())
+    }
+    return err
+}
+verifiedIDs := result.ObservedIDs()
+unverified := result.UnverifiedFields()
+```
+
+The operation uses a single credential generation and three RPCs. Concurrent
+writers can still intervene. Verification checks retained IDs, new interface
+membership, type, main flag, address mode, IP, DNS and port. Both API lines
+verify readable SNMP settings, including version, bulk mode, applicable repetition
+and SNMPv3 settings, and retries on 8.0. After acknowledgement, `UnverifiedFields()`
+returns a sorted copy of the supplied secret field names (`community`,
+`authpassphrase`, `privpassphrase`), including on readback failure. The SDK
+does not compare these values. Returned IDs are sorted lexically and have no
+positional mapping to the requested interfaces. A write transport failure can
+leave the outcome unknown.
+
+## Version-specific behavior
+
+- `Version.Supports` checks method availability. For typed calls use
+  `errors.Is` with `ErrUnsupportedVersion`, `ErrUnsupportedMethod` or
+  `ErrUnsupportedParameter` and `errors.AsType[*CompatibilityError]` to inspect
+  the failed check. `Call` retains its raw protocol behavior.
+- The existing `Output`, `Select…`, `Filter` and `Search` forms remain available.
+  `ItemValueTypeJSON` and `ItemTypeTelemetryQuery` need 8.0. An enum's `Valid`
+  method describes the SDK domain across supported versions.
+- A successful logout clears its session while a newer login is pending or
+  has failed. A newly installed credential survives an older logout.
+- `GraphGetParams.ExpandName` set to false now leaves the key out. A nonempty
+  `EventGetParams.GroupBy` with `GetMap` and nonzero `UserGroupGetParams.LimitSelects`
+  return a parameter error before sending a request.
+- Discovery rule prototypes expose `Discover`. Pass `new(0)` or `new(1)` on writes.
+  On 8.0, `Settings.ServerID` supplies the server UUID. `Event` and `Problem`
+  expose `CEPRuleID` and `Flags`. Selected updates expose `Details` and
+  `CEPRuleID`, and suppression records expose `CEPRuleID`.
+- APM queries with `Output: []string{}` preserve the matching row count.
+  Empty field lists on singletons return a non-nil zero value.
+- `History().Push` returns one result per input. A rejected row may omit the
+  item ID. An invalid or mismatched ID fails the batch. Check each `Error`
+  even on an accepted batch. Keep server text and sample values out of logs.
+- `Configuration().Import` still returns an error only. On 8.0 opt in to
+  `ImportWithReport` or `ImportCompareWithReport` to collect missing references.
+  A real import can change configuration. Choose the compare method for a preview.
+- [Zabbix MCP](docs/mcp.md) runs separately. No MCP process starts when
+  creating a Go client and no API credentials are shared automatically.
+
+The remaining sections document older migrations. Version-specific details
+above take precedence for the current checkout.
+
 # v0.6.0
 
 Migrate the public types and writes together. The module path, Go 1.26 minimum,

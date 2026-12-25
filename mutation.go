@@ -160,7 +160,7 @@ func mutationIDs(
 	ctx context.Context, client *Client, method, key string, params any, allowEmpty bool,
 ) ([]string, error) {
 	var result json.RawMessage
-	if err := client.Call(ctx, method, params, &result); err != nil {
+	if err := client.call(ctx, method, params, &result); err != nil {
 		return nil, err
 	}
 	raw, err := receiptField(result, key)
@@ -212,18 +212,28 @@ func decimalMutationIDs(raw json.RawMessage) ([]string, error) {
 	}
 	ids := make([]string, len(values))
 	for i, value := range values {
-		value = bytes.TrimSpace(value)
-		if len(value) != 0 && value[0] == '"' {
-			if err := json.Unmarshal(value, &ids[i]); err != nil {
-				return nil, err
-			}
-		} else {
-			// The caller's positive-decimal check rejects null, fractions,
-			// exponent notation, and all other non-ID tokens.
-			ids[i] = string(value)
+		id, err := decimalMutationID(value)
+		if err != nil {
+			return nil, err
 		}
+		ids[i] = id
 	}
 	return ids, nil
+}
+
+// Decode quoted and numeric IDs without converting through floating point.
+// Callers validate the decimal text, including the distinction between an
+// omitted ID (empty input) and an explicit null.
+func decimalMutationID(value json.RawMessage) (string, error) {
+	value = bytes.TrimSpace(value)
+	if len(value) == 0 || value[0] != '"' {
+		return string(value), nil
+	}
+	var id string
+	if err := json.Unmarshal(value, &id); err != nil {
+		return "", err
+	}
+	return id, nil
 }
 
 func mutateFields[T writeParams](
@@ -247,7 +257,7 @@ func mutateFields[T writeParams](
 		}
 	}
 	var fields []string
-	if err := client.Call(ctx, method, body, &fields); err != nil {
+	if err := client.call(ctx, method, body, &fields); err != nil {
 		return FieldReceipt{}, err
 	}
 	if len(fields) != len(expected) {
@@ -272,7 +282,7 @@ func mutateSetting[T writeParams](ctx context.Context, client *Client, method st
 
 func requireSuccess(ctx context.Context, client *Client, method string, body any) error {
 	var success bool
-	if err := client.Call(ctx, method, body, &success); err != nil {
+	if err := client.call(ctx, method, body, &success); err != nil {
 		return err
 	}
 	if !success {

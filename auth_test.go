@@ -82,7 +82,7 @@ func TestLoginIsAnonymousWithExistingCredentials(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			c, err := New(server.URL, WithAPIToken("old-api-token"))
+			c, err := New(server.URL, Version74, WithAPIToken("old-api-token"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -216,7 +216,7 @@ func TestLogoutRequiresSessionAndSuccessfulResult(t *testing.T) {
 			if tc.kind == credentialSession {
 				options = append(options, WithSessionToken("session"))
 			}
-			c, err := New(server.URL, options...)
+			c, err := New(server.URL, Version74, options...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -257,7 +257,7 @@ func TestLogoutCannotClearNewerCredentials(t *testing.T) {
 			}))
 			t.Cleanup(server.Close)
 			t.Cleanup(unblock)
-			c, err := New(server.URL, WithSessionToken("original-session"))
+			c, err := New(server.URL, Version74, WithSessionToken("original-session"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -338,7 +338,7 @@ func TestLaterLoginReservationSupersedesEarlierLogin(t *testing.T) {
 	t.Cleanup(server.Close)
 	t.Cleanup(releaseFirst)
 	t.Cleanup(releaseSecond)
-	c, err := New(server.URL, WithAPIToken("original"))
+	c, err := New(server.URL, Version74, WithAPIToken("original"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -449,7 +449,7 @@ func TestLoginCleanupIsBoundedAndPreservesErrors(t *testing.T) {
 				return resp, nil
 			})
 			var err error
-			c, err = New("https://example.invalid/", WithAPIToken("original-token"), WithHTTPClient(&http.Client{Transport: tr}))
+			c, err = New("https://example.invalid/", Version74, WithAPIToken("original-token"), WithHTTPClient(&http.Client{Transport: tr}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -514,7 +514,7 @@ func TestEmptyLogoutSupersedesPendingLogin(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	t.Cleanup(unblock)
-	c, err := New(server.URL)
+	c, err := New(server.URL, Version74)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -534,7 +534,7 @@ func TestEmptyLogoutSupersedesPendingLogin(t *testing.T) {
 }
 
 func TestInvalidCredentialSetterDoesNotChangeState(t *testing.T) {
-	c, err := New("https://example.invalid/", WithAPIToken("original"))
+	c, err := New("https://example.invalid/", Version74, WithAPIToken("original"))
 	if err != nil {
 		t.Fatal(err)
 	}

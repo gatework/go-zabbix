@@ -67,11 +67,11 @@ func (c *Client) authSnapshot() (credentials, uint64) {
 	return c.credentials, c.installed
 }
 
-// A pending or failed login leaves the active identity unchanged. Only commit
-// the reserved generation together with the replacement under c.mu.
+// Reservations order login attempts. A pending login can outlive a successful
+// logout, so clearing and then replacing the session need distinct versions.
 func (c *Client) installCredentialsLocked(next credentials) {
 	c.credentials = next
-	c.installed = c.generation
+	c.installed++
 }
 
 type credentialKey struct{ client *Client }
@@ -119,11 +119,31 @@ type Session struct {
 	User
 	Type          int    `json:"type"`
 	UserIP        string `json:"userip"`
-	MFAID         int    `json:"mfaid"`
+	MFAID         string `json:"mfaid"`
 	Deprovisioned bool   `json:"deprovisioned"`
 	AuthType      int    `json:"auth_type"`
 	SessionID     string `json:"sessionid"`
 	Secret        string `json:"secret"`
+}
+
+// UnmarshalJSON accepts the numeric MFA identifier returned in session data
+// and the decimal string representation used elsewhere. Zero means no MFA.
+func (s *Session) UnmarshalJSON(data []byte) error {
+	type session Session
+	var wire struct {
+		session
+		MFAID json.Number `json:"mfaid"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	id := wire.MFAID.String()
+	if id != "" && id != "0" && !positiveDecimalID(id) {
+		return ValidationError("invalid session mfa id")
+	}
+	wire.session.MFAID = id
+	*s = Session(wire.session)
+	return nil
 }
 
 type loginParams struct {
@@ -161,7 +181,7 @@ func (c *Client) login(ctx context.Context, username, password string, userData 
 
 	params := loginParams{Username: username, Password: password, UserData: userData}
 	var raw json.RawMessage
-	if err := c.doWithToken(ctx, "user.login", params, &raw, ""); err != nil {
+	if err := c.do(ctx, "user.login", params, &raw, false); err != nil {
 		return nil, err
 	}
 	var sessionID string
@@ -205,8 +225,8 @@ func (c *Client) cleanupSession(ctx context.Context, token string) error {
 	return c.logoutSession(cleanupCtx, token)
 }
 
-// Logout invalidates the current session and clears it only if no newer
-// authentication operation or credential setter has superseded it. API tokens
+// Logout invalidates and clears the current session unless a new identity
+// was installed in the meantime. A pending login can still succeed. API tokens
 // return AuthenticationErrorSessionRequired without a request. With no credentials, Logout succeeds
 // and supersedes any pending login. A false server result leaves credentials set.
 func (c *Client) Logout(ctx context.Context) error {
@@ -219,7 +239,7 @@ func (c *Client) Logout(ctx context.Context) error {
 		return requestError("user.logout", ErrorKindAuthentication, AuthenticationErrorSessionRequired)
 	}
 	c.generation++
-	generation := c.generation
+	installed := c.installed
 	state := c.credentials
 	c.mu.Unlock()
 	if state.kind == credentialNone {
@@ -230,7 +250,7 @@ func (c *Client) Logout(ctx context.Context) error {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.generation != generation {
+	if c.installed != installed {
 		return requestError("user.logout", ErrorKindAuthentication, AuthenticationErrorStateChanged)
 	}
 	c.installCredentialsLocked(credentials{})
@@ -239,7 +259,7 @@ func (c *Client) Logout(ctx context.Context) error {
 
 func (c *Client) logoutSession(ctx context.Context, token string) error {
 	var ok bool
-	if err := c.doWithToken(ctx, "user.logout", []any{}, &ok, token); err != nil {
+	if err := c.doWithToken(ctx, "user.logout", []any{}, &ok, token, true); err != nil {
 		return err
 	}
 	if !ok {

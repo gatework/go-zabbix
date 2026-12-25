@@ -20,6 +20,11 @@ func TestIntegrationLoginWithUserGroupAccess(t *testing.T) {
 		t.Fatal("fixture has no user role")
 	}
 
+	if admin.Version() == Version80 {
+		ids, err := admin.Role().Create(ctx, RoleCreateParams{Name: fmt.Sprintf("sdk-session-%d", time.Now().UnixNano()), Type: 1, Rules: &RoleRulesInput{APIAccess: new(1), APIMode: new(1), API: []string{"user.logout"}}})
+		roles[0].RoleID = integrationID(t, ids, err)
+		integrationDelete(t, admin.Role().Delete, roles[0].RoleID)
+	}
 	for _, tc := range []struct {
 		name      string
 		debugMode int
@@ -43,7 +48,7 @@ func TestIntegrationLoginWithUserGroupAccess(t *testing.T) {
 			userID := integrationID(t, ids, err)
 			integrationDelete(t, admin.User().Delete, userID)
 
-			client, err := New(*zbxURL, WithTimeout(15*time.Second))
+			client, err := New(*zbxURL, Version(*zbxVersion), WithTimeout(15*time.Second))
 			integrationCheck(t, err)
 			t.Cleanup(client.CloseIdleConnections)
 			t.Cleanup(func() {

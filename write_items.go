@@ -1,6 +1,6 @@
 package zabbix
 
-// ItemPreprocessingInput contains writable Zabbix 7.4 fields.
+// ItemPreprocessingInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/object
 type ItemPreprocessingInput struct {
 	Type               int     `json:"type"`
@@ -11,7 +11,7 @@ type ItemPreprocessingInput struct {
 
 func (p ItemPreprocessingInput) validate() error {
 	if p.Type < 1 || p.Type > 30 {
-		return ValidationError("itempreprocessinginput.type must be a zabbix 7.4 preprocessing type")
+		return ValidationError("itempreprocessinginput.type must be a supported preprocessing type")
 	}
 	// A supplied preprocessing list replaces complete steps. These required
 	// properties therefore cannot be inherited from a previously stored step.
@@ -46,7 +46,7 @@ func (p ItemPreprocessingInput) validate() error {
 	return nil
 }
 
-// ValueMappingInput contains writable Zabbix 7.4 fields.
+// ValueMappingInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/valuemap/object
 type ValueMappingInput struct {
 	Type     *int    `json:"type,omitempty"`
@@ -61,7 +61,7 @@ func (p ValueMappingInput) validate() error {
 	return nil
 }
 
-// ValueMapCreateParams contains writable Zabbix 7.4 fields.
+// ValueMapCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/valuemap/object
 type ValueMapCreateParams struct {
 	HostID   string              `json:"hostid"`
@@ -88,7 +88,7 @@ func (p ValueMapCreateParams) validate() error {
 	return nil
 }
 
-// ValueMapUpdateParams contains writable Zabbix 7.4 fields.
+// ValueMapUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/valuemap/object
 type ValueMapUpdateParams struct {
 	ValueMapID string              `json:"valuemapid"`
@@ -111,9 +111,44 @@ func (p ValueMapUpdateParams) validate() error {
 
 func (p ValueMapUpdateParams) writeID() string { return p.ValueMapID }
 
-// ItemPrototypeCreateParams contains writable Zabbix 7.4 fields.
+// ItemPrototypeCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/itemprototype/object
 type ItemPrototypeCreateParams struct {
+	URL             *string              `json:"url,omitempty"`
+	AuthType        *int                 `json:"authtype,omitempty"`
+	FollowRedirects *int                 `json:"follow_redirects,omitempty"`
+	Headers         []ItemHTTPFieldInput `json:"headers,omitzero"`
+	HTTPProxy       *string              `json:"http_proxy,omitempty"`
+	IPMISensor      *string              `json:"ipmi_sensor,omitempty"`
+	LogTimeFormat   *string              `json:"logtimefmt,omitempty"`
+	OutputFormat    *int                 `json:"output_format,omitempty"`
+	Parameters      []ItemHTTPFieldInput `json:"parameters,omitzero"`
+	Password        *string              `json:"password,omitempty"`
+	PostType        *int                 `json:"post_type,omitempty"`
+	Posts           *string              `json:"posts,omitempty"`
+	QueryFields     []ItemHTTPFieldInput `json:"query_fields,omitzero"`
+	RequestMethod   *int                 `json:"request_method,omitempty"`
+	RetrieveMode    *int                 `json:"retrieve_mode,omitempty"`
+	SSLCertFile     *string              `json:"ssl_cert_file,omitempty"`
+	SSLKeyFile      *string              `json:"ssl_key_file,omitempty"`
+	SSLKeyPassword  *string              `json:"ssl_key_password,omitempty"`
+	StatusCodes     *string              `json:"status_codes,omitempty"`
+	Timeout         *string              `json:"timeout,omitempty"`
+	Username        *string              `json:"username,omitempty"`
+	UUID            *string              `json:"uuid,omitempty"`
+	VerifyHost      *int                 `json:"verify_host,omitempty"`
+	VerifyPeer      *int                 `json:"verify_peer,omitempty"`
+	Query           *TelemetryQueryInput `json:"query,omitempty"`
+
+	AllowTraps    *int    `json:"allow_traps,omitempty"`
+	JMXEndpoint   *string `json:"jmx_endpoint,omitempty"`
+	PrivateKey    *string `json:"privatekey,omitempty"`
+	PublicKey     *string `json:"publickey,omitempty"`
+	TrapperHosts  *string `json:"trapper_hosts,omitempty"`
+	TimeShift     *string `json:"time_shift,omitempty"`
+	LookbackLimit *string `json:"lookback_limit,omitempty"`
+	Granularity   *string `json:"granularity,omitempty"`
+
 	HostID        string                   `json:"hostid"`
 	Name          string                   `json:"name"`
 	Key           string                   `json:"key_"`
@@ -165,9 +200,44 @@ func (p ItemPrototypeCreateParams) validate() error {
 	return nil
 }
 
-// ItemPrototypeUpdateParams contains writable Zabbix 7.4 fields.
+// ItemPrototypeUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/itemprototype/object
 type ItemPrototypeUpdateParams struct {
+	URL             *string              `json:"url,omitempty"`
+	AuthType        *int                 `json:"authtype,omitempty"`
+	FollowRedirects *int                 `json:"follow_redirects,omitempty"`
+	Headers         []ItemHTTPFieldInput `json:"headers,omitzero"`
+	HTTPProxy       *string              `json:"http_proxy,omitempty"`
+	IPMISensor      *string              `json:"ipmi_sensor,omitempty"`
+	LogTimeFormat   *string              `json:"logtimefmt,omitempty"`
+	OutputFormat    *int                 `json:"output_format,omitempty"`
+	Parameters      []ItemHTTPFieldInput `json:"parameters,omitzero"`
+	Password        *string              `json:"password,omitempty"`
+	PostType        *int                 `json:"post_type,omitempty"`
+	Posts           *string              `json:"posts,omitempty"`
+	QueryFields     []ItemHTTPFieldInput `json:"query_fields,omitzero"`
+	RequestMethod   *int                 `json:"request_method,omitempty"`
+	RetrieveMode    *int                 `json:"retrieve_mode,omitempty"`
+	SSLCertFile     *string              `json:"ssl_cert_file,omitempty"`
+	SSLKeyFile      *string              `json:"ssl_key_file,omitempty"`
+	SSLKeyPassword  *string              `json:"ssl_key_password,omitempty"`
+	StatusCodes     *string              `json:"status_codes,omitempty"`
+	Timeout         *string              `json:"timeout,omitempty"`
+	Username        *string              `json:"username,omitempty"`
+	UUID            *string              `json:"uuid,omitempty"`
+	VerifyHost      *int                 `json:"verify_host,omitempty"`
+	VerifyPeer      *int                 `json:"verify_peer,omitempty"`
+	Query           *TelemetryQueryInput `json:"query,omitempty"`
+
+	AllowTraps    *int    `json:"allow_traps,omitempty"`
+	JMXEndpoint   *string `json:"jmx_endpoint,omitempty"`
+	PrivateKey    *string `json:"privatekey,omitempty"`
+	PublicKey     *string `json:"publickey,omitempty"`
+	TrapperHosts  *string `json:"trapper_hosts,omitempty"`
+	TimeShift     *string `json:"time_shift,omitempty"`
+	LookbackLimit *string `json:"lookback_limit,omitempty"`
+	Granularity   *string `json:"granularity,omitempty"`
+
 	ItemID        string                   `json:"itemid"`
 	Name          *string                  `json:"name,omitempty"`
 	Key           *string                  `json:"key_,omitempty"`
@@ -213,9 +283,23 @@ func (p ItemPrototypeUpdateParams) validate() error {
 
 func (p ItemPrototypeUpdateParams) writeID() string { return p.ItemID }
 
-// ItemCreateParams contains writable Zabbix 7.4 fields.
+// ItemCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/object
 type ItemCreateParams struct {
+	InventoryLink *int                 `json:"inventory_link,omitempty"`
+	IPMISensor    *string              `json:"ipmi_sensor,omitempty"`
+	JMXEndpoint   *string              `json:"jmx_endpoint,omitempty"`
+	LogTimeFormat *string              `json:"logtimefmt,omitempty"`
+	Parameters    []ItemHTTPFieldInput `json:"parameters,omitzero"`
+	PrivateKey    *string              `json:"privatekey,omitempty"`
+	PublicKey     *string              `json:"publickey,omitempty"`
+	UUID          *string              `json:"uuid,omitempty"`
+	Query         *TelemetryQueryInput `json:"query,omitempty"`
+
+	TimeShift     *string `json:"time_shift,omitempty"`
+	LookbackLimit *string `json:"lookback_limit,omitempty"`
+	Granularity   *string `json:"granularity,omitempty"`
+
 	HostID          string                   `json:"hostid"`
 	Name            string                   `json:"name"`
 	Key             string                   `json:"key_"`
@@ -305,9 +389,23 @@ func (p ItemCreateParams) validate() error {
 	return nil
 }
 
-// ItemUpdateParams contains writable Zabbix 7.4 fields.
+// ItemUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/object
 type ItemUpdateParams struct {
+	InventoryLink *int                 `json:"inventory_link,omitempty"`
+	IPMISensor    *string              `json:"ipmi_sensor,omitempty"`
+	JMXEndpoint   *string              `json:"jmx_endpoint,omitempty"`
+	LogTimeFormat *string              `json:"logtimefmt,omitempty"`
+	Parameters    []ItemHTTPFieldInput `json:"parameters,omitzero"`
+	PrivateKey    *string              `json:"privatekey,omitempty"`
+	PublicKey     *string              `json:"publickey,omitempty"`
+	UUID          *string              `json:"uuid,omitempty"`
+	Query         *TelemetryQueryInput `json:"query,omitempty"`
+
+	TimeShift     *string `json:"time_shift,omitempty"`
+	LookbackLimit *string `json:"lookback_limit,omitempty"`
+	Granularity   *string `json:"granularity,omitempty"`
+
 	ItemID          string                   `json:"itemid"`
 	Name            *string                  `json:"name,omitempty"`
 	Key             *string                  `json:"key_,omitempty"`

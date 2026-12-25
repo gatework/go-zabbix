@@ -1,13 +1,13 @@
 # Working on go-zabbix
 
 The module is `github.com/gatework/go-zabbix`; its package is `zabbix`. It targets
-Zabbix 7.4 and the minimum Go version in `go.mod`, with standard-library
+Zabbix 7.4 and 8.0 and the minimum Go version in `go.mod`, with standard-library
 dependencies only. Keep namespace navigation in this single package.
 
 ## Protocol changes
 
 Before changing a namespace, read its row in
-[the 7.4 contract matrix](docs/api-7.4-contracts.md) and the linked versioned
+[the versioned contract matrix](docs/api-contracts.md) and the linked versioned
 Zabbix reference. Keep the matrix and a request/response regression in sync.
 The `current` documentation may describe a different Zabbix release.
 
@@ -42,8 +42,9 @@ Tests must also compile and pass on the minimum Go version. HTTP tests use
 `httptest`; blocking handlers need cleanup that releases the handler before
 closing the test server.
 
-Use `bash scripts/integration.sh -v` for real protocol changes. It creates and
-removes an isolated Zabbix 7.4 stack. Integration tests may create, update and
+Use `make integration` for real protocol changes. It creates and removes an
+isolated stack for each version. Use `make integration-apm` and `make integration-mcp`
+for their respective protocols. Integration tests may create, update and
 delete objects, so point them only at a disposable fixture database. Assertions
 must check returned fields and persisted changes, rather than only a nil error.
 

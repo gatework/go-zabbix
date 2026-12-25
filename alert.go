@@ -36,6 +36,10 @@ type Alert struct {
 // AlertGetParams queries the list form of alert.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type AlertGetParams struct {
+	ObjectIDs   []string `json:"objectids,omitzero"`
+	Eventobject *int     `json:"eventobject,omitempty"`
+	EventSource *int     `json:"eventsource,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -69,6 +73,10 @@ func (s AlertAPI) Get(ctx context.Context, params AlertGetParams) ([]Alert, erro
 
 // AlertCountParams contains the filters for alert.get counts.
 type AlertCountParams struct {
+	ObjectIDs   []string `json:"objectids,omitzero"`
+	Eventobject *int     `json:"eventobject,omitempty"`
+	EventSource *int     `json:"eventsource,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

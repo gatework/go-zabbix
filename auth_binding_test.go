@@ -118,7 +118,7 @@ func TestCredentialChangePreservesInFlightReceipt(t *testing.T) {
 		))}, nil
 	})
 	var err error
-	c, err = New("https://example.invalid/", WithSessionToken("old"), WithHTTPClient(&http.Client{Transport: tr}))
+	c, err = New("https://example.invalid/", Version74, WithSessionToken("old"), WithHTTPClient(&http.Client{Transport: tr}))
 	if err != nil {
 		t.Fatal(err)
 	}

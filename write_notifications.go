@@ -1,6 +1,6 @@
 package zabbix
 
-// ReportUserInput contains writable Zabbix 7.4 fields.
+// ReportUserInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/report/object
 type ReportUserInput struct {
 	UserID       string  `json:"userid"`
@@ -15,7 +15,7 @@ func (p ReportUserInput) validate() error {
 	return nil
 }
 
-// ReportUserGroupInput contains writable Zabbix 7.4 fields.
+// ReportUserGroupInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/report/object
 type ReportUserGroupInput struct {
 	UsrGrpID     string  `json:"usrgrpid"`
@@ -29,7 +29,7 @@ func (p ReportUserGroupInput) validate() error {
 	return nil
 }
 
-// MediaMessageTemplateInput contains writable Zabbix 7.4 fields.
+// MediaMessageTemplateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mediatype/object
 type MediaMessageTemplateInput struct {
 	EventSource int     `json:"eventsource"`
@@ -42,7 +42,7 @@ func (p MediaMessageTemplateInput) validate() error {
 	return nil
 }
 
-// MediaParameterInput contains writable Zabbix 7.4 fields.
+// MediaParameterInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mediatype/object
 type MediaParameterInput struct {
 	Name      *string `json:"name,omitempty"`
@@ -57,9 +57,19 @@ func (p MediaParameterInput) validate() error {
 	return nil
 }
 
-// MediaTypeCreateParams contains writable Zabbix 7.4 fields.
+// MediaTypeCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mediatype/object
 type MediaTypeCreateParams struct {
+	Provider         *int    `json:"provider,omitempty"`
+	RedirectionURL   *string `json:"redirection_url,omitempty"`
+	ClientID         *string `json:"client_id,omitempty"`
+	ClientSecret     *string `json:"client_secret,omitempty"`
+	AuthorizationURL *string `json:"authorization_url,omitempty"`
+	TokenURL         *string `json:"token_url,omitempty"`
+	AccessToken      *string `json:"access_token,omitempty"`
+	AccessExpiresIn  *int    `json:"access_expires_in,omitempty"`
+	RefreshToken     *string `json:"refresh_token,omitempty"`
+
 	Name               string                      `json:"name"`
 	Type               int                         `json:"type"`
 	Status             *int                        `json:"status,omitempty"`
@@ -107,9 +117,19 @@ func (p MediaTypeCreateParams) validate() error {
 	return nil
 }
 
-// MediaTypeUpdateParams contains writable Zabbix 7.4 fields.
+// MediaTypeUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mediatype/object
 type MediaTypeUpdateParams struct {
+	Provider         *int    `json:"provider,omitempty"`
+	RedirectionURL   *string `json:"redirection_url,omitempty"`
+	ClientID         *string `json:"client_id,omitempty"`
+	ClientSecret     *string `json:"client_secret,omitempty"`
+	AuthorizationURL *string `json:"authorization_url,omitempty"`
+	TokenURL         *string `json:"token_url,omitempty"`
+	AccessToken      *string `json:"access_token,omitempty"`
+	AccessExpiresIn  *int    `json:"access_expires_in,omitempty"`
+	RefreshToken     *string `json:"refresh_token,omitempty"`
+
 	MediaTypeID        string                      `json:"mediatypeid"`
 	Name               *string                     `json:"name,omitempty"`
 	Type               *int                        `json:"type,omitempty"`
@@ -160,9 +180,11 @@ func (p MediaTypeUpdateParams) validate() error {
 
 func (p MediaTypeUpdateParams) writeID() string { return p.MediaTypeID }
 
-// ReportCreateParams contains writable Zabbix 7.4 fields.
+// ReportCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/report/object
 type ReportCreateParams struct {
+	Weekdays *int `json:"weekdays,omitempty"`
+
 	UserID      string                 `json:"userid"`
 	Name        string                 `json:"name"`
 	DashboardID string                 `json:"dashboardid"`
@@ -205,9 +227,11 @@ func (p ReportCreateParams) validate() error {
 	return nil
 }
 
-// ReportUpdateParams contains writable Zabbix 7.4 fields.
+// ReportUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/report/object
 type ReportUpdateParams struct {
+	Weekdays *int `json:"weekdays,omitempty"`
+
 	ReportID    string                 `json:"reportid"`
 	UserID      *string                `json:"userid,omitempty"`
 	Name        *string                `json:"name,omitempty"`

@@ -132,6 +132,8 @@ type ActionUpdateOperation struct {
 // ActionGetParams queries the list form of action.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type ActionGetParams struct {
+	ScriptIDs []string `json:"scriptids,omitzero"`
+
 	Output                   any            `json:"output,omitempty"`
 	Filter                   map[string]any `json:"filter,omitzero"`
 	Search                   map[string]any `json:"search,omitzero"`
@@ -163,6 +165,8 @@ func (s ActionAPI) Get(ctx context.Context, params ActionGetParams) ([]Action, e
 
 // ActionCountParams contains the filters for action.get counts.
 type ActionCountParams struct {
+	ScriptIDs []string `json:"scriptids,omitzero"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

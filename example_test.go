@@ -10,7 +10,7 @@ import (
 )
 
 func ExampleClient() {
-	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php",
+	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php", zabbix.Version74,
 		zabbix.WithAPIToken("configured-api-token"))
 	if err != nil {
 		panic(err)
@@ -32,7 +32,7 @@ func ExampleClient() {
 }
 
 func ExampleClient_Login() {
-	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php")
+	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php", zabbix.Version74)
 	if err != nil {
 		panic(err)
 	}
@@ -52,7 +52,7 @@ func ExampleClient_Login() {
 }
 
 func ExampleHostAPI_Update() {
-	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php",
+	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php", zabbix.Version74,
 		zabbix.WithAPIToken("configured-api-token"))
 	if err != nil {
 		panic(err)
@@ -72,7 +72,7 @@ func ExampleHostAPI_Update() {
 }
 
 func ExampleRoleAPI_Update() {
-	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php",
+	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php", zabbix.Version74,
 		zabbix.WithAPIToken("configured-api-token"))
 	if err != nil {
 		panic(err)
@@ -92,7 +92,7 @@ func ExampleRoleAPI_Update() {
 }
 
 func ExampleItemAPI_Create() {
-	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php",
+	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php", zabbix.Version74,
 		zabbix.WithAPIToken("configured-api-token"))
 	if err != nil {
 		panic(err)
@@ -119,7 +119,7 @@ func ExampleItemAPI_Create() {
 }
 
 func ExampleAutoregistrationAPI_Update() {
-	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php",
+	client, err := zabbix.New("https://zabbix.example.com/api_jsonrpc.php", zabbix.Version74,
 		zabbix.WithAPIToken("configured-api-token"))
 	if err != nil {
 		panic(err)
@@ -134,7 +134,7 @@ func ExampleAutoregistrationAPI_Update() {
 }
 
 func ExampleHostInterfaceAPI_ReplaceVerified() {
-	client, err := zabbix.New("https://monitor.example/api_jsonrpc.php", zabbix.WithAPIToken("configured-api-token"))
+	client, err := zabbix.New("https://monitor.example/api_jsonrpc.php", zabbix.Version74, zabbix.WithAPIToken("configured-api-token"))
 	if err != nil {
 		panic(err)
 	}
@@ -147,9 +147,9 @@ func ExampleHostInterfaceAPI_ReplaceVerified() {
 	}, []string{"41"})
 	if err != nil {
 		if failure, ok := errors.AsType[*zabbix.InterfaceReplaceError](err); ok && failure.Stage == zabbix.InterfaceReplaceStageReadback {
-			fmt.Println("Reconcile acknowledged IDs", receipt.IDs())
+			fmt.Println("Reconcile acknowledged IDs", receipt.HostReceipt.IDs(), receipt.InterfaceReceipt.IDs())
 		}
 		return
 	}
-	fmt.Println(receipt.IDs())
+	fmt.Println(receipt.ObservedIDs(), receipt.UnverifiedFields())
 }

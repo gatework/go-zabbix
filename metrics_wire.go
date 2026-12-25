@@ -115,3 +115,49 @@ func (t *Trend) UnmarshalJSON(data []byte) error {
 	}
 	return nil
 }
+
+// metricReading projects exactly the three fields requested by Metrics.History.
+type metricReading struct {
+	ItemID string `json:"itemid"`
+	Clock  string `json:"clock"`
+	Value  string `json:"value"`
+}
+
+// Decode SQL rows directly into a compact slice. Numeric Elasticsearch
+// documents fall back to the same lossless parser used by History.Get.
+func decodeMetricReadings(data []byte) ([]metricReading, error) {
+	data = bytes.TrimSpace(data)
+	if len(data) == 0 || data[0] != '[' {
+		return nil, errors.New("expected history array")
+	}
+	var rows []metricReading
+	var err error
+	if bytes.Contains(data, []byte("null")) {
+		// Unmarshaling null into a struct silently produces a zero row.
+		// Check element shapes even beyond the truncation probe.
+		rows, err = decodeObjectList[metricReading](data)
+	} else {
+		// This is a capacity hint only, independent of the result length.
+		rows = make([]metricReading, 0, min(12001, bytes.Count(data, []byte{'{'})))
+		err = json.Unmarshal(data, &rows)
+	}
+	if err != nil {
+		if _, mismatch := errors.AsType[*json.UnmarshalTypeError](err); !mismatch {
+			return nil, err
+		}
+		docs, err := decodeHistoryDocuments(data)
+		if err != nil {
+			return nil, err
+		}
+		rows = rows[:0]
+		for _, d := range docs {
+			rows = append(rows, metricReading{ItemID: d.ItemID, Clock: d.Clock, Value: d.Value})
+		}
+	}
+	for _, r := range rows {
+		if r.ItemID != "" && !positiveDecimalID(r.ItemID) {
+			return nil, errors.New("invalid history item id")
+		}
+	}
+	return rows, nil
+}

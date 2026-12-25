@@ -20,7 +20,7 @@ jobs:
           - go: '1.26.x'
             extra: build integration-compile
           - go: '1.27.x'
-            extra: build integration-compile integration
+            extra: build integration-compile integration integration-apm integration-mcp
     steps:
       - uses: actions/checkout@v7.0.1
         with:

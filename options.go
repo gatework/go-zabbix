@@ -17,6 +17,7 @@ type Option func(*clientConfig)
 type clientConfig struct {
 	httpClient  *http.Client
 	httpSet     bool
+	apiJar      http.CookieJar
 	timeout     time.Duration
 	timeoutSet  bool
 	tlsConfig   *tls.Config
@@ -29,11 +30,19 @@ type clientConfig struct {
 	credentials credentials
 }
 
-// WithHTTPClient borrows hc's transport and jar without modifying hc. Its timeout
+// WithHTTPClient borrows hc's transport and ignores its cookie jar. Its timeout
 // is retained unless WithTimeout is supplied. The SDK refuses redirects.
 // TLS options require a *http.Transport and create a private transport copy.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(cfg *clientConfig) { cfg.httpClient, cfg.httpSet = hc, true }
+}
+
+// WithAPICookieJar enables reading and updating jar for ordinary API calls,
+// for example when a reverse proxy requires a cookie. A nil jar disables cookies.
+// Anonymous version, login, identity and heartbeat requests always bypass jar.
+// A custom RoundTripper remains responsible for any credentials it adds.
+func WithAPICookieJar(jar http.CookieJar) Option {
+	return func(cfg *clientConfig) { cfg.apiJar = jar }
 }
 
 // WithTimeout overrides the HTTP request timeout. Zero disables the timeout;
@@ -88,7 +97,7 @@ func (cfg clientConfig) validate() error {
 		return ValidationError("http client must not be nil")
 	case cfg.httpClient != nil && isTypedNil(cfg.httpClient.Transport):
 		return ValidationError("http transport must not contain a typed nil")
-	case cfg.httpClient != nil && isTypedNil(cfg.httpClient.Jar):
+	case isTypedNil(cfg.apiJar) || (cfg.httpClient != nil && isTypedNil(cfg.httpClient.Jar)):
 		return ValidationError("http cookie jar must not contain a typed nil")
 	case cfg.timeoutSet && cfg.timeout < 0:
 		return ValidationError("timeout must not be negative")

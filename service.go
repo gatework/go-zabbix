@@ -11,6 +11,9 @@ func (c *Client) Service() ServiceAPI { return ServiceAPI{c} }
 // Service object (Zabbix 7.x).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/service/object
 type Service struct {
+	ProblemEvents  Relation[Event]   `json:"problem_events,omitzero"`
+	StatusTimeline []ServiceTimeline `json:"status_timeline,omitzero"`
+
 	ServiceID        string                      `json:"serviceid,omitempty"`
 	Name             string                      `json:"name,omitempty"`
 	Status           string                      `json:"status,omitempty"`
@@ -48,6 +51,13 @@ type ServiceProblemTag struct {
 // ServiceGetParams queries the list form of service.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type ServiceGetParams struct {
+	DeepParentIDs        []string        `json:"deep_parentids,omitzero"`
+	EvalType             *int            `json:"evaltype,omitempty"`
+	WithoutProblemTags   *bool           `json:"without_problem_tags,omitempty"`
+	SLAIDs               []string        `json:"slaids,omitzero"`
+	SelectProblemEvents  any             `json:"selectProblemEvents,omitempty"`
+	SelectStatusTimeline []ServicePeriod `json:"selectStatusTimeline,omitzero"`
+
 	Output                 any                 `json:"output,omitempty"`
 	Filter                 map[string]any      `json:"filter,omitzero"`
 	Search                 map[string]any      `json:"search,omitzero"`
@@ -79,6 +89,11 @@ func (s ServiceAPI) Get(ctx context.Context, params ServiceGetParams) ([]Service
 
 // ServiceCountParams contains the filters for service.get counts.
 type ServiceCountParams struct {
+	DeepParentIDs      []string `json:"deep_parentids,omitzero"`
+	EvalType           *int     `json:"evaltype,omitempty"`
+	WithoutProblemTags *bool    `json:"without_problem_tags,omitempty"`
+	SLAIDs             []string `json:"slaids,omitzero"`
+
 	Filter                 map[string]any      `json:"filter,omitzero"`
 	Search                 map[string]any      `json:"search,omitzero"`
 	SearchByAny            bool                `json:"searchByAny,omitempty"`

@@ -1,6 +1,6 @@
 package zabbix
 
-// HostPrototypeGroupInput contains writable Zabbix 7.4 fields.
+// HostPrototypeGroupInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/object
 type HostPrototypeGroupInput struct {
 	Name string `json:"name"`
@@ -13,7 +13,7 @@ func (p HostPrototypeGroupInput) validate() error {
 	return nil
 }
 
-// HostPrototypeGroupUpdateInput contains writable Zabbix 7.4 fields.
+// HostPrototypeGroupUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/object
 type HostPrototypeGroupUpdateInput struct {
 	GroupPrototypeID *string `json:"group_prototypeid,omitempty"`
@@ -24,7 +24,7 @@ func (p HostPrototypeGroupUpdateInput) validate() error {
 	return nil
 }
 
-// HostPrototypeInterfaceInput contains writable Zabbix 7.4 fields.
+// HostPrototypeInterfaceInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/object
 type HostPrototypeInterfaceInput struct {
 	Main    int                 `json:"main"`
@@ -54,7 +54,7 @@ func (p HostPrototypeInterfaceInput) validate() error {
 	return nil
 }
 
-// DiscoveryCheckInput contains writable Zabbix 7.4 fields.
+// DiscoveryCheckInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dcheck/object
 type DiscoveryCheckInput struct {
 	Type                 int     `json:"type"`
@@ -78,7 +78,7 @@ func (p DiscoveryCheckInput) validate() error {
 	return nil
 }
 
-// DiscoveryCheckUpdateInput contains writable Zabbix 7.4 fields.
+// DiscoveryCheckUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dcheck/object
 type DiscoveryCheckUpdateInput struct {
 	DCheckID             *string `json:"dcheckid,omitempty"`
@@ -103,7 +103,7 @@ func (p DiscoveryCheckUpdateInput) validate() error {
 	return nil
 }
 
-// DiscoveryPreprocessingInput contains writable Zabbix 7.4 fields.
+// DiscoveryPreprocessingInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/object
 type DiscoveryPreprocessingInput struct {
 	Type               int     `json:"type"`
@@ -116,7 +116,7 @@ func (p DiscoveryPreprocessingInput) validate() error {
 	return nil
 }
 
-// LLDMacroPathInput contains writable Zabbix 7.4 fields.
+// LLDMacroPathInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/object
 type LLDMacroPathInput struct {
 	LLDMacro string `json:"lld_macro"`
@@ -133,7 +133,7 @@ func (p LLDMacroPathInput) validate() error {
 	return nil
 }
 
-// DiscoveryFilterInput contains writable Zabbix 7.4 fields.
+// DiscoveryFilterInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/object
 type DiscoveryFilterInput struct {
 	Conditions []DiscoveryConditionInput `json:"conditions"`
@@ -153,7 +153,7 @@ func (p DiscoveryFilterInput) validate() error {
 	return nil
 }
 
-// DiscoveryConditionInput contains writable Zabbix 7.4 fields.
+// DiscoveryConditionInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/object
 type DiscoveryConditionInput struct {
 	Macro     string  `json:"macro"`
@@ -169,7 +169,7 @@ func (p DiscoveryConditionInput) validate() error {
 	return nil
 }
 
-// HostPrototypeCreateParams contains writable Zabbix 7.4 fields.
+// HostPrototypeCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/object
 type HostPrototypeCreateParams struct {
 	Host             string                        `json:"host"`
@@ -231,7 +231,7 @@ func (p HostPrototypeCreateParams) validate() error {
 	return nil
 }
 
-// HostPrototypeUpdateParams contains writable Zabbix 7.4 fields.
+// HostPrototypeUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/object
 type HostPrototypeUpdateParams struct {
 	HostID           string                          `json:"hostid"`
@@ -289,9 +289,36 @@ func (p HostPrototypeUpdateParams) validate() error {
 
 func (p HostPrototypeUpdateParams) writeID() string { return p.HostID }
 
-// DiscoveryRuleCreateParams contains writable Zabbix 7.4 fields.
+// DiscoveryRuleCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/object
 type DiscoveryRuleCreateParams struct {
+	FollowRedirects *int                 `json:"follow_redirects,omitempty"`
+	Headers         []ItemHTTPFieldInput `json:"headers,omitzero"`
+	HTTPProxy       *string              `json:"http_proxy,omitempty"`
+	OutputFormat    *int                 `json:"output_format,omitempty"`
+	Parameters      []ItemHTTPFieldInput `json:"parameters,omitzero"`
+	PostType        *int                 `json:"post_type,omitempty"`
+	Posts           *string              `json:"posts,omitempty"`
+	QueryFields     []ItemHTTPFieldInput `json:"query_fields,omitzero"`
+	RequestMethod   *int                 `json:"request_method,omitempty"`
+	RetrieveMode    *int                 `json:"retrieve_mode,omitempty"`
+	SSLCertFile     *string              `json:"ssl_cert_file,omitempty"`
+	SSLKeyFile      *string              `json:"ssl_key_file,omitempty"`
+	SSLKeyPassword  *string              `json:"ssl_key_password,omitempty"`
+	StatusCodes     *string              `json:"status_codes,omitempty"`
+	UUID            *string              `json:"uuid,omitempty"`
+	VerifyHost      *int                 `json:"verify_host,omitempty"`
+	VerifyPeer      *int                 `json:"verify_peer,omitempty"`
+	Query           *TelemetryQueryInput `json:"query,omitempty"`
+
+	AllowTraps    *int               `json:"allow_traps,omitempty"`
+	PrivateKey    *string            `json:"privatekey,omitempty"`
+	PublicKey     *string            `json:"publickey,omitempty"`
+	TimeShift     *string            `json:"time_shift,omitempty"`
+	LookbackLimit *string            `json:"lookback_limit,omitempty"`
+	Granularity   *string            `json:"granularity,omitempty"`
+	Overrides     []LLDOverrideInput `json:"overrides,omitzero"`
+
 	HostID              string                        `json:"hostid"`
 	Name                string                        `json:"name"`
 	Key                 string                        `json:"key_"`
@@ -348,9 +375,36 @@ func (p DiscoveryRuleCreateParams) validate() error {
 	return nil
 }
 
-// DiscoveryRuleUpdateParams contains writable Zabbix 7.4 fields.
+// DiscoveryRuleUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/object
 type DiscoveryRuleUpdateParams struct {
+	FollowRedirects *int                 `json:"follow_redirects,omitempty"`
+	Headers         []ItemHTTPFieldInput `json:"headers,omitzero"`
+	HTTPProxy       *string              `json:"http_proxy,omitempty"`
+	OutputFormat    *int                 `json:"output_format,omitempty"`
+	Parameters      []ItemHTTPFieldInput `json:"parameters,omitzero"`
+	PostType        *int                 `json:"post_type,omitempty"`
+	Posts           *string              `json:"posts,omitempty"`
+	QueryFields     []ItemHTTPFieldInput `json:"query_fields,omitzero"`
+	RequestMethod   *int                 `json:"request_method,omitempty"`
+	RetrieveMode    *int                 `json:"retrieve_mode,omitempty"`
+	SSLCertFile     *string              `json:"ssl_cert_file,omitempty"`
+	SSLKeyFile      *string              `json:"ssl_key_file,omitempty"`
+	SSLKeyPassword  *string              `json:"ssl_key_password,omitempty"`
+	StatusCodes     *string              `json:"status_codes,omitempty"`
+	UUID            *string              `json:"uuid,omitempty"`
+	VerifyHost      *int                 `json:"verify_host,omitempty"`
+	VerifyPeer      *int                 `json:"verify_peer,omitempty"`
+	Query           *TelemetryQueryInput `json:"query,omitempty"`
+
+	AllowTraps    *int               `json:"allow_traps,omitempty"`
+	PrivateKey    *string            `json:"privatekey,omitempty"`
+	PublicKey     *string            `json:"publickey,omitempty"`
+	TimeShift     *string            `json:"time_shift,omitempty"`
+	LookbackLimit *string            `json:"lookback_limit,omitempty"`
+	Granularity   *string            `json:"granularity,omitempty"`
+	Overrides     []LLDOverrideInput `json:"overrides,omitzero"`
+
 	ItemID              string                        `json:"itemid"`
 	Name                *string                       `json:"name,omitempty"`
 	Key                 *string                       `json:"key_,omitempty"`
@@ -403,7 +457,7 @@ func (p DiscoveryRuleUpdateParams) validate() error {
 
 func (p DiscoveryRuleUpdateParams) writeID() string { return p.ItemID }
 
-// DRuleCreateParams contains writable Zabbix 7.4 fields.
+// DRuleCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/drule/object
 type DRuleCreateParams struct {
 	Name           string                `json:"name"`
@@ -433,7 +487,7 @@ func (p DRuleCreateParams) validate() error {
 	return nil
 }
 
-// DRuleUpdateParams contains writable Zabbix 7.4 fields.
+// DRuleUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/drule/object
 type DRuleUpdateParams struct {
 	DRuleID        string                      `json:"druleid"`

@@ -11,6 +11,12 @@ func (c *Client) GraphPrototype() GraphPrototypeAPI { return GraphPrototypeAPI{c
 // GraphPrototype object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphprototype/object
 type GraphPrototype struct {
+	DiscoveryData          SelectedObject[DiscoveryData]          `json:"discoveryData,omitzero"`
+	DiscoveryRulePrototype SelectedObject[DiscoveryRulePrototype] `json:"discoveryRulePrototype,omitzero"`
+	Hostgroups             []HostGroup                            `json:"hostgroups,omitzero"`
+	Templategroups         []TemplateGroup                        `json:"templategroups,omitzero"`
+	Templates              []Template                             `json:"templates,omitzero"`
+
 	GraphID        string                        `json:"graphid,omitempty"`
 	Name           string                        `json:"name,omitempty"`
 	Width          string                        `json:"width,omitempty"`
@@ -55,6 +61,14 @@ type GraphPrototypeGItem struct {
 // GraphPrototypeGetParams queries the list form of graphprototype.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type GraphPrototypeGetParams struct {
+	Inherited                    *bool `json:"inherited,omitempty"`
+	Templated                    *bool `json:"templated,omitempty"`
+	SelectDiscoveryData          any   `json:"selectDiscoveryData,omitempty"`
+	SelectDiscoveryRulePrototype any   `json:"selectDiscoveryRulePrototype,omitempty"`
+	SelectHostGroups             any   `json:"selectHostGroups,omitempty"`
+	SelectTemplateGroups         any   `json:"selectTemplateGroups,omitempty"`
+	SelectTemplates              any   `json:"selectTemplates,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -86,6 +100,9 @@ func (s GraphPrototypeAPI) Get(ctx context.Context, params GraphPrototypeGetPara
 
 // GraphPrototypeCountParams contains the filters for graphprototype.get counts.
 type GraphPrototypeCountParams struct {
+	Inherited *bool `json:"inherited,omitempty"`
+	Templated *bool `json:"templated,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

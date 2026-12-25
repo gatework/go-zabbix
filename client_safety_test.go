@@ -31,7 +31,7 @@ func responseServer(t *testing.T, response func(rpcRequest) string, opts ...Opti
 		_, _ = io.WriteString(w, response(req))
 	}))
 	t.Cleanup(server.Close)
-	client, err := New(server.URL, opts...)
+	client, err := New(server.URL, Version74, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestRedirectsAreRefusedWithoutMutatingInjectedClient(t *testing.T) {
 			if injected {
 				opts = append(opts, WithHTTPClient(httpClient))
 			}
-			client, err := New(server.URL, opts...)
+			client, err := New(server.URL, Version74, opts...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -190,7 +190,7 @@ func TestHTTPStatusErrorBodyIsNotExposed(t *testing.T) {
 				_, _ = io.WriteString(w, "password-secret token-secret")
 			}))
 			defer server.Close()
-			client, err := New(server.URL)
+			client, err := New(server.URL, Version74)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -208,14 +208,14 @@ func TestDefaultTLSVerificationAndInjectedTrust(t *testing.T) {
 	}))
 	defer server.Close()
 	server.Config.ErrorLog = log.New(io.Discard, "", 0)
-	client, err := New(server.URL)
+	client, err := New(server.URL, Version74)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := client.APIInfo().Version(context.Background()); err == nil {
 		t.Fatal("default TLS accepted an untrusted certificate")
 	}
-	client, err = New(server.URL, WithHTTPClient(server.Client()))
+	client, err = New(server.URL, Version74, WithHTTPClient(server.Client()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestExistingBearerOptionsAndPayloadFreeLogging(t *testing.T) {
 		_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"counter":9007199254740993,"name":"response-secret"}}`, req["id"])
 	}))
 	defer server.Close()
-	client, err := New(server.URL, WithAPIToken("token-secret"), WithTimeout(20*time.Second), WithMaxResponseBytes(4<<20),
+	client, err := New(server.URL, Version74, WithAPIToken("token-secret"), WithTimeout(20*time.Second), WithMaxResponseBytes(4<<20),
 		WithLogger(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))))
 	if err != nil {
 		t.Fatal(err)
@@ -277,7 +277,7 @@ func TestCancellationDuringResponseRead(t *testing.T) {
 	}))
 	defer server.Close()
 	defer close(release)
-	client, err := New(server.URL)
+	client, err := New(server.URL, Version74)
 	if err != nil {
 		t.Fatal(err)
 	}

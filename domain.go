@@ -14,7 +14,7 @@ const (
 	SeverityDisaster
 )
 
-// Valid reports whether the value is supported by Zabbix 7.4.
+// Valid reports whether the value is defined by a supported Zabbix version.
 func (s Severity) Valid() bool { return s.validate() == nil }
 
 func (s Severity) validate() error {
@@ -36,7 +36,7 @@ const (
 	InterfaceTypeJMX
 )
 
-// Valid reports whether the value is supported by Zabbix 7.4.
+// Valid reports whether the value is defined by a supported Zabbix version.
 func (t InterfaceType) Valid() bool { return t.validate() == nil }
 
 func (t InterfaceType) validate() error {
@@ -57,7 +57,7 @@ const (
 	SNMPVersion3
 )
 
-// Valid reports whether the value is supported by Zabbix 7.4.
+// Valid reports whether the value is defined by a supported Zabbix version.
 func (v SNMPVersion) Valid() bool { return v.validate() == nil }
 
 func (v SNMPVersion) validate() error {
@@ -80,6 +80,12 @@ const (
 // Valid reports whether the collector is a server, proxy or proxy group.
 func (m MonitoredBy) Valid() bool { return m >= MonitoredByServer && m <= MonitoredByProxyGroup }
 
+// ItemTypeTelemetryQuery is the type of an APM telemetry query item or LLD rule.
+const ItemTypeTelemetryQuery = 24
+
+// ConnectorValueTypeJSON selects JSON item values in a connector bitmask.
+const ConnectorValueTypeJSON = 64
+
 // ItemValueType selects the stored item value representation and history table.
 type ItemValueType int
 
@@ -91,14 +97,15 @@ const (
 	ItemValueTypeUnsigned
 	ItemValueTypeText
 	ItemValueTypeBinary
+	ItemValueTypeJSON // Zabbix 8.0 and later.
 )
 
-// Valid reports whether the value is supported by Zabbix 7.4.
+// Valid reports whether the value is defined by a supported Zabbix version.
 func (v ItemValueType) Valid() bool { return v.validate() == nil }
 
 func (v ItemValueType) validate() error {
-	if v < ItemValueTypeFloat || v > ItemValueTypeBinary {
-		return ValidationError("item value type must be between 0 and 5")
+	if v < ItemValueTypeFloat || v > ItemValueTypeJSON {
+		return ValidationError("item value type must be between 0 and 6")
 	}
 	return nil
 }

@@ -109,6 +109,9 @@ func TestIntegrationMFADeleteNumericIDs(t *testing.T) {
 }
 
 func TestIntegrationHostInterfaceMassRemoveNumericIDs(t *testing.T) {
+	if Version(*zbxVersion) == Version80 {
+		t.Skip("hostinterface.massremove was removed in 8.0")
+	}
 	c, ctx := loginClient(t)
 	hostID, _, _ := integrationHost(t, c, ctx)
 	ids, err := c.HostInterface().Create(ctx, HostInterfaceCreateParams{

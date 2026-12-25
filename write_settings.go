@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 )
 
-// AutoregistrationUpdateParams contains writable Zabbix 7.4 fields.
+// AutoregistrationUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/autoregistration/object
 type AutoregistrationUpdateParams struct {
 	TLSAccept      *int    `json:"tls_accept,omitempty"`
@@ -17,9 +17,65 @@ func (p AutoregistrationUpdateParams) validate() error {
 	return nil
 }
 
-// SettingsUpdateParams contains writable Zabbix 7.4 fields.
+// SettingsUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/settings/object
 type SettingsUpdateParams struct {
+	MaxOverviewTableSize       *int              `json:"max_overview_table_size,omitempty"`
+	MaxInTable                 *int              `json:"max_in_table,omitempty"`
+	ServerCheckInterval        *int              `json:"server_check_interval,omitempty"`
+	SeverityColor0             *string           `json:"severity_color_0,omitempty"`
+	SeverityColor1             *string           `json:"severity_color_1,omitempty"`
+	SeverityColor2             *string           `json:"severity_color_2,omitempty"`
+	SeverityColor3             *string           `json:"severity_color_3,omitempty"`
+	SeverityColor4             *string           `json:"severity_color_4,omitempty"`
+	SeverityColor5             *string           `json:"severity_color_5,omitempty"`
+	CustomColor                *int              `json:"custom_color,omitempty"`
+	OkPeriod                   *string           `json:"ok_period,omitempty"`
+	ProblemUnackColor          *string           `json:"problem_unack_color,omitempty"`
+	ProblemAckColor            *string           `json:"problem_ack_color,omitempty"`
+	OkUnackColor               *string           `json:"ok_unack_color,omitempty"`
+	OkAckColor                 *string           `json:"ok_ack_color,omitempty"`
+	ProblemUnackStyle          *int              `json:"problem_unack_style,omitempty"`
+	ProblemAckStyle            *int              `json:"problem_ack_style,omitempty"`
+	OkUnackStyle               *int              `json:"ok_unack_style,omitempty"`
+	OkAckStyle                 *int              `json:"ok_ack_style,omitempty"`
+	URL                        *string           `json:"url,omitempty"`
+	DiscoveryGroupID           *string           `json:"discovery_groupid,omitempty"`
+	AlertUserGroupID           *string           `json:"alert_usrgrpid,omitempty"`
+	LoginAttempts              *int              `json:"login_attempts,omitempty"`
+	LoginBlock                 *string           `json:"login_block,omitempty"`
+	ValidateURISchemes         *int              `json:"validate_uri_schemes,omitempty"`
+	URIValidSchemes            *string           `json:"uri_valid_schemes,omitempty"`
+	XFrameOptions              *string           `json:"x_frame_options,omitempty"`
+	IframeSandboxingEnabled    *int              `json:"iframe_sandboxing_enabled,omitempty"`
+	IframeSandboxingExceptions *string           `json:"iframe_sandboxing_exceptions,omitempty"`
+	ConnectTimeout             *string           `json:"connect_timeout,omitempty"`
+	SocketTimeout              *string           `json:"socket_timeout,omitempty"`
+	MediaTypeTestTimeout       *string           `json:"media_type_test_timeout,omitempty"`
+	ItemTestTimeout            *string           `json:"item_test_timeout,omitempty"`
+	ScriptTimeout              *string           `json:"script_timeout,omitempty"`
+	ReportTestTimeout          *string           `json:"report_test_timeout,omitempty"`
+	AuditlogEnabled            *int              `json:"auditlog_enabled,omitempty"`
+	AuditlogMode               *int              `json:"auditlog_mode,omitempty"`
+	GeomapsTileURL             *string           `json:"geomaps_tile_url,omitempty"`
+	GeomapsMaxZoom             *int              `json:"geomaps_max_zoom,omitempty"`
+	GeomapsAttribution         *string           `json:"geomaps_attribution,omitempty"`
+	VaultProvider              *int              `json:"vault_provider,omitempty"`
+	ProxySecretsProvider       *int              `json:"proxy_secrets_provider,omitempty"`
+	TimeoutZabbixAgent         *string           `json:"timeout_zabbix_agent,omitempty"`
+	TimeoutSimpleCheck         *string           `json:"timeout_simple_check,omitempty"`
+	TimeoutSNMPAgent           *string           `json:"timeout_snmp_agent,omitempty"`
+	TimeoutExternalCheck       *string           `json:"timeout_external_check,omitempty"`
+	TimeoutDBMonitor           *string           `json:"timeout_db_monitor,omitempty"`
+	TimeoutHTTPAgent           *string           `json:"timeout_http_agent,omitempty"`
+	TimeoutSSHAgent            *string           `json:"timeout_ssh_agent,omitempty"`
+	TimeoutTelnetAgent         *string           `json:"timeout_telnet_agent,omitempty"`
+	TimeoutScript              *string           `json:"timeout_script,omitempty"`
+	TimeoutBrowser             *string           `json:"timeout_browser,omitempty"`
+	DeviceLinkTimeout          *string           `json:"device_link_timeout,omitempty"`
+	TimeoutTelemetryQuery      *string           `json:"timeout_telemetry_query,omitempty"`
+	APMGlobalDB                *APMDatabaseInput `json:"apm_global_db,omitempty"`
+
 	DefaultLang          *string `json:"default_lang,omitempty"`
 	DefaultTimezone      *string `json:"default_timezone,omitempty"`
 	DefaultTheme         *string `json:"default_theme,omitempty"`
@@ -45,9 +101,13 @@ func (p SettingsUpdateParams) validate() error {
 	return nil
 }
 
-// AuthenticationUpdateParams contains writable Zabbix 7.4 fields.
+// AuthenticationUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/authentication/object
 type AuthenticationUpdateParams struct {
+	SAMLCaseSensitive *int `json:"saml_case_sensitive,omitempty"`
+	LDAPJITStatus     *int `json:"ldap_jit_status,omitempty"`
+	SAMLJITStatus     *int `json:"saml_jit_status,omitempty"`
+
 	AuthenticationType   *int    `json:"authentication_type,omitempty"`
 	HTTPAuthEnabled      *int    `json:"http_auth_enabled,omitempty"`
 	HTTPLoginForm        *int    `json:"http_login_form,omitempty"`
@@ -69,9 +129,11 @@ func (p AuthenticationUpdateParams) validate() error {
 	return nil
 }
 
-// HousekeepingUpdateParams contains writable Zabbix 7.4 fields.
+// HousekeepingUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/housekeeping/object
 type HousekeepingUpdateParams struct {
+	HkEventsService *string `json:"hk_events_service,omitempty"`
+
 	HKEventsMode      *int    `json:"hk_events_mode,omitempty"`
 	HKEventsTrigger   *string `json:"hk_events_trigger,omitempty"`
 	HKEventsInternal  *string `json:"hk_events_internal,omitempty"`
@@ -97,7 +159,7 @@ func (p HousekeepingUpdateParams) validate() error {
 	return nil
 }
 
-// ModuleCreateParams contains writable Zabbix 7.4 fields.
+// ModuleCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/module/object
 type ModuleCreateParams struct {
 	ID           string          `json:"id"`
@@ -116,7 +178,7 @@ func (p ModuleCreateParams) validate() error {
 	return validateModuleConfig(p.Config)
 }
 
-// ModuleUpdateParams contains writable Zabbix 7.4 fields.
+// ModuleUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/module/object
 type ModuleUpdateParams struct {
 	ModuleID     string          `json:"moduleid"`

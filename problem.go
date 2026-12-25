@@ -11,6 +11,11 @@ func (c *Client) Problem() ProblemAPI { return ProblemAPI{c} }
 // Problem object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/problem/object
 type Problem struct {
+	CEPRuleID    string     `json:"cep_ruleid,omitempty"` // Zabbix 8.0
+	Flags        string     `json:"flags,omitempty"`      // Zabbix 8.0
+	CauseEventID string     `json:"cause_eventid,omitempty"`
+	URLs         []EventURL `json:"urls,omitzero"`
+
 	EventID         string                `json:"eventid,omitempty"`
 	Source          string                `json:"source,omitempty"`
 	Object          string                `json:"object,omitempty"`
@@ -36,6 +41,12 @@ type Problem struct {
 // ProblemGetParams queries the list form of problem.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type ProblemGetParams struct {
+	Action        *int     `json:"action,omitempty"`
+	ActionUserIDs []string `json:"action_userids,omitzero"`
+	Symptom       *bool    `json:"symptom,omitempty"`
+	EventIDFrom   string   `json:"eventid_from,omitempty"`
+	EventIDTill   string   `json:"eventid_till,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -68,6 +79,7 @@ type ProblemGetParams struct {
 
 // SuppressionData identifies a maintenance or manual suppression of a problem.
 type SuppressionData struct {
+	CEPRuleID     string `json:"cep_ruleid,omitempty"` // Zabbix 8.0
 	MaintenanceID string `json:"maintenanceid,omitempty"`
 	UserID        string `json:"userid,omitempty"`
 	SuppressUntil string `json:"suppress_until,omitempty"`
@@ -81,6 +93,12 @@ func (s ProblemAPI) Get(ctx context.Context, params ProblemGetParams) ([]Problem
 
 // ProblemCountParams contains the filters for problem.get counts.
 type ProblemCountParams struct {
+	Action        *int     `json:"action,omitempty"`
+	ActionUserIDs []string `json:"action_userids,omitzero"`
+	Symptom       *bool    `json:"symptom,omitempty"`
+	EventIDFrom   string   `json:"eventid_from,omitempty"`
+	EventIDTill   string   `json:"eventid_till,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

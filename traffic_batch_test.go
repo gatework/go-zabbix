@@ -52,7 +52,7 @@ func (respond metricTransport) RoundTrip(r *http.Request) (*http.Response, error
 
 func newMetricClient(t *testing.T, respond metricTransport) *zabbix.Client {
 	t.Helper()
-	client, err := zabbix.New("https://example.invalid/api_jsonrpc.php",
+	client, err := zabbix.New("https://example.invalid/api_jsonrpc.php", zabbix.Version74,
 		zabbix.WithHTTPClient(&http.Client{Transport: respond}),
 		zabbix.WithAPIToken("fixture-token"),
 	)

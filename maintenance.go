@@ -11,6 +11,9 @@ func (c *Client) Maintenance() MaintenanceAPI { return MaintenanceAPI{c} }
 // Maintenance object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/object
 type Maintenance struct {
+	Triggers   []Trigger              `json:"triggers,omitzero"`
+	EventNames []MaintenanceEventName `json:"event_names,omitzero"`
+
 	MaintenanceID   string `json:"maintenanceid,omitempty"`
 	Name            string `json:"name,omitempty"`
 	ActiveSince     string `json:"active_since,omitempty"`
@@ -52,6 +55,10 @@ type MaintenanceTag struct {
 // MaintenanceGetParams queries the list form of maintenance.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type MaintenanceGetParams struct {
+	TriggerIDs       []string `json:"triggerids,omitzero"`
+	SelectTriggers   any      `json:"selectTriggers,omitempty"`
+	SelectEventNames any      `json:"selectEventNames,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -80,6 +87,8 @@ func (s MaintenanceAPI) Get(ctx context.Context, params MaintenanceGetParams) ([
 
 // MaintenanceCountParams contains the filters for maintenance.get counts.
 type MaintenanceCountParams struct {
+	TriggerIDs []string `json:"triggerids,omitzero"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`

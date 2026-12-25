@@ -1,5 +1,7 @@
 # Zabbix 7.4 SDK review
 
+> Historical v0.6.0 snapshot. See the [current versioned contracts](api-contracts.md) for both API lines.
+
 The review started from the v0.5.0 checkout with the local engineering and
 web logout changes in place. The module remains a single standard-library
 package with Go 1.26 as its minimum. See the [migration table](../MIGRATION.md)

@@ -11,6 +11,8 @@ func (c *Client) Report() ReportAPI { return ReportAPI{c} }
 // Report object (Zabbix 7.x scheduled report).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/report/object
 type Report struct {
+	Weekdays string `json:"weekdays,omitempty"`
+
 	ReportID    string `json:"reportid,omitempty"`
 	UserID      string `json:"userid,omitempty"`
 	Name        string `json:"name,omitempty"`
@@ -49,6 +51,8 @@ type ReportUserGroup struct {
 // ReportGetParams queries the list form of report.get.
 // Output and selectors accept "extend" or []string; only documented selectors accept "count".
 type ReportGetParams struct {
+	Expired *bool `json:"expired,omitempty"`
+
 	Output                 any            `json:"output,omitempty"`
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
@@ -72,6 +76,8 @@ func (s ReportAPI) Get(ctx context.Context, params ReportGetParams) ([]Report, e
 
 // ReportCountParams contains the filters for report.get counts.
 type ReportCountParams struct {
+	Expired *bool `json:"expired,omitempty"`
+
 	Filter                 map[string]any `json:"filter,omitzero"`
 	Search                 map[string]any `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`
