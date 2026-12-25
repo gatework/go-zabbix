@@ -99,7 +99,9 @@ func (s *TrafficSeries) setLatest(till int64) {
 	if clock > 0 && clock <= till {
 		s.LastSampleAt = &clock
 		if till-clock <= 300 {
-			s.CurrentBPS = rateValue(s.Item.LastValue, s.multiplier())
+			if rate, ok := parseRate(s.Item.LastValue, s.multiplier()); ok {
+				s.CurrentBPS = new(rate)
+			}
 		}
 	}
 	s.Stale = clock > 0 && till-clock > 300
