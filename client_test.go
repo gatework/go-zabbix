@@ -167,7 +167,7 @@ func TestDeleteSendsIDArray(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Host.Delete: %v", err)
 	}
-	if len(ids) != 1 || ids[0] != "10084" {
+	if ids.Len() != 1 || ids.IDs()[0] != "10084" {
 		t.Fatalf("ids = %v, want [10084]", ids)
 	}
 	if string(capturedParams) != `["10084"]` {
@@ -246,7 +246,7 @@ func TestEventAcknowledge(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Acknowledge: %v", err)
 	}
-	if len(ids) != 1 || ids[0] != "42" {
+	if ids.Len() != 1 || ids.IDs()[0] != "42" {
 		t.Fatalf("ids = %v, want [42]", ids)
 	}
 	if (*got)[0].Method != "event.acknowledge" {

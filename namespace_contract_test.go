@@ -155,7 +155,7 @@ func TestEveryExposedSelectorHasAResultField(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(args) != 1 || string(args[tt.selector]) != `"extend"` {
+			if len(args.fields) != 1 || string(args.fields[tt.selector]) != `"extend"` {
 				t.Fatalf("arguments = %#v", args)
 			}
 			model := reflect.New(reflect.TypeOf(tt.model)).Interface()

@@ -21,7 +21,7 @@ func integrationProblemEvent(t *testing.T, c *Client, ctx context.Context) (stri
 	itemID := integrationID(t, ids, err)
 	ids, err = c.Trigger().Create(ctx, TriggerCreateParams{
 		Description: "SDK problem", Expression: fmt.Sprintf("last(/%s/sdk.problem)>0", hostName),
-		Priority: integrationValue(3), ManualClose: integrationValue(1),
+		Priority: new(SeverityAverage), ManualClose: integrationValue(1),
 	})
 	triggerID := integrationID(t, ids, err)
 	poll, cancel := context.WithTimeout(ctx, 90*time.Second)
@@ -67,7 +67,7 @@ func TestIntegrationEventZeroValues(t *testing.T) {
 	c, ctx := loginClient(t)
 	_, eventID := integrationProblemEvent(t, c, ctx)
 	ids, err := c.Event().Acknowledge(ctx, EventAcknowledgeParams{
-		EventIDs: []string{eventID}, Action: AckActionChangeSeverity, Severity: integrationValue(0),
+		EventIDs: []string{eventID}, Action: AckActionChangeSeverity, Severity: new(SeverityNotClassified),
 	})
 	if got := integrationID(t, ids, err); got != eventID {
 		t.Fatalf("acknowledged event = %s, want %s", got, eventID)

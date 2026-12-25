@@ -3,10 +3,12 @@ package zabbix
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"io"
 	"log"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"reflect"
 	"strings"
@@ -169,6 +171,23 @@ func TestNewRejectsTypedNilTransports(t *testing.T) {
 		if err != nil || c.httpClient.Transport != tr || hc.Transport != tr {
 			t.Fatal("nil default or non-nilable custom transport was changed or rejected")
 		}
+	}
+}
+
+func TestClientsRejectTypedNilCookieJar(t *testing.T) {
+	t.Parallel()
+	var jar *cookiejar.Jar
+	hc := &http.Client{Jar: jar}
+	client, err := New("https://example.invalid/", WithHTTPClient(hc))
+	if _, ok := errors.AsType[ValidationError](err); !ok || client != nil {
+		t.Fatalf("API client accepted typed nil cookie jar: %v", err)
+	}
+	web, err := NewWebClient("https://example.invalid/", WebOptions{HTTPClient: hc})
+	if !errors.Is(err, WebErrorInvalidRequest) || web != nil {
+		t.Fatalf("web client accepted typed nil cookie jar: %v", err)
+	}
+	if hc.Jar != jar {
+		t.Fatal("validation mutated the caller's cookie jar")
 	}
 }
 

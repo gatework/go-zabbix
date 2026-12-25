@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// ReportService wraps the "report" API namespace.
-type ReportService struct{ client *Client }
+// ReportAPI wraps the "report" API namespace.
+type ReportAPI struct{ client *Client }
 
 // Report returns the report service.
-func (c *Client) Report() *ReportService { return &ReportService{c} }
+func (c *Client) Report() ReportAPI { return ReportAPI{c} }
 
 // Report object (Zabbix 7.x scheduled report).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/report/object
@@ -66,7 +66,7 @@ type ReportGetParams struct {
 
 // Get retrieves reports matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/report/get
-func (s *ReportService) Get(ctx context.Context, params ReportGetParams) ([]Report, error) {
+func (s ReportAPI) Get(ctx context.Context, params ReportGetParams) ([]Report, error) {
 	return getList[Report](ctx, s.client, "report.get", params)
 }
 
@@ -82,26 +82,26 @@ type ReportCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ReportService) Count(ctx context.Context, params ReportCountParams) (uint64, error) {
+func (s ReportAPI) Count(ctx context.Context, params ReportCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "report.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ReportService) GetMap(ctx context.Context, params ReportGetParams) (map[string]Report, error) {
+func (s ReportAPI) GetMap(ctx context.Context, params ReportGetParams) (map[string]Report, error) {
 	return getMap[Report](ctx, s.client, "report.get", params)
 }
 
 // Create creates reports and returns the new report ids.
-func (s *ReportService) Create(ctx context.Context, items ...ReportCreateParams) ([]string, error) {
+func (s ReportAPI) Create(ctx context.Context, items ...ReportCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "report.create", "reportids", items)
 }
 
 // Update updates reports and returns the affected report ids.
-func (s *ReportService) Update(ctx context.Context, items ...ReportUpdateParams) ([]string, error) {
+func (s ReportAPI) Update(ctx context.Context, items ...ReportUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "report.update", "reportids", items)
 }
 
 // Delete deletes reports by id and returns the deleted report ids.
-func (s *ReportService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s ReportAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "report.delete", "reportids", ids)
 }

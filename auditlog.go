@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// AuditLogService wraps the "auditlog" API namespace.
-type AuditLogService struct{ client *Client }
+// AuditLogAPI wraps the "auditlog" API namespace.
+type AuditLogAPI struct{ client *Client }
 
 // AuditLog returns the auditlog service.
-func (c *Client) AuditLog() *AuditLogService { return &AuditLogService{c} }
+func (c *Client) AuditLog() AuditLogAPI { return AuditLogAPI{c} }
 
 // AuditLog is a single audit log record.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/auditlog/object
@@ -46,7 +46,7 @@ type AuditLogGetParams struct {
 
 // Get retrieves audit log records matching params. The auditlog API is read-only.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/auditlog/get
-func (s *AuditLogService) Get(ctx context.Context, params AuditLogGetParams) ([]AuditLog, error) {
+func (s AuditLogAPI) Get(ctx context.Context, params AuditLogGetParams) ([]AuditLog, error) {
 	return getList[AuditLog](ctx, s.client, "auditlog.get", params)
 }
 
@@ -64,11 +64,11 @@ type AuditLogCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *AuditLogService) Count(ctx context.Context, params AuditLogCountParams) (uint64, error) {
+func (s AuditLogAPI) Count(ctx context.Context, params AuditLogCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "auditlog.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *AuditLogService) GetMap(ctx context.Context, params AuditLogGetParams) (map[string]AuditLog, error) {
+func (s AuditLogAPI) GetMap(ctx context.Context, params AuditLogGetParams) (map[string]AuditLog, error) {
 	return getMap[AuditLog](ctx, s.client, "auditlog.get", params)
 }

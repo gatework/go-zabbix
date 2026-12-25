@@ -16,10 +16,18 @@ discovery or configuration changes. `Traffic` revalidates host and item identity
 on each read, including enabled status, numeric type, units and unsupported state.
 
 CPU, memory, availability and interface status use the existing typed `Host`,
-`Item`, `History`, `Problem` and `Trigger` APIs. The higher-level `MetricsService`
+`Item`, `History`, `Problem` and `Trigger` APIs. The higher-level `Metrics`
 rate helpers deliberately accept only numeric `bps` and `Bps` items. Counters
 must already be preprocessed by Zabbix into rates; the SDK does not derive a
 rate from an unlabelled cumulative counter.
+
+A keyword on `Items` triggers one search on `name` and another on `key_`.
+Each request keeps the exact host, enabled status, numeric type and unit
+constraints. In 7.4 [searchByAny also affects exact filters](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/CApiService.php#L958-L968).
+The SDK keeps up to 201 candidates from each branch, verifies the bindings,
+deduplicates by item ID and sorts by name then numeric ID before returning
+up to 200. `HasMore` reports a further eligible item in the merged candidates.
+A failed branch fails the search. A blank keyword uses one request.
 
 ## Fetch a period
 
@@ -61,6 +69,32 @@ minutes old relative to `Till`; it is independent of trend aggregation.
 Unknown/future last clocks do not supply a current value. `SampleCount == 0`
 means no valid received rate observations. On a sample-fetch failure, a series
 may retain validated identity/latest-sample metadata; always handle the error.
+
+## Read several series together
+
+`Metrics().TrafficBatch(ctx, queries)` accepts up to 64 entries, including
+duplicates. An empty input returns a non-nil empty slice without an RPC.
+See the [four-series example](../example_migration_test.go).
+
+1. Build the list from authorized bindings and remember the direction of each
+   entry. The SDK only receives host IDs, item IDs, windows and sampling modes.
+2. One `host.get` and one `item.get` resolve the distinct eligible IDs. The SDK
+   checks that each item belongs to its requested host. Each distinct valid
+   query then uses one bounded `history.get` or `trend.get`. Four independent
+   series therefore need at most six RPCs. At most four sample requests run
+   concurrently per batch. Different windows or modes use separate reads.
+3. Check the returned error first. A shared lookup failure, cancellation or
+   credential change discards the batch. The SDK pins a credential generation
+   for the operation, including single-series `Traffic`. A custom `TrafficSource`
+   must provide its own credential consistency.
+4. In input order, inspect `results[i].Err` before using `results[i].Series`.
+   Invalid input, missing items and sample failures affect the corresponding
+   entries. Other curves remain available. Repeated queries share the network
+   read and get independent copies of mutable data. A failed curve has no
+   implied zero rate.
+
+The [storage contracts](api-7.4-contracts.md#history-and-trend-storage) describe
+the SQL and Elasticsearch response shapes and their different test coverage.
 
 ## Attach the Zabbix image to an alert
 

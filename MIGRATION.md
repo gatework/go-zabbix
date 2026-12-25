@@ -1,3 +1,112 @@
+# v0.6.0
+
+Migrate the public types and writes together. The module path, Go 1.26 minimum,
+root package and Zabbix 7.4 target are unchanged. There are no compatibility
+aliases. The [contract inventory](docs/sdk-review.md) identifies the read and
+write surfaces and their regression tests.
+
+## Calls and receipts
+
+| Previous API | Current API | Caller action |
+| --- | --- | --- |
+| `*HostService`, `*ServiceService`, `*DServiceService` | `HostAPI`, `ServiceAPI`, `DServiceAPI` | Apply `*XxxService` → `XxxAPI` to all 58 RPC namespaces, including `APIInfoAPI` and `APITokenAPI`. Accessor names stay the same. |
+| `*MetricsService` | `Metrics` | Store the value returned by `client.Metrics()`. Use a consumer-owned interface for optional dependencies. |
+| `client.Host().Get(ctx, HostGetParams{...})` | Same call | Keep `Output`, `SelectXxx`, `Filter`, `Search`, `Count` and `GetMap`. See the enum changes below. |
+| `ids, err := ...` returning `[]string` | `receipt, err := ...` returning `IDReceipt` | Use `receipt.Len()`, `receipt.SingleID()` or `receipt.IDs()`. Update function and interface signatures too. |
+| `Authentication`, `Settings` and `Housekeeping` updates returning `[]string` | `FieldReceipt` | Check `err`, then use `Fields()` and `Len()`. |
+| `ok, err := client.Configuration().Import(...)` | `err := client.Configuration().Import(...)` | False, null and malformed results fail. `Autoregistration().Update` also returns only an error. |
+| `TokenGenerated` and other dedicated results | Unchanged | Keep handling each generated secret as sensitive data. |
+
+A receipt owns its data and returns copies in server order. A valid empty
+interface removal or replacement returns an allocated empty slice. The zero
+receipt returns nil. `SingleID` succeeds only for exactly one entry. Use
+`IDs()` or `Fields()` explicitly when forwarding a receipt as JSON.
+
+```go
+receipt, err := client.Host().Create(ctx, zabbix.HostCreateParams{
+    Host: "core-switch-01",
+    Groups: []zabbix.HostGroupRef{{GroupID: "12"}},
+})
+if err != nil {
+    return err
+}
+hostID, ok := receipt.SingleID()
+if !ok {
+    return errors.New("expected one created host")
+}
+fmt.Println(hostID)
+```
+
+## Domain values and configuration
+
+Read models keep their documented string fields. A pointer to a named integer
+requires a typed value, for example `new(zabbix.SeverityNotClassified)` for
+an explicit zero. Nil still omits an optional property.
+
+| Field | Accepted value |
+| --- | --- |
+| `EventAcknowledgeParams.Action` | `AckAction` flags, for example `AckActionAcknowledge \| AckActionAddMessage` |
+| Event severity, trigger and trigger prototype priority | `*Severity`, from `SeverityNotClassified` through `SeverityDisaster` |
+| Event and problem `Severities` in Get and Count | `[]Severity`. Media severity remains a bit mask. |
+| Host and prototype interface `Type` | `InterfaceTypeAgent`, `InterfaceTypeSNMP`, `InterfaceTypeIPMI` or `InterfaceTypeJMX` |
+| SNMP `Version` | `SNMPVersion1`, `SNMPVersion2c` or `SNMPVersion3` |
+| Host `MonitoredBy` | `MonitoredByServer`, `MonitoredByProxy` or `MonitoredByProxyGroup`. On create supply the matching positive decimal proxy or group ID. Updates may retain a stored ID. |
+| Item and prototype `ValueType`, history query `History` | `ItemValueType` constants with suffixes `Float`, `Character`, `Log`, `Unsigned`, `Text` or `Binary`. Optional fields use pointers. |
+| `Media.SendTo` and `UserMediaInput.SendTo` | Use `Recipient("on-call")` or `RecipientList([]string{"ops@example.invalid"})`. Inspect `IsList()` and `Values()`. An unset recipient is invalid on write. |
+| `TaskCreateParams{Type: 6, Request: ...}` | `TaskCreateParams{Request: CheckNowRequest{ItemID: "42"}}`. Use `DiagnosticRequest` for type 1 or `RefreshProxyRequest` for type 2. Only diagnostics accept the optional outer `ProxyID`. |
+| `ConfigurationExportParams.Options` and `ExportRaw` | `ConfigurationExportOptions{HostGroups: []string{"4"}}` and other category-specific ID lists |
+| `ConfigurationImportParams.Rules` | `ConfigurationImportRules` with `ImportRule`, `ImportSyncRule` or `ImportLinkRule` per category. Set `DeleteMissing` explicitly only when intended. |
+| `UserDirectory().Test` | `UserDirectoryTestParams` supplies a saved LDAP ID or connection fields plus test credentials |
+| `Configuration().ImportCompare`, `UserDirectory().Test`, `ScriptExecuteResult.Debug`, `Task.Result`, module `Config` and dashboard widget `Value` | `json.RawMessage`. Marshal application data once. Read fields with concrete types or a decoder using `UseNumber`. Module writes require an object and widget writes accept a JSON string or number. |
+| Action operation messages and commands | `SelectedObject[ActionOpMessage]` and `SelectedObject[ActionCommand]`. Inspect `Present` and `Value`. Routing lists and operation conditions use separate read types. |
+
+Invalid local RPC inputs expose `ValidationError` through `errors.AsType`.
+Use `RequestError.Kind` to distinguish server protocol or decoding failures.
+Queries for scripts now reject duplicate targets and invalid IDs locally.
+Missing or unexpected groups, unrequested scripts and duplicate script IDs
+invalidate the response. A selected object with `Present == false` and a
+non-nil `Value` cannot be marshaled.
+
+## Replacing all interfaces
+
+`HostInterface().ReplaceHostInterfaces` still performs one write RPC.
+`ReplaceVerified(ctx, params, expectedIDs)` also reads the editable host before
+and after the write. Supply the entire reviewed ID set, including IDs to remove.
+A nil list is invalid. An explicit empty expectation requires zero existing
+interfaces. An explicit empty `params.Interfaces` requests removal of all
+interfaces. Supply both `Type` and `Main` when switching the primary interface.
+
+| `InterfaceReplaceError.Stage` | Recovery |
+| --- | --- |
+| `InterfaceReplaceStagePreflight` | No write was attempted. Refresh the inventory and review any differences. |
+| `InterfaceReplaceStageWrite` | No valid receipt was obtained. Inspect server state before deciding whether to retry. |
+| `InterfaceReplaceStageReadback` | A write was acknowledged. Preserve the returned receipt and reconcile the live interfaces. |
+
+Use `errors.Is(err, zabbix.InterfaceErrorMismatch)` for observed mismatches.
+Another writer can change the host between RPCs. Serialize conflicting changes
+in the application when required. The check covers membership, addresses,
+type, primary status, address selection and port. It excludes SNMP details.
+
+## Downstream migration examples
+
+The [offline examples](example_migration_test.go) exercise the exported client
+against local HTTP responses. They have no imports from either application.
+
+| Consumer and previous dependency | Migration |
+| --- | --- |
+| motor circuit service, v0.5.0 | The consumer's `Hosts/Items/Item/Traffic` interface still accepts `client.Metrics()`. For a circuit view add `TrafficBatch` to the consumer interface and its test doubles. Apply permissions first, skip unbound directions, then map each ordered result back to A/Z and in/out. Preserve the 20-second budget and the application's window choice. |
+| go-admin inventory provider, v0.3.0 | Change `Monitoring()` to `Metrics()`. Map `ErrMonitoringInput`, `ErrMonitoringBinding` and `ErrMonitoringData` to `MetricErrorInvalidQuery`, `MetricErrorUnavailable` and `MetricErrorInvalidData` with `errors.Is`. Keep the borrowed transport, 4 MiB cap and 20-second timeout. Keep `TrafficSource` and `ReadTraffic` for the provider and convert seconds to milliseconds at the HTTP boundary. |
+
+Each SDK composite operation uses one installed credential generation. A
+credential change can return `AuthenticationErrorStateChanged`. A custom
+`TrafficSource` is responsible for identity consistency across its own calls.
+Keyword item searches issue two filtered requests and merge by ID before the
+200-item limit. See [traffic semantics](docs/monitoring.md).
+
+```sh
+go test -run '^Example(Metrics_TrafficBatch_motor|ReadTraffic_goAdmin)$' -v .
+```
+
 # v0.5.0
 
 Install with `go get github.com/gatework/go-zabbix@v0.5.0`. Go 1.26 or later

@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// CorrelationService wraps the "correlation" API namespace.
-type CorrelationService struct{ client *Client }
+// CorrelationAPI wraps the "correlation" API namespace.
+type CorrelationAPI struct{ client *Client }
 
 // Correlation returns the correlation service.
-func (c *Client) Correlation() *CorrelationService { return &CorrelationService{c} }
+func (c *Client) Correlation() CorrelationAPI { return CorrelationAPI{c} }
 
 // Correlation object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/object
@@ -65,7 +65,7 @@ type CorrelationGetParams struct {
 
 // Get retrieves correlations matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/get
-func (s *CorrelationService) Get(ctx context.Context, params CorrelationGetParams) ([]Correlation, error) {
+func (s CorrelationAPI) Get(ctx context.Context, params CorrelationGetParams) ([]Correlation, error) {
 	return getList[Correlation](ctx, s.client, "correlation.get", params)
 }
 
@@ -82,29 +82,29 @@ type CorrelationCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *CorrelationService) Count(ctx context.Context, params CorrelationCountParams) (uint64, error) {
+func (s CorrelationAPI) Count(ctx context.Context, params CorrelationCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "correlation.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *CorrelationService) GetMap(ctx context.Context, params CorrelationGetParams) (map[string]Correlation, error) {
+func (s CorrelationAPI) GetMap(ctx context.Context, params CorrelationGetParams) (map[string]Correlation, error) {
 	return getMap[Correlation](ctx, s.client, "correlation.get", params)
 }
 
 // Create creates correlations and returns the new correlation ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/create
-func (s *CorrelationService) Create(ctx context.Context, items ...CorrelationCreateParams) ([]string, error) {
+func (s CorrelationAPI) Create(ctx context.Context, items ...CorrelationCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "correlation.create", "correlationids", items)
 }
 
 // Update updates correlations and returns the affected correlation ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/update
-func (s *CorrelationService) Update(ctx context.Context, items ...CorrelationUpdateParams) ([]string, error) {
+func (s CorrelationAPI) Update(ctx context.Context, items ...CorrelationUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "correlation.update", "correlationids", items)
 }
 
 // Delete deletes correlations by id and returns the deleted correlation ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/delete
-func (s *CorrelationService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s CorrelationAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "correlation.delete", "correlationids", ids)
 }

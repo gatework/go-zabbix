@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// DRuleService wraps the "drule" API namespace.
-type DRuleService struct{ client *Client }
+// DRuleAPI wraps the "drule" API namespace.
+type DRuleAPI struct{ client *Client }
 
 // DRule returns the drule service.
-func (c *Client) DRule() *DRuleService { return &DRuleService{c} }
+func (c *Client) DRule() DRuleAPI { return DRuleAPI{c} }
 
 // DRule object (network discovery rule).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/drule/object
@@ -47,7 +47,7 @@ type DRuleGetParams struct {
 
 // Get retrieves network discovery rules matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/drule/get
-func (s *DRuleService) Get(ctx context.Context, params DRuleGetParams) ([]DRule, error) {
+func (s DRuleAPI) Get(ctx context.Context, params DRuleGetParams) ([]DRule, error) {
 	return getList[DRule](ctx, s.client, "drule.get", params)
 }
 
@@ -66,29 +66,29 @@ type DRuleCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *DRuleService) Count(ctx context.Context, params DRuleCountParams) (uint64, error) {
+func (s DRuleAPI) Count(ctx context.Context, params DRuleCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "drule.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *DRuleService) GetMap(ctx context.Context, params DRuleGetParams) (map[string]DRule, error) {
+func (s DRuleAPI) GetMap(ctx context.Context, params DRuleGetParams) (map[string]DRule, error) {
 	return getMap[DRule](ctx, s.client, "drule.get", params)
 }
 
 // Create creates discovery rules and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/drule/create
-func (s *DRuleService) Create(ctx context.Context, rules ...DRuleCreateParams) ([]string, error) {
+func (s DRuleAPI) Create(ctx context.Context, rules ...DRuleCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "drule.create", "druleids", rules)
 }
 
 // Update updates discovery rules and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/drule/update
-func (s *DRuleService) Update(ctx context.Context, rules ...DRuleUpdateParams) ([]string, error) {
+func (s DRuleAPI) Update(ctx context.Context, rules ...DRuleUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "drule.update", "druleids", rules)
 }
 
 // Delete deletes discovery rules by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/drule/delete
-func (s *DRuleService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s DRuleAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "drule.delete", "druleids", ids)
 }

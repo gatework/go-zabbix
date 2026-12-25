@@ -25,32 +25,32 @@ type objectWriteParams interface {
 
 func mutateIDs[T writeParams](
 	ctx context.Context, client *Client, method, key string, params []T,
-) ([]string, error) {
+) (IDReceipt, error) {
 	if err := validateWriteList(method, params); err != nil {
-		return nil, err
+		return IDReceipt{}, err
 	}
 	ids, err := mutationIDs(ctx, client, method, key, params, false)
 	if err != nil {
-		return nil, err
+		return IDReceipt{}, err
 	}
 	if len(ids) != len(params) {
-		return nil, requestError(method, ErrorKindProtocol, errors.New("created id count does not match object count"))
+		return IDReceipt{}, requestError(method, ErrorKindProtocol, errors.New("created id count does not match object count"))
 	}
 	// Task creation may reuse pending tasks, including several entries referring
 	// to the same item or to dependent items sharing a master item.
 	if method != "task.create" {
 		if err := uniqueIDs(ids); err != nil {
-			return nil, requestError(method, ErrorKindProtocol, err)
+			return IDReceipt{}, requestError(method, ErrorKindProtocol, err)
 		}
 	}
-	return ids, nil
+	return IDReceipt{ids}, nil
 }
 
 func updateIDs[T identifiedWriteParams](
 	ctx context.Context, client *Client, method, key string, params []T,
-) ([]string, error) {
+) (IDReceipt, error) {
 	if err := validateWriteList(method, params); err != nil {
-		return nil, err
+		return IDReceipt{}, err
 	}
 	expected := make([]string, len(params))
 	for i, param := range params {
@@ -58,17 +58,17 @@ func updateIDs[T identifiedWriteParams](
 	}
 	ids, err := mutationIDs(ctx, client, method, key, params, false)
 	if err != nil {
-		return nil, err
+		return IDReceipt{}, err
 	}
 	if err := correspondingIDs(ids, expected); err != nil {
-		return nil, requestError(method, ErrorKindProtocol, err)
+		return IDReceipt{}, requestError(method, ErrorKindProtocol, err)
 	}
-	return ids, nil
+	return IDReceipt{ids}, nil
 }
 
 func validateWriteList[T writeParams](method string, params []T) error {
 	if len(params) == 0 {
-		return requestError(method, ErrorKindInvalidParams, errors.New("at least one object is required"))
+		return requestError(method, ErrorKindInvalidParams, ValidationError("at least one object is required"))
 	}
 	for i, param := range params {
 		if err := param.validate(); err != nil {
@@ -78,34 +78,34 @@ func validateWriteList[T writeParams](method string, params []T) error {
 	return nil
 }
 
-func deleteIDs(ctx context.Context, client *Client, method, key string, ids []string) ([]string, error) {
+func deleteIDs(ctx context.Context, client *Client, method, key string, ids []string) (IDReceipt, error) {
 	if err := checkIDs(ids); err != nil {
-		return nil, requestError(method, ErrorKindInvalidParams, err)
+		return IDReceipt{}, requestError(method, ErrorKindInvalidParams, err)
 	}
 	result, err := mutationIDs(ctx, client, method, key, ids, false)
 	if err != nil {
-		return nil, err
+		return IDReceipt{}, err
 	}
 	if err := correspondingIDs(result, ids); err != nil {
-		return nil, requestError(method, ErrorKindProtocol, err)
+		return IDReceipt{}, requestError(method, ErrorKindProtocol, err)
 	}
-	return result, nil
+	return IDReceipt{result}, nil
 }
 
 func mutateObjectIDs[T objectWriteParams](
 	ctx context.Context, client *Client, method, key string, params T, allowEmpty bool,
-) ([]string, error) {
+) (IDReceipt, error) {
 	if err := params.validate(); err != nil {
-		return nil, requestError(method, ErrorKindInvalidParams, err)
+		return IDReceipt{}, requestError(method, ErrorKindInvalidParams, err)
 	}
 	ids, err := mutationIDs(ctx, client, method, key, params, allowEmpty)
 	if err != nil {
-		return nil, err
+		return IDReceipt{}, err
 	}
 	if err := params.validateResult(ids); err != nil {
-		return nil, requestError(method, ErrorKindProtocol, err)
+		return IDReceipt{}, requestError(method, ErrorKindProtocol, err)
 	}
-	return ids, nil
+	return IDReceipt{ids}, nil
 }
 
 // Compare decimal identities without changing their wire representation or
@@ -147,8 +147,8 @@ func checkIDs(ids []string) error {
 		return errors.New("at least one id is required")
 	}
 	for _, id := range ids {
-		if err := requireWriteID(id, "id"); err != nil {
-			return err
+		if !positiveDecimalID(id) {
+			return errors.New("expected positive decimal ids")
 		}
 	}
 	return nil
@@ -159,29 +159,22 @@ func checkIDs(ids []string) error {
 func mutationIDs(
 	ctx context.Context, client *Client, method, key string, params any, allowEmpty bool,
 ) ([]string, error) {
-	var result map[string]json.RawMessage
+	var result json.RawMessage
 	if err := client.Call(ctx, method, params, &result); err != nil {
 		return nil, err
 	}
-	raw, ok := result[key]
-	if !ok || string(raw) == "null" {
-		return nil, requestError(method, ErrorKindProtocol, fmt.Errorf("missing %s result", key))
+	raw, err := receiptField(result, key)
+	if err != nil {
+		return nil, requestError(method, ErrorKindProtocol, err)
 	}
-	// Zabbix 7.4 massadd wraps create's entire result in interfaceids once
-	// more. Accept that observed shape only for this method, as well as the
-	// documented flat array. Other malformed mutation results remain errors.
-	if method == "hostinterface.massadd" && bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) {
-		var nested map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &nested); err != nil {
-			return nil, requestError(method, ErrorKindDecode, err)
-		}
-		raw, ok = nested[key]
-		if !ok || string(raw) == "null" {
-			return nil, requestError(method, ErrorKindProtocol, fmt.Errorf("missing nested %s result", key))
+	// Only hostinterface.massadd wraps create's interfaceids a second time.
+	if method == "hostinterface.massadd" && bytes.HasPrefix(raw, []byte("{")) {
+		raw, err = receiptField(raw, key)
+		if err != nil {
+			return nil, requestError(method, ErrorKindProtocol, err)
 		}
 	}
 	var ids []string
-	var err error
 	switch method {
 	case "event.acknowledge", "hostinterface.massremove", "mfa.delete":
 		// These operations return PHP array keys, which may be JSON integers.
@@ -199,6 +192,17 @@ func mutationIDs(
 		return nil, requestError(method, ErrorKindProtocol, err)
 	}
 	return ids, nil
+}
+
+func receiptField(result json.RawMessage, key string) (json.RawMessage, error) {
+	var raw json.RawMessage
+	if err := decodeProtocolObject(result, map[string]any{key: &raw}); err != nil {
+		return nil, err
+	}
+	if raw == nil || bytes.Equal(raw, []byte("null")) {
+		return nil, fmt.Errorf("missing %s result", key)
+	}
+	return raw, nil
 }
 
 func decimalMutationIDs(raw json.RawMessage) ([]string, error) {
@@ -224,16 +228,16 @@ func decimalMutationIDs(raw json.RawMessage) ([]string, error) {
 
 func mutateFields[T writeParams](
 	ctx context.Context, client *Client, method string, params T,
-) ([]string, error) {
+) (FieldReceipt, error) {
 	body, expected, err := settingArguments(method, params)
 	if err != nil {
-		return nil, err
+		return FieldReceipt{}, err
 	}
 	if method == "settings.update" {
 		var provider string
 		if raw, ok := expected["geomaps_tile_provider"]; ok {
 			if err := json.Unmarshal(raw, &provider); err != nil {
-				return nil, requestError(method, ErrorKindInvalidParams, err)
+				return FieldReceipt{}, requestError(method, ErrorKindInvalidParams, err)
 			}
 		}
 		if provider != "" {
@@ -244,18 +248,18 @@ func mutateFields[T writeParams](
 	}
 	var fields []string
 	if err := client.Call(ctx, method, body, &fields); err != nil {
-		return nil, err
+		return FieldReceipt{}, err
 	}
 	if len(fields) != len(expected) {
-		return nil, requestError(method, ErrorKindProtocol, errors.New("updated fields do not match request"))
+		return FieldReceipt{}, requestError(method, ErrorKindProtocol, errors.New("updated fields do not match request"))
 	}
 	for _, field := range fields {
 		if _, ok := expected[field]; !ok {
-			return nil, requestError(method, ErrorKindProtocol, errors.New("unexpected or duplicate updated field"))
+			return FieldReceipt{}, requestError(method, ErrorKindProtocol, errors.New("unexpected or duplicate updated field"))
 		}
 		delete(expected, field)
 	}
-	return fields, nil
+	return FieldReceipt{fields}, nil
 }
 
 func mutateSetting[T writeParams](ctx context.Context, client *Client, method string, params T) error {
@@ -263,12 +267,16 @@ func mutateSetting[T writeParams](ctx context.Context, client *Client, method st
 	if err != nil {
 		return err
 	}
+	return requireSuccess(ctx, client, method, body)
+}
+
+func requireSuccess(ctx context.Context, client *Client, method string, body any) error {
 	var success bool
 	if err := client.Call(ctx, method, body, &success); err != nil {
 		return err
 	}
 	if !success {
-		return requestError(method, ErrorKindProtocol, errors.New("update result is not true"))
+		return requestError(method, ErrorKindProtocol, errors.New("operation result is not true"))
 	}
 	return nil
 }
@@ -286,7 +294,7 @@ func settingArguments[T writeParams](method string, params T) (json.RawMessage, 
 		return nil, nil, requestError(method, ErrorKindInvalidParams, err)
 	}
 	if len(fields) == 0 {
-		return nil, nil, requestError(method, ErrorKindInvalidParams, errors.New("at least one setting is required"))
+		return nil, nil, requestError(method, ErrorKindInvalidParams, ValidationError("at least one setting is required"))
 	}
 	return body, fields, nil
 }

@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// TemplateGroupService wraps the "templategroup" API namespace.
-type TemplateGroupService struct{ client *Client }
+// TemplateGroupAPI wraps the "templategroup" API namespace.
+type TemplateGroupAPI struct{ client *Client }
 
 // TemplateGroup returns the templategroup service.
-func (c *Client) TemplateGroup() *TemplateGroupService { return &TemplateGroupService{c} }
+func (c *Client) TemplateGroup() TemplateGroupAPI { return TemplateGroupAPI{c} }
 
 // TemplateGroupGetParams are the parameters for templategroup.get.
 // TemplateGroupGetParams queries the list form of templategroup.get.
@@ -34,7 +34,7 @@ type TemplateGroupGetParams struct {
 
 // Get retrieves template groups matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templategroup/get
-func (s *TemplateGroupService) Get(ctx context.Context, params TemplateGroupGetParams) ([]TemplateGroup, error) {
+func (s TemplateGroupAPI) Get(ctx context.Context, params TemplateGroupGetParams) ([]TemplateGroup, error) {
 	return getList[TemplateGroup](ctx, s.client, "templategroup.get", params)
 }
 
@@ -56,29 +56,29 @@ type TemplateGroupCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *TemplateGroupService) Count(ctx context.Context, params TemplateGroupCountParams) (uint64, error) {
+func (s TemplateGroupAPI) Count(ctx context.Context, params TemplateGroupCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "templategroup.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *TemplateGroupService) GetMap(ctx context.Context, params TemplateGroupGetParams) (map[string]TemplateGroup, error) {
+func (s TemplateGroupAPI) GetMap(ctx context.Context, params TemplateGroupGetParams) (map[string]TemplateGroup, error) {
 	return getMap[TemplateGroup](ctx, s.client, "templategroup.get", params)
 }
 
 // Create creates template groups and returns the new group ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templategroup/create
-func (s *TemplateGroupService) Create(ctx context.Context, groups ...TemplateGroupCreateParams) ([]string, error) {
+func (s TemplateGroupAPI) Create(ctx context.Context, groups ...TemplateGroupCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "templategroup.create", "groupids", groups)
 }
 
 // Update updates template groups and returns the affected group ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templategroup/update
-func (s *TemplateGroupService) Update(ctx context.Context, groups ...TemplateGroupUpdateParams) ([]string, error) {
+func (s TemplateGroupAPI) Update(ctx context.Context, groups ...TemplateGroupUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "templategroup.update", "groupids", groups)
 }
 
 // Delete deletes template groups by id and returns the deleted group ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templategroup/delete
-func (s *TemplateGroupService) Delete(ctx context.Context, groupIDs ...string) ([]string, error) {
+func (s TemplateGroupAPI) Delete(ctx context.Context, groupIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "templategroup.delete", "groupids", groupIDs)
 }

@@ -2,12 +2,12 @@ package zabbix
 
 import "context"
 
-// UserMacroService wraps the "usermacro" API namespace. It manages both host/template
+// UserMacroAPI wraps the "usermacro" API namespace. It manages both host/template
 // level user macros (UserMacro) and global macros (GlobalMacro).
-type UserMacroService struct{ client *Client }
+type UserMacroAPI struct{ client *Client }
 
 // UserMacro returns the usermacro service.
-func (c *Client) UserMacro() *UserMacroService { return &UserMacroService{c} }
+func (c *Client) UserMacro() UserMacroAPI { return UserMacroAPI{c} }
 
 // GlobalMacro is a global (server-wide) user macro.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/object
@@ -40,7 +40,7 @@ type UserMacroGetParams struct {
 
 // Get retrieves host/template user macros matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/get
-func (s *UserMacroService) Get(ctx context.Context, params UserMacroGetParams) ([]UserMacro, error) {
+func (s UserMacroAPI) Get(ctx context.Context, params UserMacroGetParams) ([]UserMacro, error) {
 	return getList[UserMacro](ctx, s.client, "usermacro.get", params)
 }
 
@@ -58,30 +58,30 @@ type UserMacroCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *UserMacroService) Count(ctx context.Context, params UserMacroCountParams) (uint64, error) {
+func (s UserMacroAPI) Count(ctx context.Context, params UserMacroCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "usermacro.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *UserMacroService) GetMap(ctx context.Context, params UserMacroGetParams) (map[string]UserMacro, error) {
+func (s UserMacroAPI) GetMap(ctx context.Context, params UserMacroGetParams) (map[string]UserMacro, error) {
 	return getMap[UserMacro](ctx, s.client, "usermacro.get", params)
 }
 
 // Create creates host/template user macros and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/create
-func (s *UserMacroService) Create(ctx context.Context, items ...HostMacroCreateParams) ([]string, error) {
+func (s UserMacroAPI) Create(ctx context.Context, items ...HostMacroCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "usermacro.create", "hostmacroids", items)
 }
 
 // Update updates host/template user macros and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/update
-func (s *UserMacroService) Update(ctx context.Context, items ...HostMacroUpdateParams) ([]string, error) {
+func (s UserMacroAPI) Update(ctx context.Context, items ...HostMacroUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "usermacro.update", "hostmacroids", items)
 }
 
 // Delete deletes host/template user macros by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/delete
-func (s *UserMacroService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s UserMacroAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "usermacro.delete", "hostmacroids", ids)
 }
 
@@ -116,7 +116,7 @@ type GlobalMacroCountParams struct {
 }
 
 // GetGlobal retrieves global macros. The entity switch is fixed by this method.
-func (s *UserMacroService) GetGlobal(ctx context.Context, params GlobalMacroGetParams) ([]GlobalMacro, error) {
+func (s UserMacroAPI) GetGlobal(ctx context.Context, params GlobalMacroGetParams) ([]GlobalMacro, error) {
 	return getList[GlobalMacro](ctx, s.client, "usermacro.get", struct {
 		GlobalMacroGetParams
 		GlobalMacro bool `json:"globalmacro"`
@@ -124,7 +124,7 @@ func (s *UserMacroService) GetGlobal(ctx context.Context, params GlobalMacroGetP
 }
 
 // CountGlobal counts global macros matching params.
-func (s *UserMacroService) CountGlobal(ctx context.Context, params GlobalMacroCountParams) (uint64, error) {
+func (s UserMacroAPI) CountGlobal(ctx context.Context, params GlobalMacroCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "usermacro.get", struct {
 		GlobalMacroCountParams
 		GlobalMacro bool `json:"globalmacro"`
@@ -132,7 +132,7 @@ func (s *UserMacroService) CountGlobal(ctx context.Context, params GlobalMacroCo
 }
 
 // GetGlobalMap retrieves global macros keyed by their global macro IDs.
-func (s *UserMacroService) GetGlobalMap(ctx context.Context, params GlobalMacroGetParams) (map[string]GlobalMacro, error) {
+func (s UserMacroAPI) GetGlobalMap(ctx context.Context, params GlobalMacroGetParams) (map[string]GlobalMacro, error) {
 	return getMap[GlobalMacro](ctx, s.client, "usermacro.get", struct {
 		GlobalMacroGetParams
 		GlobalMacro bool `json:"globalmacro"`
@@ -141,18 +141,18 @@ func (s *UserMacroService) GetGlobalMap(ctx context.Context, params GlobalMacroG
 
 // CreateGlobal creates global macros and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/createglobal
-func (s *UserMacroService) CreateGlobal(ctx context.Context, items ...GlobalMacroCreateParams) ([]string, error) {
+func (s UserMacroAPI) CreateGlobal(ctx context.Context, items ...GlobalMacroCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "usermacro.createglobal", "globalmacroids", items)
 }
 
 // UpdateGlobal updates global macros and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/updateglobal
-func (s *UserMacroService) UpdateGlobal(ctx context.Context, items ...GlobalMacroUpdateParams) ([]string, error) {
+func (s UserMacroAPI) UpdateGlobal(ctx context.Context, items ...GlobalMacroUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "usermacro.updateglobal", "globalmacroids", items)
 }
 
 // DeleteGlobal deletes global macros by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usermacro/deleteglobal
-func (s *UserMacroService) DeleteGlobal(ctx context.Context, ids ...string) ([]string, error) {
+func (s UserMacroAPI) DeleteGlobal(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "usermacro.deleteglobal", "globalmacroids", ids)
 }

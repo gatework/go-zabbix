@@ -7,11 +7,11 @@ import (
 	"errors"
 )
 
-// SLAService wraps the "sla" API namespace.
-type SLAService struct{ client *Client }
+// SLAAPI wraps the "sla" API namespace.
+type SLAAPI struct{ client *Client }
 
 // SLA returns the sla service.
-func (c *Client) SLA() *SLAService { return &SLAService{c} }
+func (c *Client) SLA() SLAAPI { return SLAAPI{c} }
 
 // SLA object (Zabbix 7.x).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/sla/object
@@ -73,7 +73,7 @@ type SLAGetParams struct {
 
 // Get retrieves SLAs matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/sla/get
-func (s *SLAService) Get(ctx context.Context, params SLAGetParams) ([]SLA, error) {
+func (s SLAAPI) Get(ctx context.Context, params SLAGetParams) ([]SLA, error) {
 	return getList[SLA](ctx, s.client, "sla.get", params)
 }
 
@@ -91,27 +91,27 @@ type SLACountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *SLAService) Count(ctx context.Context, params SLACountParams) (uint64, error) {
+func (s SLAAPI) Count(ctx context.Context, params SLACountParams) (uint64, error) {
 	return getCount(ctx, s.client, "sla.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *SLAService) GetMap(ctx context.Context, params SLAGetParams) (map[string]SLA, error) {
+func (s SLAAPI) GetMap(ctx context.Context, params SLAGetParams) (map[string]SLA, error) {
 	return getMap[SLA](ctx, s.client, "sla.get", params)
 }
 
 // Create creates SLAs and returns the new SLA ids.
-func (s *SLAService) Create(ctx context.Context, items ...SLACreateParams) ([]string, error) {
+func (s SLAAPI) Create(ctx context.Context, items ...SLACreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "sla.create", "slaids", items)
 }
 
 // Update updates SLAs and returns the affected SLA ids.
-func (s *SLAService) Update(ctx context.Context, items ...SLAUpdateParams) ([]string, error) {
+func (s SLAAPI) Update(ctx context.Context, items ...SLAUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "sla.update", "slaids", items)
 }
 
 // Delete deletes SLAs by id and returns the deleted SLA ids.
-func (s *SLAService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s SLAAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "sla.delete", "slaids", ids)
 }
 
@@ -162,7 +162,7 @@ type SLIExcludedDowntime struct {
 
 // GetSLI returns SLI (service level indicator) data for an SLA.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/sla/getsli
-func (s *SLAService) GetSLI(ctx context.Context, params SLAGetSLIParams) (*SLIResult, error) {
+func (s SLAAPI) GetSLI(ctx context.Context, params SLAGetSLIParams) (*SLIResult, error) {
 	// CSla::getSli derives serviceids from PHP array keys, which can encode IDs
 	// as JSON integers. RawMessage avoids converting those IDs through float64.
 	// Pointer scalars and non-nil arrays distinguish missing fields from zero.
@@ -258,8 +258,8 @@ func decodeSLIServiceIDs(target []string, messages []json.RawMessage) error {
 				return requestError("sla.getsli", ErrorKindDecode, err)
 			}
 		}
-		if err := requireWriteID(id, "serviceid"); err != nil {
-			return requestError("sla.getsli", ErrorKindProtocol, err)
+		if !positiveDecimalID(id) {
+			return requestError("sla.getsli", ErrorKindProtocol, errors.New("invalid service id"))
 		}
 		target[i] = id
 	}

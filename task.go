@@ -1,23 +1,26 @@
 package zabbix
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
-// TaskService wraps the "task" API namespace.
-type TaskService struct{ client *Client }
+// TaskAPI wraps the "task" API namespace.
+type TaskAPI struct{ client *Client }
 
 // Task returns the task service.
-func (c *Client) Task() *TaskService { return &TaskService{c} }
+func (c *Client) Task() TaskAPI { return TaskAPI{c} }
 
 // Task object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/task/object
 type Task struct {
-	TaskID  string `json:"taskid,omitempty"`
-	Type    string `json:"type,omitempty"`
-	Status  string `json:"status,omitempty"`
-	Clock   string `json:"clock,omitempty"`
-	TTL     string `json:"ttl,omitempty"`
-	ProxyID string `json:"proxyid,omitempty"`
-	Result  any    `json:"result,omitempty"`
+	TaskID  string          `json:"taskid,omitempty"`
+	Type    string          `json:"type,omitempty"`
+	Status  string          `json:"status,omitempty"`
+	Clock   string          `json:"clock,omitempty"`
+	TTL     string          `json:"ttl,omitempty"`
+	ProxyID string          `json:"proxyid,omitempty"`
+	Result  json.RawMessage `json:"result,omitempty"`
 }
 
 // TaskGetParams are the parameters for task.get. Unlike most get methods, task.get
@@ -32,17 +35,17 @@ type TaskGetParams struct {
 
 // Create creates tasks and returns the new task ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/task/create
-func (s *TaskService) Create(ctx context.Context, tasks ...TaskCreateParams) ([]string, error) {
+func (s TaskAPI) Create(ctx context.Context, tasks ...TaskCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "task.create", "taskids", tasks)
 }
 
 // Get retrieves tasks matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/task/get
-func (s *TaskService) Get(ctx context.Context, params TaskGetParams) ([]Task, error) {
+func (s TaskAPI) Get(ctx context.Context, params TaskGetParams) ([]Task, error) {
 	return getList[Task](ctx, s.client, "task.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *TaskService) GetMap(ctx context.Context, params TaskGetParams) (map[string]Task, error) {
+func (s TaskAPI) GetMap(ctx context.Context, params TaskGetParams) (map[string]Task, error) {
 	return getMap[Task](ctx, s.client, "task.get", params)
 }

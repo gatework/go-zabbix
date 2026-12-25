@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// GraphItemService wraps the "graphitem" API namespace.
-type GraphItemService struct{ client *Client }
+// GraphItemAPI wraps the "graphitem" API namespace.
+type GraphItemAPI struct{ client *Client }
 
 // GraphItem returns the graphitem service.
-func (c *Client) GraphItem() *GraphItemService { return &GraphItemService{c} }
+func (c *Client) GraphItem() GraphItemAPI { return GraphItemAPI{c} }
 
 // GraphItem object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphitem/object
@@ -40,7 +40,7 @@ type GraphItemGetParams struct {
 
 // Get retrieves graph items matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphitem/get
-func (s *GraphItemService) Get(ctx context.Context, params GraphItemGetParams) ([]GraphItem, error) {
+func (s GraphItemAPI) Get(ctx context.Context, params GraphItemGetParams) ([]GraphItem, error) {
 	return getList[GraphItem](ctx, s.client, "graphitem.get", params)
 }
 
@@ -53,11 +53,11 @@ type GraphItemCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *GraphItemService) Count(ctx context.Context, params GraphItemCountParams) (uint64, error) {
+func (s GraphItemAPI) Count(ctx context.Context, params GraphItemCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "graphitem.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *GraphItemService) GetMap(ctx context.Context, params GraphItemGetParams) (map[string]GraphItem, error) {
+func (s GraphItemAPI) GetMap(ctx context.Context, params GraphItemGetParams) (map[string]GraphItem, error) {
 	return getMap[GraphItem](ctx, s.client, "graphitem.get", params)
 }

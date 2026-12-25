@@ -7,35 +7,38 @@ import (
 	"errors"
 )
 
-// ConfigurationService wraps the "configuration" API namespace.
-type ConfigurationService struct{ client *Client }
+// ConfigurationAPI wraps the "configuration" API namespace.
+type ConfigurationAPI struct{ client *Client }
 
 // Configuration returns the configuration service.
-func (c *Client) Configuration() *ConfigurationService { return &ConfigurationService{c} }
+func (c *Client) Configuration() ConfigurationAPI { return ConfigurationAPI{c} }
 
 // ConfigurationExportParams are the parameters for configuration.export.
 type ConfigurationExportParams struct {
-	Format      string `json:"format"`
-	Prettyprint bool   `json:"prettyprint,omitempty"`
-	Options     any    `json:"options"`
+	Format      string                     `json:"format"`
+	Prettyprint bool                       `json:"prettyprint,omitempty"`
+	Options     ConfigurationExportOptions `json:"options"`
 }
 
 // ConfigurationImportParams are the parameters for configuration.import and
 // configuration.importcompare.
 type ConfigurationImportParams struct {
-	Format string `json:"format"`
-	Source string `json:"source"`
-	Rules  any    `json:"rules"`
+	Format string                   `json:"format"`
+	Source string                   `json:"source"`
+	Rules  ConfigurationImportRules `json:"rules"`
 }
 
 // Export returns serialized configuration in json, xml, or yaml format.
 // Use ExportRaw to receive the dynamic configuration object in raw format.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/configuration/export
-func (s *ConfigurationService) Export(ctx context.Context, params ConfigurationExportParams) (string, error) {
+func (s ConfigurationAPI) Export(ctx context.Context, params ConfigurationExportParams) (string, error) {
 	switch params.Format {
 	case "json", "xml", "yaml":
 	default:
 		return "", requestError("configuration.export", ErrorKindInvalidParams, errors.New("format must be json, xml, or yaml; use exportraw for raw"))
+	}
+	if err := params.Options.validate(); err != nil {
+		return "", requestError("configuration.export", ErrorKindInvalidParams, err)
 	}
 	var out string
 	err := s.client.Call(ctx, "configuration.export", params, &out)
@@ -46,7 +49,10 @@ func (s *ConfigurationService) Export(ctx context.Context, params ConfigurationE
 // format-dependent fields. options has the same shape as Export's Options field.
 // Zabbix 7.4 CConfiguration::validateExport accepts raw, and CRawExportWriter::write
 // returns the configuration object rather than a serialized string.
-func (s *ConfigurationService) ExportRaw(ctx context.Context, options any) (json.RawMessage, error) {
+func (s ConfigurationAPI) ExportRaw(ctx context.Context, options ConfigurationExportOptions) (json.RawMessage, error) {
+	if err := options.validate(); err != nil {
+		return nil, requestError("configuration.export", ErrorKindInvalidParams, err)
+	}
 	params := ConfigurationExportParams{Format: "raw", Options: options}
 	var raw json.RawMessage
 	if err := s.client.Call(ctx, "configuration.export", params, &raw); err != nil {
@@ -58,19 +64,42 @@ func (s *ConfigurationService) ExportRaw(ctx context.Context, options any) (json
 	return raw, nil
 }
 
-// Import imports the given configuration and reports whether it succeeded.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/configuration/import
-func (s *ConfigurationService) Import(ctx context.Context, params ConfigurationImportParams) (bool, error) {
-	var out bool
-	err := s.client.Call(ctx, "configuration.import", params, &out)
-	return out, err
+func (p ConfigurationImportParams) validate() error {
+	switch p.Format {
+	case "json", "xml", "yaml":
+	default:
+		return ValidationError("import format must be json, xml or yaml")
+	}
+	if p.Source == "" {
+		return ValidationError("import source is required")
+	}
+	return nil
 }
 
-// ImportCompare compares the given configuration against the current one and
-// returns the differences.
+// Import applies configuration according to the specified rules. Only a true
+// server result indicates success.
+// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/configuration/import
+func (s ConfigurationAPI) Import(ctx context.Context, params ConfigurationImportParams) error {
+	const method = "configuration.import"
+	if err := params.validate(); err != nil {
+		return requestError(method, ErrorKindInvalidParams, err)
+	}
+	return requireSuccess(ctx, s.client, method, params)
+}
+
+// ImportCompare returns the format-dependent differences as lossless JSON.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/configuration/importcompare
-func (s *ConfigurationService) ImportCompare(ctx context.Context, params ConfigurationImportParams) (any, error) {
-	var out any
-	err := s.client.Call(ctx, "configuration.importcompare", params, &out)
-	return out, err
+func (s ConfigurationAPI) ImportCompare(ctx context.Context, params ConfigurationImportParams) (json.RawMessage, error) {
+	const method = "configuration.importcompare"
+	if err := params.validate(); err != nil {
+		return nil, requestError(method, ErrorKindInvalidParams, err)
+	}
+	var out json.RawMessage
+	if err := s.client.Call(ctx, method, params, &out); err != nil {
+		return nil, err
+	}
+	if !bytes.HasPrefix(out, []byte("{")) && !isEmptyArray(out) {
+		return nil, requestError(method, ErrorKindProtocol, errors.New("expected configuration differences or an empty array"))
+	}
+	return out, nil
 }

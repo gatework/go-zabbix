@@ -85,6 +85,16 @@ func TestReadTraffic_GoAdminGolden(t *testing.T) {
 	}
 }
 
+func TestReadTraffic_NilSource(t *testing.T) {
+	t.Parallel()
+	q := zabbix.TrafficQuery{HostID: "1", ItemID: "10", From: 1, Till: 2}
+	for _, source := range []zabbix.TrafficSource{nil, (*trafficFixture)(nil), (*zabbix.Metrics)(nil)} {
+		if _, err := zabbix.ReadTraffic(t.Context(), source, q); !errors.Is(err, zabbix.MetricErrorInvalidQuery) {
+			t.Fatalf("nil %T source = %v", source, err)
+		}
+	}
+}
+
 func TestReadTraffic_CurrentOwnershipAndPartial(t *testing.T) {
 	t.Parallel()
 	source := &trafficFixture{partial: true,

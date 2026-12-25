@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// TemplateService wraps the "template" API namespace.
-type TemplateService struct{ client *Client }
+// TemplateAPI wraps the "template" API namespace.
+type TemplateAPI struct{ client *Client }
 
 // Template returns the template service.
-func (c *Client) Template() *TemplateService { return &TemplateService{c} }
+func (c *Client) Template() TemplateAPI { return TemplateAPI{c} }
 
 // Template object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/template/object
@@ -69,7 +69,7 @@ type TemplateGetParams struct {
 
 // Get retrieves templates matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/template/get
-func (s *TemplateService) Get(ctx context.Context, params TemplateGetParams) ([]Template, error) {
+func (s TemplateAPI) Get(ctx context.Context, params TemplateGetParams) ([]Template, error) {
 	return getList[Template](ctx, s.client, "template.get", params)
 }
 
@@ -93,29 +93,29 @@ type TemplateCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *TemplateService) Count(ctx context.Context, params TemplateCountParams) (uint64, error) {
+func (s TemplateAPI) Count(ctx context.Context, params TemplateCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "template.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *TemplateService) GetMap(ctx context.Context, params TemplateGetParams) (map[string]Template, error) {
+func (s TemplateAPI) GetMap(ctx context.Context, params TemplateGetParams) (map[string]Template, error) {
 	return getMap[Template](ctx, s.client, "template.get", params)
 }
 
 // Create creates templates and returns the new template ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/template/create
-func (s *TemplateService) Create(ctx context.Context, templates ...TemplateCreateParams) ([]string, error) {
+func (s TemplateAPI) Create(ctx context.Context, templates ...TemplateCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "template.create", "templateids", templates)
 }
 
 // Update updates templates and returns the affected template ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/template/update
-func (s *TemplateService) Update(ctx context.Context, templates ...TemplateUpdateParams) ([]string, error) {
+func (s TemplateAPI) Update(ctx context.Context, templates ...TemplateUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "template.update", "templateids", templates)
 }
 
 // Delete deletes templates by id and returns the deleted template ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/template/delete
-func (s *TemplateService) Delete(ctx context.Context, templateIDs ...string) ([]string, error) {
+func (s TemplateAPI) Delete(ctx context.Context, templateIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "template.delete", "templateids", templateIDs)
 }

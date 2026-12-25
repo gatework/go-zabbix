@@ -1,12 +1,15 @@
 package zabbix
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
-// DashboardService wraps the "dashboard" API namespace.
-type DashboardService struct{ client *Client }
+// DashboardAPI wraps the "dashboard" API namespace.
+type DashboardAPI struct{ client *Client }
 
 // Dashboard returns the dashboard service.
-func (c *Client) Dashboard() *DashboardService { return &DashboardService{c} }
+func (c *Client) Dashboard() DashboardAPI { return DashboardAPI{c} }
 
 // Dashboard object (Zabbix 7.x).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
@@ -48,9 +51,9 @@ type DashboardWidget struct {
 
 // DashboardWidgetField is a configuration field of a dashboard widget.
 type DashboardWidgetField struct {
-	Type  string `json:"type,omitempty"`
-	Name  string `json:"name,omitempty"`
-	Value any    `json:"value,omitempty"`
+	Type  string          `json:"type,omitempty"`
+	Name  string          `json:"name,omitempty"`
+	Value json.RawMessage `json:"value,omitempty"`
 }
 
 // DashboardUser grants a user access to a dashboard.
@@ -88,7 +91,7 @@ type DashboardGetParams struct {
 
 // Get retrieves dashboards matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/get
-func (s *DashboardService) Get(ctx context.Context, params DashboardGetParams) ([]Dashboard, error) {
+func (s DashboardAPI) Get(ctx context.Context, params DashboardGetParams) ([]Dashboard, error) {
 	return getList[Dashboard](ctx, s.client, "dashboard.get", params)
 }
 
@@ -105,26 +108,26 @@ type DashboardCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *DashboardService) Count(ctx context.Context, params DashboardCountParams) (uint64, error) {
+func (s DashboardAPI) Count(ctx context.Context, params DashboardCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "dashboard.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *DashboardService) GetMap(ctx context.Context, params DashboardGetParams) (map[string]Dashboard, error) {
+func (s DashboardAPI) GetMap(ctx context.Context, params DashboardGetParams) (map[string]Dashboard, error) {
 	return getMap[Dashboard](ctx, s.client, "dashboard.get", params)
 }
 
 // Create creates dashboards and returns the new dashboard ids.
-func (s *DashboardService) Create(ctx context.Context, items ...DashboardCreateParams) ([]string, error) {
+func (s DashboardAPI) Create(ctx context.Context, items ...DashboardCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "dashboard.create", "dashboardids", items)
 }
 
 // Update updates dashboards and returns the affected dashboard ids.
-func (s *DashboardService) Update(ctx context.Context, items ...DashboardUpdateParams) ([]string, error) {
+func (s DashboardAPI) Update(ctx context.Context, items ...DashboardUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "dashboard.update", "dashboardids", items)
 }
 
 // Delete deletes dashboards by id and returns the deleted dashboard ids.
-func (s *DashboardService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s DashboardAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "dashboard.delete", "dashboardids", ids)
 }

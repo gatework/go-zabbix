@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// AlertService wraps the "alert" API namespace.
-type AlertService struct{ client *Client }
+// AlertAPI wraps the "alert" API namespace.
+type AlertAPI struct{ client *Client }
 
 // Alert returns the alert service.
-func (c *Client) Alert() *AlertService { return &AlertService{c} }
+func (c *Client) Alert() AlertAPI { return AlertAPI{c} }
 
 // Alert object. The alert API is read-only.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/alert/object
@@ -63,7 +63,7 @@ type AlertGetParams struct {
 
 // Get retrieves alerts matching params. Note the alert API is read-only.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/alert/get
-func (s *AlertService) Get(ctx context.Context, params AlertGetParams) ([]Alert, error) {
+func (s AlertAPI) Get(ctx context.Context, params AlertGetParams) ([]Alert, error) {
 	return getList[Alert](ctx, s.client, "alert.get", params)
 }
 
@@ -88,11 +88,11 @@ type AlertCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *AlertService) Count(ctx context.Context, params AlertCountParams) (uint64, error) {
+func (s AlertAPI) Count(ctx context.Context, params AlertCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "alert.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *AlertService) GetMap(ctx context.Context, params AlertGetParams) (map[string]Alert, error) {
+func (s AlertAPI) GetMap(ctx context.Context, params AlertGetParams) (map[string]Alert, error) {
 	return getMap[Alert](ctx, s.client, "alert.get", params)
 }

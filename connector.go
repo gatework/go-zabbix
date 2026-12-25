@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// ConnectorService wraps the "connector" API namespace.
-type ConnectorService struct{ client *Client }
+// ConnectorAPI wraps the "connector" API namespace.
+type ConnectorAPI struct{ client *Client }
 
 // Connector returns the connector service.
-func (c *Client) Connector() *ConnectorService { return &ConnectorService{c} }
+func (c *Client) Connector() ConnectorAPI { return ConnectorAPI{c} }
 
 // Connector object (Zabbix 7.0+).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/object
@@ -65,7 +65,7 @@ type ConnectorGetParams struct {
 
 // Get retrieves connectors matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/get
-func (s *ConnectorService) Get(ctx context.Context, params ConnectorGetParams) ([]Connector, error) {
+func (s ConnectorAPI) Get(ctx context.Context, params ConnectorGetParams) ([]Connector, error) {
 	return getList[Connector](ctx, s.client, "connector.get", params)
 }
 
@@ -81,29 +81,29 @@ type ConnectorCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ConnectorService) Count(ctx context.Context, params ConnectorCountParams) (uint64, error) {
+func (s ConnectorAPI) Count(ctx context.Context, params ConnectorCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "connector.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ConnectorService) GetMap(ctx context.Context, params ConnectorGetParams) (map[string]Connector, error) {
+func (s ConnectorAPI) GetMap(ctx context.Context, params ConnectorGetParams) (map[string]Connector, error) {
 	return getMap[Connector](ctx, s.client, "connector.get", params)
 }
 
 // Create creates connectors and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/create
-func (s *ConnectorService) Create(ctx context.Context, connectors ...ConnectorCreateParams) ([]string, error) {
+func (s ConnectorAPI) Create(ctx context.Context, connectors ...ConnectorCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "connector.create", "connectorids", connectors)
 }
 
 // Update updates connectors and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/update
-func (s *ConnectorService) Update(ctx context.Context, connectors ...ConnectorUpdateParams) ([]string, error) {
+func (s ConnectorAPI) Update(ctx context.Context, connectors ...ConnectorUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "connector.update", "connectorids", connectors)
 }
 
 // Delete deletes connectors by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/delete
-func (s *ConnectorService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s ConnectorAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "connector.delete", "connectorids", ids)
 }

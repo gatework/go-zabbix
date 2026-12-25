@@ -1,11 +1,7 @@
 //go:build integration
 
-// Package zabbix integration tests run against a live Zabbix server.
-//
-// Start the stack with `docker compose up -d` and run:
-//
-//	go test -tags=integration -v \
-//	  -zbx.url=http://localhost:8080/api_jsonrpc.php -zbx.user=Admin -zbx.pass=zabbix
+// Run the integration suite with make integration. The wrapper owns the
+// temporary database, isolated Compose project and ephemeral API endpoint.
 package zabbix
 
 import (
@@ -17,7 +13,7 @@ import (
 )
 
 var (
-	zbxURL  = flag.String("zbx.url", "http://localhost:8080/api_jsonrpc.php", "Zabbix API url")
+	zbxURL  = flag.String("zbx.url", "", "disposable Zabbix API endpoint")
 	zbxUser = flag.String("zbx.user", "Admin", "Zabbix username")
 	zbxPass = flag.String("zbx.pass", "zabbix", "Zabbix password")
 )
@@ -179,10 +175,10 @@ func TestIntegrationHostGroupCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if len(ids) != 1 {
+	if ids.Len() != 1 {
 		t.Fatalf("create returned ids %v, want 1", ids)
 	}
-	groupID := ids[0]
+	groupID := ids.IDs()[0]
 	t.Logf("created host group %s", groupID)
 
 	// Ensure it is cleaned up even if a later step fails.
@@ -212,7 +208,7 @@ func TestIntegrationHostGroupCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("delete: %v", err)
 	}
-	if len(delIDs) != 1 || delIDs[0] != groupID {
+	if delIDs.Len() != 1 || delIDs.IDs()[0] != groupID {
 		t.Fatalf("delete returned %v, want [%s]", delIDs, groupID)
 	}
 	deleted = true

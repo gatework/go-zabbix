@@ -21,8 +21,13 @@ import (
 )
 
 func webSessionCookie() string {
+	return webSessionCookieFor("0123456789abcdef0123456789abcdef")
+}
+
+func webSessionCookieFor(id string) string {
 	// A fixture envelope, not a real signature. The server owns signature checking.
-	return url.PathEscape(base64.StdEncoding.EncodeToString([]byte(`{"sessionid":"0123456789abcdef0123456789abcdef","sign":"fixture-signature"}`)))
+	data, _ := json.Marshal(map[string]string{"sessionid": id, "sign": "fixture-signature"})
+	return url.PathEscape(base64.StdEncoding.EncodeToString(data))
 }
 
 func chartPNG(t *testing.T, width, height int) []byte {
@@ -127,8 +132,13 @@ func TestWebClient_LoginChartLogout(t *testing.T) {
 
 func assertChartRequest(t *testing.T, r *http.Request) {
 	t.Helper()
+	assertChartRequestWithCookie(t, r, webSessionCookie())
+}
+
+func assertChartRequestWithCookie(t *testing.T, r *http.Request, expected string) {
+	t.Helper()
 	cookie, err := r.Cookie("zbx_session")
-	if err != nil || cookie.Value != webSessionCookie() || r.Header.Get("Authorization") != "" {
+	if err != nil || cookie.Value != expected || r.Header.Get("Authorization") != "" {
 		t.Error("chart must use its cookie without an API bearer token")
 	}
 	q := r.URL.Query()

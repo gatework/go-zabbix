@@ -1,6 +1,7 @@
 package zabbix_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,9 +23,9 @@ type metricsRPCRequest struct {
 	Params  map[string]any `json:"params"`
 }
 
-func metricsFixture(t *testing.T, response map[string]any) (*zabbix.MetricsService, <-chan metricsRPCRequest) {
+func metricsFixture(t *testing.T, response map[string]any) (zabbix.Metrics, <-chan metricsRPCRequest) {
 	t.Helper()
-	requests := make(chan metricsRPCRequest, 1)
+	requests := make(chan metricsRPCRequest, 2)
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer fixture-secret" {
 			t.Error("SDK request did not preserve POST/token authentication")
@@ -111,7 +112,7 @@ func TestMetricsHostAndItemLookupsAreBoundedAndRejectWrongOwnership(t *testing.T
 	assertMetricsRequest(t, requests, "item.get", `{
 		"output":["itemid","hostid","name","key_","units","value_type","status","state","lastvalue","lastclock"],
 		"hostids":["1"],"filter":{"value_type":["0","3"],"status":"0","units":["bps","Bps"]},
-		"sortfield":["name"],"limit":201
+		"sortfield":["name","itemid"],"limit":201
 	}`)
 	for _, keyword := range []string{"", strings.Repeat("a", 129), "a\x00b"} {
 		if _, err = p.Hosts(t.Context(), keyword); !errors.Is(err, zabbix.MetricErrorInvalidQuery) {
@@ -120,7 +121,7 @@ func TestMetricsHostAndItemLookupsAreBoundedAndRejectWrongOwnership(t *testing.T
 	}
 }
 
-func TestMetricsItemSearchLimitPrecedesBusinessFiltering(t *testing.T) {
+func TestMetrics_ItemsRetainsProbeUntilAfterFiltering(t *testing.T) {
 	rows := make([]map[string]string, 201)
 	for i := range rows {
 		rows[i] = map[string]string{
@@ -131,14 +132,18 @@ func TestMetricsItemSearchLimitPrecedesBusinessFiltering(t *testing.T) {
 	rows[200]["hostid"] = "1"
 	p, requests := metricsFixture(t, map[string]any{"result": rows})
 	items, err := p.Items(t.Context(), "1", " Receive ")
-	if err != nil || len(items.Items) != 0 || !items.HasMore {
-		t.Fatalf("item bound must precede filtering: %+v %v", items, err)
+	if err != nil || len(items.Items) != 1 || items.Items[0].ID != "201" || items.HasMore {
+		t.Fatalf("lost the valid 201st row, or counted rejected rows: %+v %v", items, err)
 	}
-	assertMetricsRequest(t, requests, "item.get", `{
-		"output":["itemid","hostid","name","key_","units","value_type","status","state","lastvalue","lastclock"],
-		"hostids":["1"],"filter":{"value_type":["0","3"],"status":"0","units":["bps","Bps"]},
-		"search":{"name":"Receive","key_":"Receive"},"searchByAny":true,"sortfield":["name"],"limit":201
-	}`)
+	// Zabbix applies searchByAny to filter as well. Two single-field
+	// searches keep the exact filters conjunctive before the limit.
+	for _, field := range []string{"name", "key_"} {
+		assertMetricsRequest(t, requests, "item.get", fmt.Sprintf(`{
+			"output":["itemid","hostid","name","key_","units","value_type","status","state","lastvalue","lastclock"],
+			"hostids":["1"],"filter":{"value_type":["0","3"],"status":"0","units":["bps","Bps"]},
+			"search":{"%s":"Receive"},"sortfield":["name","itemid"],"limit":201
+		}`, field))
+	}
 }
 
 func TestMetricsHostAndItemBindings(t *testing.T) {
@@ -205,7 +210,7 @@ func TestMetricsHistoryCapValueTypesAndTrendQuery(t *testing.T) {
 		t.Run(valueType, func(t *testing.T) {
 			result := make([]map[string]string, 12002)
 			for i := range result {
-				result[i] = map[string]string{"clock": fmt.Sprint(20000 - i), "value": "1.25"}
+				result[i] = map[string]string{"itemid": "10", "clock": fmt.Sprint(20000 - i), "value": "1.25"}
 			}
 			result[12000]["value"] = "900"
 			p, requests := metricsFixture(t, map[string]any{"result": result})
@@ -214,28 +219,28 @@ func TestMetricsHistoryCapValueTypesAndTrendQuery(t *testing.T) {
 				t.Fatalf("history cap: %d %v %v", len(rows), partial, err)
 			}
 			assertMetricsRequest(t, requests, "history.get", fmt.Sprintf(`{
-				"output":["clock","value"],"itemids":["10"],"history":%s,"time_from":0,"time_till":20000,
+				"output":["itemid","clock","value"],"itemids":["10"],"history":%s,"time_from":0,"time_till":20000,
 				"sortfield":["clock"],"sortorder":["DESC"],"limit":12001
 			}`, valueType))
 		})
 	}
 	p, requests := metricsFixture(t, map[string]any{"result": []map[string]string{
-		{"clock": "1000", "num": "3", "value_avg": "12.5", "value_max": "900"},
-		{"clock": "0", "num": "1", "value_avg": "2", "value_max": "3"},
+		{"itemid": "10", "clock": "1000", "num": "3", "value_avg": "12.5", "value_max": "900"},
+		{"itemid": "10", "clock": "0", "num": "1", "value_avg": "2", "value_max": "3"},
 	}})
 	rows, partial, err := p.Trends(t.Context(), "10", 0, 2000)
 	if err != nil || partial || len(rows) != 2 || rows[0] != (zabbix.MetricTrend{Clock: 1000, Count: 3, Avg: "12.5", Max: "900"}) || rows[1].Clock != 0 {
 		t.Fatalf("trend observations changed: %+v %v %v", rows, partial, err)
 	}
 	assertMetricsRequest(t, requests, "trend.get", `{
-		"output":["clock","num","value_avg","value_max"],"itemids":["10"],"time_from":0,"time_till":2000,"limit":201
+		"output":["itemid","clock","num","value_avg","value_max"],"itemids":["10"],"time_from":0,"time_till":2000,"limit":201
 	}`)
 }
 
 func TestMetricsTrendProbeRemainsAvailableForPeak(t *testing.T) {
 	result := make([]map[string]string, 202)
 	for i := range result {
-		result[i] = map[string]string{"clock": fmt.Sprint(i * 3600), "num": "1", "value_avg": "1", "value_max": "1"}
+		result[i] = map[string]string{"itemid": "10", "clock": fmt.Sprint(i * 3600), "num": "1", "value_avg": "1", "value_max": "1"}
 	}
 	result[200]["value_max"] = "900"
 	p, _ := metricsFixture(t, map[string]any{"result": result})
@@ -252,7 +257,7 @@ func TestMetricsEmptySeriesPreserveZeroTimeBounds(t *testing.T) {
 		t.Fatalf("empty history = %+v, %v, %v", samples, partial, err)
 	}
 	assertMetricsRequest(t, requests, "history.get", `{
-		"output":["clock","value"],"itemids":["10"],"history":0,"time_from":0,"time_till":0,
+		"output":["itemid","clock","value"],"itemids":["10"],"history":0,"time_from":0,"time_till":0,
 		"sortfield":["clock"],"sortorder":["DESC"],"limit":12001
 	}`)
 	trends, partial, err := p.Trends(t.Context(), "10", 0, 0)
@@ -260,7 +265,7 @@ func TestMetricsEmptySeriesPreserveZeroTimeBounds(t *testing.T) {
 		t.Fatalf("empty trends = %+v, %v, %v", trends, partial, err)
 	}
 	assertMetricsRequest(t, requests, "trend.get", `{
-		"output":["clock","num","value_avg","value_max"],"itemids":["10"],"time_from":0,"time_till":0,"limit":201
+		"output":["itemid","clock","num","value_avg","value_max"],"itemids":["10"],"time_from":0,"time_till":0,"limit":201
 	}`)
 }
 
@@ -270,11 +275,11 @@ func TestMetricsSampleTimesAndCountsRejectMalformedValues(t *testing.T) {
 		result string
 		trend  bool
 	}{
-		{name: "history invalid clock", result: `[{"clock":"invalid","value":"1"}]`},
-		{name: "history negative clock", result: `[{"clock":"-1","value":"1"}]`},
-		{name: "trend negative clock", result: `[{"clock":"-1","num":"1"}]`, trend: true},
-		{name: "trend invalid count", result: `[{"clock":"0","num":"invalid"}]`, trend: true},
-		{name: "trend negative count", result: `[{"clock":"0","num":"-1"}]`, trend: true},
+		{name: "history invalid clock", result: `[{"itemid":"10","clock":"invalid","value":"1"}]`},
+		{name: "history negative clock", result: `[{"itemid":"10","clock":"-1","value":"1"}]`},
+		{name: "trend negative clock", result: `[{"itemid":"10","clock":"-1","num":"1"}]`, trend: true},
+		{name: "trend invalid count", result: `[{"itemid":"10","clock":"0","num":"invalid"}]`, trend: true},
+		{name: "trend negative count", result: `[{"itemid":"10","clock":"0","num":"-1"}]`, trend: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p, _ := metricsFixture(t, map[string]any{"result": json.RawMessage(tc.result)})
@@ -286,6 +291,105 @@ func TestMetricsSampleTimesAndCountsRejectMalformedValues(t *testing.T) {
 			}
 			if !errors.Is(err, zabbix.MetricErrorInvalidData) {
 				t.Fatalf("malformed observation error = %v", err)
+			}
+		})
+	}
+}
+
+func TestMetrics_HostsRejectsPartialOutput(t *testing.T) {
+	t.Parallel()
+	rows := make([]zabbix.Host, 51)
+	for i := range rows {
+		rows[i].HostID = fmt.Sprint(i + 1)
+	}
+	rows[49].HostID = "invalid"
+	p, _ := metricsFixture(t, map[string]any{"result": rows})
+	got, err := p.Hosts(t.Context(), "router")
+	if !errors.Is(err, zabbix.MetricErrorInvalidData) || got.HasMore || got.Items == nil || len(got.Items) != 0 {
+		t.Fatalf("non-atomic host response = %+v, %v", got, err)
+	}
+}
+
+func TestMetrics_ItemsDeduplicatesAndOrdersSearchResults(t *testing.T) {
+	t.Parallel()
+	large := "9007199254740993"
+	other := rateItem("1", "20")
+	other.Name = "other"
+	client := newMetricClient(t, func(_ context.Context, rpc metricRPC) any {
+		p := rpc.Params
+		if rpc.Method != "item.get" || p.SearchByAny || len(p.Search) != 1 || p.Limit != 201 {
+			return errors.New("search could include unrelated non-rate items before limiting")
+		}
+		if p.Search["name"] == "net" {
+			return []zabbix.Item{rateItem("1", large), rateItem("1", "10")}
+		}
+		if p.Search["key_"] == "net" {
+			return []zabbix.Item{other, rateItem("1", "10"), rateItem("1", "2")}
+		}
+		return errors.New("unexpected search")
+	})
+	results, err := client.Metrics().Items(t.Context(), "1", "net")
+	if err != nil || results.HasMore || len(results.Items) != 4 {
+		t.Fatalf("search = %+v, %v", results, err)
+	}
+	for i, id := range []string{"20", "2", "10", large} {
+		if results.Items[i].ID != id {
+			t.Fatalf("search result %d = %q, want %q", i, results.Items[i].ID, id)
+		}
+	}
+}
+
+func TestMetrics_ItemsCombinedBound(t *testing.T) {
+	t.Parallel()
+	for _, count := range []int{200, 201} {
+		t.Run(fmt.Sprint(count), func(t *testing.T) {
+			t.Parallel()
+			client := newMetricClient(t, func(_ context.Context, rpc metricRPC) any {
+				first, last := 1, 150
+				if rpc.Params.Search["key_"] != "" {
+					first, last = 100, count
+				}
+				var rows []zabbix.Item
+				for i := first; i <= last; i++ {
+					rows = append(rows, rateItem("1", fmt.Sprint(i)))
+				}
+				return rows
+			})
+			got, err := client.Metrics().Items(t.Context(), "1", "uplink")
+			if err != nil || got.HasMore != (count > 200) || len(got.Items) != 200 || got.Items[199].ID != "200" {
+				t.Fatalf("merged results = %d, more=%v, err=%v", len(got.Items), got.HasMore, err)
+			}
+		})
+	}
+}
+
+func TestMetrics_ItemsFailureDiscardsFirstResult(t *testing.T) {
+	t.Parallel()
+	upstream := errors.New("second lookup failed")
+	for _, want := range []error{upstream, zabbix.AuthenticationErrorStateChanged, context.Canceled} {
+		t.Run(want.Error(), func(t *testing.T) {
+			t.Parallel()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var client *zabbix.Client
+			client = newMetricClient(t, func(_ context.Context, rpc metricRPC) any {
+				if rpc.Params.Search["key_"] != "" {
+					if !errors.Is(want, upstream) {
+						t.Error("sent second lookup despite invalidated first lookup")
+					}
+					return upstream
+				}
+				if errors.Is(want, zabbix.AuthenticationErrorStateChanged) {
+					client.ClearCredentials()
+				}
+				if errors.Is(want, context.Canceled) {
+					cancel()
+				}
+				return []zabbix.Item{rateItem("1", "10")}
+			})
+			got, err := client.Metrics().Items(ctx, "1", "uplink")
+			if !errors.Is(err, want) || got.HasMore || got.Items == nil || len(got.Items) != 0 {
+				t.Fatalf("partial search leaked = %+v, %v", got, err)
 			}
 		})
 	}

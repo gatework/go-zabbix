@@ -19,7 +19,7 @@ func TestIntegrationCRUD(t *testing.T) {
 	// Register bounded cleanup before checking subsequent operations.
 	deleted := make(map[string]bool)
 	suffix := fmt.Sprintf("-%d", time.Now().UnixNano())
-	del := func(t *testing.T, fn func(context.Context, ...string) ([]string, error), id string) {
+	del := func(t *testing.T, fn func(context.Context, ...string) (IDReceipt, error), id string) {
 		t.Cleanup(func() {
 			if deleted[t.Name()] {
 				return
@@ -31,22 +31,23 @@ func TestIntegrationCRUD(t *testing.T) {
 			}
 		})
 	}
-	check := func(t *testing.T, ids []string, err error) string {
+	check := func(t *testing.T, ids IDReceipt, err error) string {
 		t.Helper()
 		if err != nil {
 			integrationCheck(t, err)
 		}
-		if len(ids) != 1 || ids[0] == "" {
+		id, ok := ids.SingleID()
+		if !ok || id == "" {
 			t.Fatalf("create returned ids %v, want exactly one non-empty id", ids)
 		}
-		return ids[0]
+		return id
 	}
-	roundtripDelete := func(t *testing.T, delIDs []string, err error, id string) {
+	roundtripDelete := func(t *testing.T, delIDs IDReceipt, err error, id string) {
 		t.Helper()
 		if err != nil {
 			t.Fatalf("delete: %v", err)
 		}
-		if len(delIDs) != 1 || delIDs[0] != id {
+		if delIDs.Len() != 1 || delIDs.IDs()[0] != id {
 			t.Fatalf("delete returned %v, want [%s]", delIDs, id)
 		}
 		deleted[t.Name()] = true

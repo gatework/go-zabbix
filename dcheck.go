@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// DCheckService wraps the "dcheck" API namespace.
-type DCheckService struct{ client *Client }
+// DCheckAPI wraps the "dcheck" API namespace.
+type DCheckAPI struct{ client *Client }
 
 // DCheck returns the dcheck service.
-func (c *Client) DCheck() *DCheckService { return &DCheckService{c} }
+func (c *Client) DCheck() DCheckAPI { return DCheckAPI{c} }
 
 // DCheck object (discovery check).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dcheck/object
@@ -51,7 +51,7 @@ type DCheckGetParams struct {
 
 // Get retrieves discovery checks matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dcheck/get
-func (s *DCheckService) Get(ctx context.Context, params DCheckGetParams) ([]DCheck, error) {
+func (s DCheckAPI) Get(ctx context.Context, params DCheckGetParams) ([]DCheck, error) {
 	return getList[DCheck](ctx, s.client, "dcheck.get", params)
 }
 
@@ -69,11 +69,11 @@ type DCheckCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *DCheckService) Count(ctx context.Context, params DCheckCountParams) (uint64, error) {
+func (s DCheckAPI) Count(ctx context.Context, params DCheckCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "dcheck.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *DCheckService) GetMap(ctx context.Context, params DCheckGetParams) (map[string]DCheck, error) {
+func (s DCheckAPI) GetMap(ctx context.Context, params DCheckGetParams) (map[string]DCheck, error) {
 	return getMap[DCheck](ctx, s.client, "dcheck.get", params)
 }

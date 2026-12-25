@@ -6,11 +6,11 @@ import (
 	"errors"
 )
 
-// ScriptService wraps the "script" API namespace.
-type ScriptService struct{ client *Client }
+// ScriptAPI wraps the "script" API namespace.
+type ScriptAPI struct{ client *Client }
 
 // Script returns the script service.
-func (c *Client) Script() *ScriptService { return &ScriptService{c} }
+func (c *Client) Script() ScriptAPI { return ScriptAPI{c} }
 
 // Script object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/object
@@ -78,7 +78,7 @@ type ScriptGetParams struct {
 
 // Get retrieves scripts matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/get
-func (s *ScriptService) Get(ctx context.Context, params ScriptGetParams) ([]Script, error) {
+func (s ScriptAPI) Get(ctx context.Context, params ScriptGetParams) ([]Script, error) {
 	return getList[Script](ctx, s.client, "script.get", params)
 }
 
@@ -98,30 +98,30 @@ type ScriptCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ScriptService) Count(ctx context.Context, params ScriptCountParams) (uint64, error) {
+func (s ScriptAPI) Count(ctx context.Context, params ScriptCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "script.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ScriptService) GetMap(ctx context.Context, params ScriptGetParams) (map[string]Script, error) {
+func (s ScriptAPI) GetMap(ctx context.Context, params ScriptGetParams) (map[string]Script, error) {
 	return getMap[Script](ctx, s.client, "script.get", params)
 }
 
 // Create creates scripts and returns the new script ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/create
-func (s *ScriptService) Create(ctx context.Context, items ...ScriptCreateParams) ([]string, error) {
+func (s ScriptAPI) Create(ctx context.Context, items ...ScriptCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "script.create", "scriptids", items)
 }
 
 // Update updates scripts and returns the affected script ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/update
-func (s *ScriptService) Update(ctx context.Context, items ...ScriptUpdateParams) ([]string, error) {
+func (s ScriptAPI) Update(ctx context.Context, items ...ScriptUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "script.update", "scriptids", items)
 }
 
 // Delete deletes scripts by id and returns the deleted script ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/delete
-func (s *ScriptService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s ScriptAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "script.delete", "scriptids", ids)
 }
 
@@ -135,20 +135,24 @@ type ScriptExecuteParams struct {
 
 // ScriptExecuteResult is the result of script.execute.
 type ScriptExecuteResult struct {
-	Response string `json:"response,omitempty"`
-	Value    string `json:"value,omitempty"`
-	Debug    any    `json:"debug,omitempty"`
+	Response string          `json:"response,omitempty"`
+	Value    string          `json:"value,omitempty"`
+	Debug    json.RawMessage `json:"debug,omitempty"`
 }
 
 // Execute runs a script on a host or event and returns its result.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/execute
-func (s *ScriptService) Execute(ctx context.Context, params ScriptExecuteParams) (*ScriptExecuteResult, error) {
+func (s ScriptAPI) Execute(ctx context.Context, params ScriptExecuteParams) (*ScriptExecuteResult, error) {
+	if !positiveDecimalID(params.ScriptID) || (params.EventID == "") == (params.HostID == "") ||
+		(params.EventID != "" && !positiveDecimalID(params.EventID)) || (params.HostID != "" && !positiveDecimalID(params.HostID)) {
+		return nil, requestError("script.execute", ErrorKindInvalidParams, ValidationError("script execution requires a script id and exactly one host or event id"))
+	}
 	// CScript::execute always returns response=success and a string value. An
 	// empty output is valid, so pointers distinguish it from a missing field.
 	var out struct {
-		Response *string `json:"response"`
-		Value    *string `json:"value"`
-		Debug    any     `json:"debug"`
+		Response *string         `json:"response"`
+		Value    *string         `json:"value"`
+		Debug    json.RawMessage `json:"debug"`
 	}
 	if err := s.client.Call(ctx, "script.execute", params, &out); err != nil {
 		return nil, err
@@ -175,40 +179,70 @@ type ScriptEventParams struct {
 
 // GetScriptsByHosts returns available scripts keyed by the requested host IDs.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/getscriptsbyhosts
-func (s *ScriptService) GetScriptsByHosts(ctx context.Context, params []ScriptHostParams) (map[string][]Script, error) {
+func (s ScriptAPI) GetScriptsByHosts(ctx context.Context, params []ScriptHostParams) (map[string][]Script, error) {
 	if params == nil {
 		params = []ScriptHostParams{}
 	}
-	for _, param := range params {
-		if param.HostID == "" {
-			return nil, requestError("script.getscriptsbyhosts", ErrorKindInvalidParams, errors.New("hostid is required"))
-		}
-	}
-	return s.getScripts(ctx, "script.getscriptsbyhosts", params)
+	return lookupScripts(ctx, s.client, "script.getscriptsbyhosts", params, func(p ScriptHostParams) (string, string) { return p.HostID, p.ScriptID })
 }
 
 // GetScriptsByEvents returns available scripts keyed by the requested event IDs.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/getscriptsbyevents
-func (s *ScriptService) GetScriptsByEvents(ctx context.Context, params []ScriptEventParams) (map[string][]Script, error) {
+func (s ScriptAPI) GetScriptsByEvents(ctx context.Context, params []ScriptEventParams) (map[string][]Script, error) {
 	if params == nil {
 		params = []ScriptEventParams{}
 	}
-	for _, param := range params {
-		if param.EventID == "" {
-			return nil, requestError("script.getscriptsbyevents", ErrorKindInvalidParams, errors.New("eventid is required"))
-		}
-	}
-	return s.getScripts(ctx, "script.getscriptsbyevents", params)
+	return lookupScripts(ctx, s.client, "script.getscriptsbyevents", params, func(p ScriptEventParams) (string, string) { return p.EventID, p.ScriptID })
 }
 
-func (s *ScriptService) getScripts(ctx context.Context, method string, params any) (map[string][]Script, error) {
+// Zabbix creates one group per requested identity, including groups with
+// no visible scripts. Match decimal identities without changing returned keys.
+func lookupScripts[T any](ctx context.Context, client *Client, method string, params []T, identity func(T) (string, string)) (map[string][]Script, error) {
+	expected := make(map[string]string, len(params))
+	for _, param := range params {
+		id, filter := identity(param)
+		if !positiveDecimalID(id) || (filter != "" && !positiveDecimalID(filter)) {
+			return nil, requestError(method, ErrorKindInvalidParams, ValidationError("script lookup requires decimal ids"))
+		}
+		key := canonicalID(id)
+		if _, exists := expected[key]; exists {
+			return nil, requestError(method, ErrorKindInvalidParams, ValidationError("duplicate script lookup identity"))
+		}
+		expected[key] = canonicalID(filter)
+	}
 	var raw json.RawMessage
-	if err := s.client.Call(ctx, method, params, &raw); err != nil {
+	if err := client.Call(ctx, method, params, &raw); err != nil {
 		return nil, err
 	}
 	groups, err := decodeObjectGroups[Script](raw)
 	if err != nil {
 		return nil, requestError(method, ErrorKindDecode, err)
 	}
+	for id, scripts := range groups {
+		key := canonicalID(id)
+		filter, ok := expected[key]
+		if !ok || !validScriptGroup(scripts, filter) {
+			return nil, requestError(method, ErrorKindProtocol, errors.New("unrequested script or group identity"))
+		}
+		delete(expected, key)
+	}
+	if len(expected) != 0 {
+		return nil, requestError(method, ErrorKindProtocol, errors.New("missing script group"))
+	}
 	return groups, nil
+}
+
+func validScriptGroup(scripts []Script, filter string) bool {
+	seen := make(map[string]struct{}, len(scripts))
+	for _, script := range scripts {
+		id := canonicalID(script.ScriptID)
+		if !positiveDecimalID(script.ScriptID) || (filter != "" && id != filter) {
+			return false
+		}
+		if _, exists := seen[id]; exists {
+			return false
+		}
+		seen[id] = struct{}{}
+	}
+	return true
 }

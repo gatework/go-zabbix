@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -64,9 +65,16 @@ func TestIntegrationScriptLookupContracts(t *testing.T) {
 			}
 			result, err = tc.lookup("not-an-id", nil)
 			var request *RequestError
-			var api *APIError
-			if result != nil || !errors.As(err, &request) || request.Kind != ErrorKindAPI || !errors.As(err, &api) {
-				t.Fatalf("invalid lookup = %#v, %v; want nil result and API error", result, err)
+			var validation ValidationError
+			if result != nil || !errors.As(err, &request) || request.Kind != ErrorKindInvalidParams || !errors.As(err, &validation) {
+				t.Fatalf("invalid lookup = %#v, %v; want nil result and validation error", result, err)
+			}
+			// Keep a real API error probe independent of local ID validation.
+			target := strings.TrimSuffix(tc.name, "s") + "id"
+			raw := []map[string]string{{target: tc.id, "scriptid": "not-an-id"}}
+			err = c.Call(ctx, "script.getscriptsby"+tc.name, raw, nil)
+			if _, ok := errors.AsType[*APIError](err); !ok {
+				t.Fatalf("raw lookup error = %v, want an API error", err)
 			}
 		})
 	}

@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// HostPrototypeService wraps the "hostprototype" API namespace.
-type HostPrototypeService struct{ client *Client }
+// HostPrototypeAPI wraps the "hostprototype" API namespace.
+type HostPrototypeAPI struct{ client *Client }
 
 // HostPrototype returns the hostprototype service.
-func (c *Client) HostPrototype() *HostPrototypeService { return &HostPrototypeService{c} }
+func (c *Client) HostPrototype() HostPrototypeAPI { return HostPrototypeAPI{c} }
 
 // HostPrototype object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/object
@@ -77,7 +77,7 @@ type HostPrototypeGetParams struct {
 
 // Get retrieves host prototypes matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/get
-func (s *HostPrototypeService) Get(ctx context.Context, params HostPrototypeGetParams) ([]HostPrototype, error) {
+func (s HostPrototypeAPI) Get(ctx context.Context, params HostPrototypeGetParams) ([]HostPrototype, error) {
 	return getList[HostPrototype](ctx, s.client, "hostprototype.get", params)
 }
 
@@ -95,29 +95,29 @@ type HostPrototypeCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *HostPrototypeService) Count(ctx context.Context, params HostPrototypeCountParams) (uint64, error) {
+func (s HostPrototypeAPI) Count(ctx context.Context, params HostPrototypeCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "hostprototype.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *HostPrototypeService) GetMap(ctx context.Context, params HostPrototypeGetParams) (map[string]HostPrototype, error) {
+func (s HostPrototypeAPI) GetMap(ctx context.Context, params HostPrototypeGetParams) (map[string]HostPrototype, error) {
 	return getMap[HostPrototype](ctx, s.client, "hostprototype.get", params)
 }
 
 // Create creates host prototypes and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/create
-func (s *HostPrototypeService) Create(ctx context.Context, hosts ...HostPrototypeCreateParams) ([]string, error) {
+func (s HostPrototypeAPI) Create(ctx context.Context, hosts ...HostPrototypeCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "hostprototype.create", "hostids", hosts)
 }
 
 // Update updates host prototypes and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/update
-func (s *HostPrototypeService) Update(ctx context.Context, hosts ...HostPrototypeUpdateParams) ([]string, error) {
+func (s HostPrototypeAPI) Update(ctx context.Context, hosts ...HostPrototypeUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "hostprototype.update", "hostids", hosts)
 }
 
 // Delete deletes host prototypes by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/delete
-func (s *HostPrototypeService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s HostPrototypeAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "hostprototype.delete", "hostids", ids)
 }

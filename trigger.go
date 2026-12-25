@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// TriggerService wraps the "trigger" API namespace.
-type TriggerService struct{ client *Client }
+// TriggerAPI wraps the "trigger" API namespace.
+type TriggerAPI struct{ client *Client }
 
 // Trigger returns the trigger service.
-func (c *Client) Trigger() *TriggerService { return &TriggerService{c} }
+func (c *Client) Trigger() TriggerAPI { return TriggerAPI{c} }
 
 // Trigger object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trigger/object
@@ -76,7 +76,7 @@ type TriggerGetParams struct {
 
 // Get retrieves triggers matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trigger/get
-func (s *TriggerService) Get(ctx context.Context, params TriggerGetParams) ([]Trigger, error) {
+func (s TriggerAPI) Get(ctx context.Context, params TriggerGetParams) ([]Trigger, error) {
 	return getList[Trigger](ctx, s.client, "trigger.get", params)
 }
 
@@ -105,29 +105,29 @@ type TriggerCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *TriggerService) Count(ctx context.Context, params TriggerCountParams) (uint64, error) {
+func (s TriggerAPI) Count(ctx context.Context, params TriggerCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "trigger.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *TriggerService) GetMap(ctx context.Context, params TriggerGetParams) (map[string]Trigger, error) {
+func (s TriggerAPI) GetMap(ctx context.Context, params TriggerGetParams) (map[string]Trigger, error) {
 	return getMap[Trigger](ctx, s.client, "trigger.get", params)
 }
 
 // Create creates triggers and returns the new trigger ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trigger/create
-func (s *TriggerService) Create(ctx context.Context, triggers ...TriggerCreateParams) ([]string, error) {
+func (s TriggerAPI) Create(ctx context.Context, triggers ...TriggerCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "trigger.create", "triggerids", triggers)
 }
 
 // Update updates triggers and returns the affected trigger ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trigger/update
-func (s *TriggerService) Update(ctx context.Context, triggers ...TriggerUpdateParams) ([]string, error) {
+func (s TriggerAPI) Update(ctx context.Context, triggers ...TriggerUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "trigger.update", "triggerids", triggers)
 }
 
 // Delete deletes triggers by id and returns the deleted trigger ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trigger/delete
-func (s *TriggerService) Delete(ctx context.Context, triggerIDs ...string) ([]string, error) {
+func (s TriggerAPI) Delete(ctx context.Context, triggerIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "trigger.delete", "triggerids", triggerIDs)
 }

@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// HANodeService wraps the "hanode" API namespace (high availability nodes).
-type HANodeService struct{ client *Client }
+// HANodeAPI wraps the "hanode" API namespace (high availability nodes).
+type HANodeAPI struct{ client *Client }
 
 // HANode returns the hanode service.
-func (c *Client) HANode() *HANodeService { return &HANodeService{c} }
+func (c *Client) HANode() HANodeAPI { return HANodeAPI{c} }
 
 // HANode is a Zabbix server high availability node.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hanode/object
@@ -33,7 +33,7 @@ type HANodeGetParams struct {
 
 // Get retrieves HA nodes matching params. The hanode API is read-only.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hanode/get
-func (s *HANodeService) Get(ctx context.Context, params HANodeGetParams) ([]HANode, error) {
+func (s HANodeAPI) Get(ctx context.Context, params HANodeGetParams) ([]HANode, error) {
 	return getList[HANode](ctx, s.client, "hanode.get", params)
 }
 
@@ -44,11 +44,11 @@ type HANodeCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *HANodeService) Count(ctx context.Context, params HANodeCountParams) (uint64, error) {
+func (s HANodeAPI) Count(ctx context.Context, params HANodeCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "hanode.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *HANodeService) GetMap(ctx context.Context, params HANodeGetParams) (map[string]HANode, error) {
+func (s HANodeAPI) GetMap(ctx context.Context, params HANodeGetParams) (map[string]HANode, error) {
 	return getMap[HANode](ctx, s.client, "hanode.get", params)
 }

@@ -25,6 +25,41 @@ an extension to `graph.get` or `image.get`.
 
 There is no universal embedded `GetParams`. Output and selectors accept `"extend"` or `[]string`; only the selectors marked **yes** in the table below accept `"count"`. Main `output: "count"` is invalid: use `Count`. Selection field names and other server constraints are still validated by Zabbix. Query slices and maps use Go 1.24 `omitzero`: nil omits a filter while a non-nil empty collection is transmitted. This prevents an empty ID list from silently becoming an unrestricted query. Optional timestamp pointers preserve an explicit epoch value of 0.
 
+## Protocol and domain checks
+
+The client requires one complete JSON-RPC 2.0 response object with the matching
+request ID and exactly one non-null result or error. Tracked envelope, error
+and login identity fields must use their exact spelling once when present.
+Unrelated extensions remain acceptable. Output is published only after the
+whole response passes validation. Local selector errors retain `ValidationError`
+in the error chain. A malformed server ID never implies invalid caller input.
+
+Accessors return value handles such as `HostAPI`. Existing query literals keep
+their shape. `Event` and `Problem` severity filters take `[]Severity` and
+`HistoryGetParams.History` uses `*ItemValueType`. See [domain values](../domain.go).
+A `SelectedObject` with an absent flag and a non-nil value cannot be encoded.
+Selected action messages and commands use typed objects with presence tracking.
+See [action operations](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CAction.php#L1906-L1968).
+[Media destinations](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CUser.php#L3113-L3129) preserve the distinction
+between a scalar recipient and a recipient list. Dynamic widget, module, task
+and script outputs use `json.RawMessage` where their structures vary by type.
+
+## History and trend storage
+
+History preserves decimal IDs and textual values for both string-valued SQL
+rows and numeric document fields. The numeric fallback reuses the response
+bytes without issuing a second RPC. See [history lookup](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CHistory.php#L315-L331)
+and [document construction](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/src/libs/zbxhistory/history_elastic.c#L983-L1000).
+`Trend` accepts SQL `value_min`, `value_avg`, `value_max` and the
+[Elasticsearch aliases](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CTrend.php#L280-L287) `min_value`, `avg_value`,
+`max_value`. Conflicting spellings fail atomically. Metric readers require
+sample IDs to match the requested item.
+
+The disposable PostgreSQL fixture exercises real RPCs. The
+[Elasticsearch sample](../testdata/metrics_elasticsearch_7_4.json) is synthetic
+and checked offline by [metrics_wire_test.go](../metrics_wire_test.go).
+Live Elasticsearch and customized server extensions remain unverified.
+
 ## Namespace capabilities and exposed query fields
 
 The field column lists the actual JSON query names apart from selectors. `GetMap` adds `preservekeys: true` and `Count` adds `countOutput: true` internally.
@@ -233,7 +268,7 @@ The response field is the Go field and its JSON wire key. A `Relation[T]` is use
 
 ## Script lookup arrays
 
-`GetScriptsByHosts(ctx, []ScriptHostParams)` and `GetScriptsByEvents(ctx, []ScriptEventParams)` send arrays of objects containing `hostid` or `eventid`, optional `scriptid`, and optional `manualinput`. `*string` preserves an explicitly empty manual input. They return `map[string][]Script`, accept the server's empty `[]` for an empty lookup, and reject incorrect nested shapes. These lookups do not execute scripts. `integration_script_contract_test.go` verifies populated host and event lookups against Zabbix 7.4.16 using disposable URL scripts: grouping keys, script identity/scope, host/event/manual-input macro resolution, explicit empty manual input, API errors, and empty lookups. Both scopes share one trapper-event fixture and clean up all scripts. [Hosts manual](https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/getscriptsbyhosts), [events manual](https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/getscriptsbyevents), [source](https://raw.githubusercontent.com/zabbix/zabbix/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CScript.php).
+`GetScriptsByHosts(ctx, []ScriptHostParams)` and `GetScriptsByEvents(ctx, []ScriptEventParams)` send arrays of objects containing `hostid` or `eventid`, optional `scriptid`, and optional `manualinput`. `*string` preserves an explicitly empty manual input. They return `map[string][]Script`, accept the server's empty `[]` for an empty lookup, and reject incorrect nested shapes. Targets must be distinct positive decimal IDs. A populated request must return exactly the requested groups. Each group must contain distinct script IDs matching any supplied script filter. These lookups do not execute scripts. `integration_script_contract_test.go` verifies populated host and event lookups against Zabbix 7.4.16 using disposable URL scripts: grouping keys, script identity/scope, host/event/manual-input macro resolution, explicit empty manual input, local rejection of malformed IDs, API errors via `Call`, and empty lookups. Both scopes share one trapper-event fixture and clean up all scripts. [Hosts manual](https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/getscriptsbyhosts), [events manual](https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/getscriptsbyevents), [source](https://raw.githubusercontent.com/zabbix/zabbix/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CScript.php).
 
 ## SLI and configuration results
 
@@ -253,6 +288,11 @@ returns the raw configuration object as `json.RawMessage`; its schema remains
 format-dependent and is not converted through `any`/floating point.
 [Manual](https://www.zabbix.com/documentation/7.4/en/manual/api/reference/configuration/export),
 [source](https://raw.githubusercontent.com/zabbix/zabbix/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CConfiguration.php).
+
+`ConfigurationExportOptions` names the supported ID lists for both export
+forms. Import rules have per-category types. `ImportCompare` returns
+`json.RawMessage` for the variable comparison tree. See
+[the 7.4 configuration service](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CConfiguration.php#L123-L386).
 
 ## Validation boundary
 

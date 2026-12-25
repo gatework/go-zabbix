@@ -174,7 +174,7 @@ func TestSelectionValidationPrecedesRequest(t *testing.T) {
 
 func TestNamespaceSpecificQueryArguments(t *testing.T) {
 	zero := int64(0)
-	floating := 0
+	floating := ItemValueTypeFloat
 	t.Run("history zero timestamps and value type", func(t *testing.T) {
 		c := queryFixtureClient(t, "history.get", `{"history":0,"hostids":[],"time_from":0,"time_till":0}`, `[{"itemid":"4","value":"0.25","ns":"7"}]`)
 		got, err := c.History().Get(context.Background(), HistoryGetParams{History: &floating, HostIDs: []string{}, TimeFrom: &zero, TimeTill: &zero})

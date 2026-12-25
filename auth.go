@@ -42,7 +42,7 @@ func (c *Client) setCredentials(kind credentialKind, token string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.generation++
-	c.credentials = credentials{kind: kind, token: token}
+	c.installCredentialsLocked(credentials{kind: kind, token: token})
 	return nil
 }
 
@@ -52,7 +52,7 @@ func (c *Client) ClearCredentials() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.generation++
-	c.credentials = credentials{}
+	c.installCredentialsLocked(credentials{})
 }
 
 // HasCredentials reports local credential presence, not server-side validity.
@@ -64,7 +64,41 @@ func (c *Client) HasCredentials() bool {
 func (c *Client) authSnapshot() (credentials, uint64) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return c.credentials, c.generation
+	return c.credentials, c.installed
+}
+
+// A pending or failed login leaves the active identity unchanged. Only commit
+// the reserved generation together with the replacement under c.mu.
+func (c *Client) installCredentialsLocked(next credentials) {
+	c.credentials = next
+	c.installed = c.generation
+}
+
+type credentialKey struct{ client *Client }
+
+// bindCredentials pins a composite operation to one installed generation.
+// Bindings are client-specific and carry only a version, never a bearer token.
+func (c *Client) bindCredentials(ctx context.Context) context.Context {
+	key := credentialKey{client: c}
+	if ctx.Value(key) != nil {
+		return ctx
+	}
+	_, version := c.authSnapshot()
+	return context.WithValue(ctx, key, version)
+}
+
+func (c *Client) checkCredentials(ctx context.Context) error {
+	_, err := c.requestCredentials(ctx, "")
+	return err
+}
+
+func (c *Client) requestCredentials(ctx context.Context, method string) (credentials, error) {
+	expected, bound := ctx.Value(credentialKey{client: c}).(uint64)
+	state, version := c.authSnapshot()
+	if bound && expected != version {
+		return credentials{}, requestError(method, ErrorKindAuthentication, AuthenticationErrorStateChanged)
+	}
+	return state, nil
 }
 
 func validateToken(token string) error {
@@ -117,8 +151,8 @@ func (c *Client) LoginWithUserData(ctx context.Context, username, password strin
 }
 
 func (c *Client) login(ctx context.Context, username, password string, userData bool) (*Session, error) {
-	if ctx == nil {
-		return nil, requestError("user.login", ErrorKindInvalidParams, errors.New("context must not be nil"))
+	if err := c.checkRequest(ctx, "user.login"); err != nil {
+		return nil, err
 	}
 	c.mu.Lock()
 	c.generation++
@@ -134,18 +168,18 @@ func (c *Client) login(ctx context.Context, username, password string, userData 
 	if userData {
 		// Recover the session independently of the user fields so a failed full
 		// decode can still clean up the session created by this login.
-		var result struct {
-			SessionID string `json:"sessionid"`
+		err := decodeProtocolObject(raw, map[string]any{"sessionid": &sessionID})
+		if errors.Is(err, errAmbiguousField) {
+			return nil, requestError("user.login", ErrorKindProtocol, err)
 		}
-		if err := json.Unmarshal(raw, &result); err != nil {
+		if err != nil {
 			return nil, requestError("user.login", ErrorKindDecode, err)
 		}
-		sessionID = result.SessionID
 	} else if err := json.Unmarshal(raw, &sessionID); err != nil {
 		return nil, requestError("user.login", ErrorKindDecode, err)
 	}
-	if err := validateToken(sessionID); err != nil {
-		return nil, requestError("user.login", ErrorKindProtocol, err)
+	if validateToken(sessionID) != nil {
+		return nil, requestError("user.login", ErrorKindProtocol, errors.New("invalid session token in login response"))
 	}
 	session := &Session{SessionID: sessionID}
 	if userData {
@@ -156,7 +190,7 @@ func (c *Client) login(ctx context.Context, username, password string, userData 
 	}
 	c.mu.Lock()
 	if c.generation == generation {
-		c.credentials = credentials{kind: credentialSession, token: session.SessionID}
+		c.installCredentialsLocked(credentials{kind: credentialSession, token: session.SessionID})
 		c.mu.Unlock()
 		return session, nil
 	}
@@ -176,8 +210,8 @@ func (c *Client) cleanupSession(ctx context.Context, token string) error {
 // return AuthenticationErrorSessionRequired without a request. With no credentials, Logout succeeds
 // and supersedes any pending login. A false server result leaves credentials set.
 func (c *Client) Logout(ctx context.Context) error {
-	if ctx == nil {
-		return requestError("user.logout", ErrorKindInvalidParams, errors.New("context must not be nil"))
+	if err := c.checkRequest(ctx, "user.logout"); err != nil {
+		return err
 	}
 	c.mu.Lock()
 	if c.credentials.kind == credentialAPI {
@@ -199,7 +233,7 @@ func (c *Client) Logout(ctx context.Context) error {
 	if c.generation != generation {
 		return requestError("user.logout", ErrorKindAuthentication, AuthenticationErrorStateChanged)
 	}
-	c.credentials = credentials{}
+	c.installCredentialsLocked(credentials{})
 	return nil
 }
 

@@ -77,7 +77,7 @@ func TestItemHTTPWriteWire(t *testing.T) {
 				Type: 12, Params: new("$.value"), ErrorHandler: new(2), ErrorHandlerParams: new(""),
 			}},
 		})
-		if err != nil || !reflect.DeepEqual(ids, []string{"42"}) {
+		if err != nil || !reflect.DeepEqual(ids.IDs(), []string{"42"}) {
 			t.Fatalf("create ids = %v, error = %v", ids, err)
 		}
 	})
@@ -96,7 +96,7 @@ func TestItemHTTPWriteWire(t *testing.T) {
 			SSLCertFile: new(""), SSLKeyFile: new(""), SSLKeyPassword: new(""),
 			AllowTraps: new(0), TrapperHosts: new(""), Preprocessing: []ItemPreprocessingInput{},
 		})
-		if err != nil || !reflect.DeepEqual(ids, []string{"42"}) {
+		if err != nil || !reflect.DeepEqual(ids.IDs(), []string{"42"}) {
 			t.Fatalf("update ids = %v, error = %v", ids, err)
 		}
 	})
@@ -118,7 +118,7 @@ func TestItemHTTPPartialUpdates(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := queryFixtureClient(t, "item.update", tc.want, `{"itemids":["42"]}`)
 			ids, err := c.Item().Update(context.Background(), tc.params)
-			if err != nil || !reflect.DeepEqual(ids, []string{"42"}) {
+			if err != nil || !reflect.DeepEqual(ids.IDs(), []string{"42"}) {
 				t.Fatalf("update ids = %v, error = %v", ids, err)
 			}
 		})

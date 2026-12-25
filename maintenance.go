@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// MaintenanceService wraps the "maintenance" API namespace.
-type MaintenanceService struct{ client *Client }
+// MaintenanceAPI wraps the "maintenance" API namespace.
+type MaintenanceAPI struct{ client *Client }
 
 // Maintenance returns the maintenance service.
-func (c *Client) Maintenance() *MaintenanceService { return &MaintenanceService{c} }
+func (c *Client) Maintenance() MaintenanceAPI { return MaintenanceAPI{c} }
 
 // Maintenance object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/object
@@ -74,7 +74,7 @@ type MaintenanceGetParams struct {
 
 // Get retrieves maintenances matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/get
-func (s *MaintenanceService) Get(ctx context.Context, params MaintenanceGetParams) ([]Maintenance, error) {
+func (s MaintenanceAPI) Get(ctx context.Context, params MaintenanceGetParams) ([]Maintenance, error) {
 	return getList[Maintenance](ctx, s.client, "maintenance.get", params)
 }
 
@@ -93,29 +93,29 @@ type MaintenanceCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *MaintenanceService) Count(ctx context.Context, params MaintenanceCountParams) (uint64, error) {
+func (s MaintenanceAPI) Count(ctx context.Context, params MaintenanceCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "maintenance.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *MaintenanceService) GetMap(ctx context.Context, params MaintenanceGetParams) (map[string]Maintenance, error) {
+func (s MaintenanceAPI) GetMap(ctx context.Context, params MaintenanceGetParams) (map[string]Maintenance, error) {
 	return getMap[Maintenance](ctx, s.client, "maintenance.get", params)
 }
 
 // Create creates maintenances and returns the new maintenance ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/create
-func (s *MaintenanceService) Create(ctx context.Context, items ...MaintenanceCreateParams) ([]string, error) {
+func (s MaintenanceAPI) Create(ctx context.Context, items ...MaintenanceCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "maintenance.create", "maintenanceids", items)
 }
 
 // Update updates maintenances and returns the affected maintenance ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/update
-func (s *MaintenanceService) Update(ctx context.Context, items ...MaintenanceUpdateParams) ([]string, error) {
+func (s MaintenanceAPI) Update(ctx context.Context, items ...MaintenanceUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "maintenance.update", "maintenanceids", items)
 }
 
 // Delete deletes maintenances by id and returns the deleted maintenance ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/delete
-func (s *MaintenanceService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s MaintenanceAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "maintenance.delete", "maintenanceids", ids)
 }

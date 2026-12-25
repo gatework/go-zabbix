@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// DiscoveryRuleService wraps the "discoveryrule" API namespace (LLD rules).
-type DiscoveryRuleService struct{ client *Client }
+// DiscoveryRuleAPI wraps the "discoveryrule" API namespace (LLD rules).
+type DiscoveryRuleAPI struct{ client *Client }
 
 // DiscoveryRule returns the discoveryrule service.
-func (c *Client) DiscoveryRule() *DiscoveryRuleService { return &DiscoveryRuleService{c} }
+func (c *Client) DiscoveryRule() DiscoveryRuleAPI { return DiscoveryRuleAPI{c} }
 
 // DiscoveryRule object (low-level discovery rule).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/object
@@ -105,7 +105,7 @@ type DiscoveryRuleGetParams struct {
 
 // Get retrieves LLD rules matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/get
-func (s *DiscoveryRuleService) Get(ctx context.Context, params DiscoveryRuleGetParams) ([]DiscoveryRule, error) {
+func (s DiscoveryRuleAPI) Get(ctx context.Context, params DiscoveryRuleGetParams) ([]DiscoveryRule, error) {
 	return getList[DiscoveryRule](ctx, s.client, "discoveryrule.get", params)
 }
 
@@ -129,29 +129,29 @@ type DiscoveryRuleCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *DiscoveryRuleService) Count(ctx context.Context, params DiscoveryRuleCountParams) (uint64, error) {
+func (s DiscoveryRuleAPI) Count(ctx context.Context, params DiscoveryRuleCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "discoveryrule.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *DiscoveryRuleService) GetMap(ctx context.Context, params DiscoveryRuleGetParams) (map[string]DiscoveryRule, error) {
+func (s DiscoveryRuleAPI) GetMap(ctx context.Context, params DiscoveryRuleGetParams) (map[string]DiscoveryRule, error) {
 	return getMap[DiscoveryRule](ctx, s.client, "discoveryrule.get", params)
 }
 
 // Create creates LLD rules and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/create
-func (s *DiscoveryRuleService) Create(ctx context.Context, rules ...DiscoveryRuleCreateParams) ([]string, error) {
+func (s DiscoveryRuleAPI) Create(ctx context.Context, rules ...DiscoveryRuleCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "discoveryrule.create", "itemids", rules)
 }
 
 // Update updates LLD rules and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/update
-func (s *DiscoveryRuleService) Update(ctx context.Context, rules ...DiscoveryRuleUpdateParams) ([]string, error) {
+func (s DiscoveryRuleAPI) Update(ctx context.Context, rules ...DiscoveryRuleUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "discoveryrule.update", "itemids", rules)
 }
 
 // Delete deletes LLD rules by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/delete
-func (s *DiscoveryRuleService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s DiscoveryRuleAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "discoveryrule.delete", "ruleids", ids)
 }

@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// ActionService wraps the "action" API namespace.
-type ActionService struct{ client *Client }
+// ActionAPI wraps the "action" API namespace.
+type ActionAPI struct{ client *Client }
 
 // Action returns the action service.
-func (c *Client) Action() *ActionService { return &ActionService{c} }
+func (c *Client) Action() ActionAPI { return ActionAPI{c} }
 
 // Action object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
@@ -44,17 +44,56 @@ type ActionCondition struct {
 
 // ActionOperation is an operation performed when an action triggers.
 type ActionOperation struct {
-	OperationID   string           `json:"operationid,omitempty"`
-	OperationType string           `json:"operationtype,omitempty"`
-	EscPeriod     string           `json:"esc_period,omitempty"`
-	EscStepFrom   string           `json:"esc_step_from,omitempty"`
-	EscStepTo     string           `json:"esc_step_to,omitempty"`
-	EvalType      string           `json:"evaltype,omitempty"`
-	OpMessage     *ActionOpMessage `json:"opmessage,omitempty"`
-	OpMessageGrp  any              `json:"opmessage_grp,omitempty"`
-	OpMessageUsr  any              `json:"opmessage_usr,omitempty"`
-	OpCommand     any              `json:"opcommand,omitempty"`
-	OpConditions  any              `json:"opconditions,omitempty"`
+	OperationID   string                          `json:"operationid,omitempty"`
+	OperationType string                          `json:"operationtype,omitempty"`
+	EscPeriod     string                          `json:"esc_period,omitempty"`
+	EscStepFrom   string                          `json:"esc_step_from,omitempty"`
+	EscStepTo     string                          `json:"esc_step_to,omitempty"`
+	EvalType      string                          `json:"evaltype,omitempty"`
+	OpMessage     SelectedObject[ActionOpMessage] `json:"opmessage,omitzero"`
+	OpMessageGrp  []ActionMessageGroup            `json:"opmessage_grp,omitzero"`
+	OpMessageUsr  []ActionMessageUser             `json:"opmessage_usr,omitzero"`
+	OpCommand     SelectedObject[ActionCommand]   `json:"opcommand,omitzero"`
+	OpCommandGrp  []ActionCommandGroup            `json:"opcommand_grp,omitzero"`
+	OpCommandHst  []ActionCommandHost             `json:"opcommand_hst,omitzero"`
+	OpConditions  []ActionOperationCondition      `json:"opconditions,omitzero"`
+}
+
+// ActionMessageGroup is a user group selected for notification.
+type ActionMessageGroup struct {
+	OpMessageGroupID string `json:"opmessage_grpid,omitempty"`
+	UsrGrpID         string `json:"usrgrpid,omitempty"`
+}
+
+// ActionMessageUser is a user selected for notification.
+type ActionMessageUser struct {
+	OpMessageUserID string `json:"opmessage_usrid,omitempty"`
+	UserID          string `json:"userid,omitempty"`
+}
+
+// ActionCommand identifies the script selected for execution.
+type ActionCommand struct {
+	ScriptID string `json:"scriptid,omitempty"`
+}
+
+// ActionCommandGroup is a host group targeted by an action command.
+type ActionCommandGroup struct {
+	OpCommandGroupID string `json:"opcommand_grpid,omitempty"`
+	GroupID          string `json:"groupid,omitempty"`
+}
+
+// ActionCommandHost is an execution target. A zero host ID denotes the current host.
+type ActionCommandHost struct {
+	OpCommandHostID string `json:"opcommand_hstid,omitempty"`
+	HostID          string `json:"hostid,omitempty"`
+}
+
+// ActionOperationCondition describes when an action operation applies.
+type ActionOperationCondition struct {
+	OpConditionID string `json:"opconditionid,omitempty"`
+	ConditionType string `json:"conditiontype,omitempty"`
+	Operator      string `json:"operator,omitempty"`
+	Value         string `json:"value,omitempty"`
 }
 
 // ActionOpMessage is the message settings of an action operation.
@@ -67,16 +106,26 @@ type ActionOpMessage struct {
 
 // ActionRecoveryOperation is an operation performed on problem recovery.
 type ActionRecoveryOperation struct {
-	OperationID   string `json:"operationid,omitempty"`
-	OperationType string `json:"operationtype,omitempty"`
-	OpMessage     any    `json:"opmessage,omitempty"`
+	OperationID   string                          `json:"operationid,omitempty"`
+	OperationType string                          `json:"operationtype,omitempty"`
+	OpMessage     SelectedObject[ActionOpMessage] `json:"opmessage,omitzero"`
+	OpMessageGrp  []ActionMessageGroup            `json:"opmessage_grp,omitzero"`
+	OpMessageUsr  []ActionMessageUser             `json:"opmessage_usr,omitzero"`
+	OpCommand     SelectedObject[ActionCommand]   `json:"opcommand,omitzero"`
+	OpCommandGrp  []ActionCommandGroup            `json:"opcommand_grp,omitzero"`
+	OpCommandHst  []ActionCommandHost             `json:"opcommand_hst,omitzero"`
 }
 
 // ActionUpdateOperation is an operation performed on problem update.
 type ActionUpdateOperation struct {
-	OperationID   string `json:"operationid,omitempty"`
-	OperationType string `json:"operationtype,omitempty"`
-	OpMessage     any    `json:"opmessage,omitempty"`
+	OperationID   string                          `json:"operationid,omitempty"`
+	OperationType string                          `json:"operationtype,omitempty"`
+	OpMessage     SelectedObject[ActionOpMessage] `json:"opmessage,omitzero"`
+	OpMessageGrp  []ActionMessageGroup            `json:"opmessage_grp,omitzero"`
+	OpMessageUsr  []ActionMessageUser             `json:"opmessage_usr,omitzero"`
+	OpCommand     SelectedObject[ActionCommand]   `json:"opcommand,omitzero"`
+	OpCommandGrp  []ActionCommandGroup            `json:"opcommand_grp,omitzero"`
+	OpCommandHst  []ActionCommandHost             `json:"opcommand_hst,omitzero"`
 }
 
 // ActionGetParams are the parameters for action.get.
@@ -108,7 +157,7 @@ type ActionGetParams struct {
 
 // Get retrieves actions matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/get
-func (s *ActionService) Get(ctx context.Context, params ActionGetParams) ([]Action, error) {
+func (s ActionAPI) Get(ctx context.Context, params ActionGetParams) ([]Action, error) {
 	return getList[Action](ctx, s.client, "action.get", params)
 }
 
@@ -130,29 +179,29 @@ type ActionCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ActionService) Count(ctx context.Context, params ActionCountParams) (uint64, error) {
+func (s ActionAPI) Count(ctx context.Context, params ActionCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "action.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ActionService) GetMap(ctx context.Context, params ActionGetParams) (map[string]Action, error) {
+func (s ActionAPI) GetMap(ctx context.Context, params ActionGetParams) (map[string]Action, error) {
 	return getMap[Action](ctx, s.client, "action.get", params)
 }
 
 // Create creates actions and returns the new action ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/create
-func (s *ActionService) Create(ctx context.Context, items ...ActionCreateParams) ([]string, error) {
+func (s ActionAPI) Create(ctx context.Context, items ...ActionCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "action.create", "actionids", items)
 }
 
 // Update updates actions and returns the affected action ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/update
-func (s *ActionService) Update(ctx context.Context, items ...ActionUpdateParams) ([]string, error) {
+func (s ActionAPI) Update(ctx context.Context, items ...ActionUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "action.update", "actionids", items)
 }
 
 // Delete deletes actions by id and returns the deleted action ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/delete
-func (s *ActionService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s ActionAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "action.delete", "actionids", ids)
 }

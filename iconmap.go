@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// IconMapService wraps the "iconmap" API namespace.
-type IconMapService struct{ client *Client }
+// IconMapAPI wraps the "iconmap" API namespace.
+type IconMapAPI struct{ client *Client }
 
 // IconMap returns the iconmap service.
-func (c *Client) IconMap() *IconMapService { return &IconMapService{c} }
+func (c *Client) IconMap() IconMapAPI { return IconMapAPI{c} }
 
 // IconMap object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/iconmap/object
@@ -50,7 +50,7 @@ type IconMapGetParams struct {
 
 // Get retrieves icon maps matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/iconmap/get
-func (s *IconMapService) Get(ctx context.Context, params IconMapGetParams) ([]IconMap, error) {
+func (s IconMapAPI) Get(ctx context.Context, params IconMapGetParams) ([]IconMap, error) {
 	return getList[IconMap](ctx, s.client, "iconmap.get", params)
 }
 
@@ -68,29 +68,29 @@ type IconMapCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *IconMapService) Count(ctx context.Context, params IconMapCountParams) (uint64, error) {
+func (s IconMapAPI) Count(ctx context.Context, params IconMapCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "iconmap.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *IconMapService) GetMap(ctx context.Context, params IconMapGetParams) (map[string]IconMap, error) {
+func (s IconMapAPI) GetMap(ctx context.Context, params IconMapGetParams) (map[string]IconMap, error) {
 	return getMap[IconMap](ctx, s.client, "iconmap.get", params)
 }
 
 // Create creates icon maps and returns the new icon map ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/iconmap/create
-func (s *IconMapService) Create(ctx context.Context, iconmaps ...IconMapCreateParams) ([]string, error) {
+func (s IconMapAPI) Create(ctx context.Context, iconmaps ...IconMapCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "iconmap.create", "iconmapids", iconmaps)
 }
 
 // Update updates icon maps and returns the affected icon map ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/iconmap/update
-func (s *IconMapService) Update(ctx context.Context, iconmaps ...IconMapUpdateParams) ([]string, error) {
+func (s IconMapAPI) Update(ctx context.Context, iconmaps ...IconMapUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "iconmap.update", "iconmapids", iconmaps)
 }
 
 // Delete deletes icon maps by id and returns the deleted icon map ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/iconmap/delete
-func (s *IconMapService) Delete(ctx context.Context, iconmapIDs ...string) ([]string, error) {
+func (s IconMapAPI) Delete(ctx context.Context, iconmapIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "iconmap.delete", "iconmapids", iconmapIDs)
 }

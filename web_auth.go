@@ -3,7 +3,6 @@ package zabbix
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -112,49 +111,73 @@ func (w *WebClient) Logout(ctx context.Context) error {
 }
 
 func (w *WebClient) logoutSession(ctx context.Context, hc *http.Client) error {
-	sessionID, err := w.sessionID(hc)
+	endpoint := w.endpoint("api_jsonrpc.php")
+	cookies := hc.Jar.Cookies(endpoint)
+	sessionID, err := webSessionID(cookies)
 	if err != nil {
 		return err
 	}
-	client, err := New(w.endpoint("api_jsonrpc.php").String(), WithHTTPClient(hc), WithSessionToken(sessionID))
+	// A path-specific cookie must never redirect logout to a different user.
+	if chartID, err := w.sessionID(hc); err != nil || chartID != sessionID {
+		return WebErrorAuthenticationRequired
+	}
+	// net/http applies Set-Cookie even on a failed revoke. Send the original
+	// cookies but discard changes until Logout commits the generation change.
+	isolated, err := freshWebClient(hc)
+	if err != nil {
+		return err
+	}
+	isolated.Jar.SetCookies(endpoint, cookies)
+	client, err := New(endpoint.String(), WithHTTPClient(isolated), WithSessionToken(sessionID))
 	if err != nil {
 		return WebErrorInvalidRequest
 	}
 	return client.Logout(ctx)
 }
 
-// Only read the ID from a server-issued signed cookie; do not construct or sign
-// a cookie from an API token. Zabbix itself authenticates it on every request.
 func (w *WebClient) sessionID(hc *http.Client) (string, error) {
-	for _, cookie := range hc.Jar.Cookies(w.endpoint("chart.php")) {
+	return webSessionID(hc.Jar.Cookies(w.endpoint("chart.php")))
+}
+
+func sessionCookieValue(cookies []*http.Cookie) (string, error) {
+	var value string
+	var found bool
+	for _, cookie := range cookies {
+		if cookie == nil {
+			return "", WebErrorAuthenticationRequired
+		}
 		if cookie.Name != "zbx_session" {
 			continue
 		}
-		value := cookie.Value
-		if len(value) > 16<<10 {
+		if found && cookie.Value != value {
 			return "", WebErrorAuthenticationRequired
 		}
-		if strings.Contains(value, "%") {
-			decoded, err := url.PathUnescape(value)
-			if err != nil {
-				return "", WebErrorAuthenticationRequired
-			}
-			value = decoded
-		}
-		data, err := base64.StdEncoding.DecodeString(value)
-		if err != nil {
-			return "", WebErrorAuthenticationRequired
-		}
-		var session struct {
-			ID   string `json:"sessionid"`
-			Sign string `json:"sign"`
-		}
-		if json.Unmarshal(data, &session) != nil || session.Sign == "" || validateToken(session.ID) != nil {
-			return "", WebErrorAuthenticationRequired
-		}
-		return session.ID, nil
+		value, found = cookie.Value, true
 	}
-	return "", WebErrorAuthenticationRequired
+	return value, nil
+}
+
+// Only read the ID from a server-issued signed cookie. Zabbix itself
+// authenticates the signature on every request.
+func webSessionID(cookies []*http.Cookie) (string, error) {
+	value, err := sessionCookieValue(cookies)
+	if err != nil || value == "" || len(value) > 16<<10 {
+		return "", WebErrorAuthenticationRequired
+	}
+	value, err = url.PathUnescape(value)
+	if err != nil {
+		return "", WebErrorAuthenticationRequired
+	}
+	data, err := base64.StdEncoding.DecodeString(value)
+	if err != nil {
+		return "", WebErrorAuthenticationRequired
+	}
+	var id, sign string
+	err = decodeProtocolObject(data, map[string]any{"sessionid": &id, "sign": &sign})
+	if err != nil || sign == "" || validateToken(id) != nil {
+		return "", WebErrorAuthenticationRequired
+	}
+	return id, nil
 }
 
 func (w *WebClient) sameOrigin(target *url.URL) bool {

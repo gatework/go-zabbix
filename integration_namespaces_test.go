@@ -4,8 +4,6 @@ package zabbix
 
 import "testing"
 
-func intPtr(i int) *int { return &i }
-
 // TestIntegrationNamespaceReads calls the read path of every implemented namespace
 // against a live Zabbix 7.4 server. The goal is to catch wrong method names or
 // wrong outgoing parameter names (which the server rejects with an API error);
@@ -24,7 +22,10 @@ func TestIntegrationNamespaceReads(t *testing.T) {
 		{"userdirectory.get", func() error { _, e := c.UserDirectory().Get(ctx, UserDirectoryGetParams{Limit: 3}); return e }},
 		{"token.get", func() error { _, e := c.APIToken().Get(ctx, TokenGetParams{Limit: 3}); return e }},
 		{"mfa.get", func() error { _, e := c.MFA().Get(ctx, MFAGetParams{Limit: 3}); return e }},
-		{"action.get", func() error { _, e := c.Action().Get(ctx, ActionGetParams{Limit: 3}); return e }},
+		{"action.get", func() error {
+			_, e := c.Action().Get(ctx, ActionGetParams{Limit: 3, SelectOperations: "extend", SelectUpdateOperations: "extend", SelectRecoveryOperations: "extend"})
+			return e
+		}},
 		{"alert.get", func() error { _, e := c.Alert().Get(ctx, AlertGetParams{Limit: 3}); return e }},
 		{"mediatype.get", func() error { _, e := c.MediaType().Get(ctx, MediaTypeGetParams{Limit: 3}); return e }},
 		{"script.get", func() error { _, e := c.Script().Get(ctx, ScriptGetParams{Limit: 3}); return e }},
@@ -67,7 +68,7 @@ func TestIntegrationNamespaceReads(t *testing.T) {
 		{"regexp.get", func() error { _, e := c.Regexp().Get(ctx, RegexpGetParams{Limit: 3}); return e }},
 		{"hanode.get", func() error { _, e := c.HANode().Get(ctx, HANodeGetParams{Limit: 3}); return e }},
 		{"history.get", func() error {
-			_, e := c.History().Get(ctx, HistoryGetParams{Limit: 3, History: intPtr(3)})
+			_, e := c.History().Get(ctx, HistoryGetParams{Limit: 3, History: new(ItemValueTypeUnsigned)})
 			return e
 		}},
 		{"trend.get", func() error { _, e := c.Trend().Get(ctx, TrendGetParams{Limit: 3}); return e }},
@@ -82,7 +83,7 @@ func TestIntegrationNamespaceReads(t *testing.T) {
 		{"configuration.export", func() error {
 			_, e := c.Configuration().Export(ctx, ConfigurationExportParams{
 				Format:  "json",
-				Options: map[string]any{"host_groups": []string{"4"}},
+				Options: ConfigurationExportOptions{HostGroups: []string{"4"}},
 			})
 			return e
 		}},

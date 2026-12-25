@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// UserGroupService wraps the "usergroup" API namespace.
-type UserGroupService struct{ client *Client }
+// UserGroupAPI wraps the "usergroup" API namespace.
+type UserGroupAPI struct{ client *Client }
 
 // UserGroup returns the usergroup service.
-func (c *Client) UserGroup() *UserGroupService { return &UserGroupService{c} }
+func (c *Client) UserGroup() UserGroupAPI { return UserGroupAPI{c} }
 
 // UserGroup object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usergroup/object
@@ -65,7 +65,7 @@ type UserGroupGetParams struct {
 
 // Get retrieves user groups matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usergroup/get
-func (s *UserGroupService) Get(ctx context.Context, params UserGroupGetParams) ([]UserGroup, error) {
+func (s UserGroupAPI) Get(ctx context.Context, params UserGroupGetParams) ([]UserGroup, error) {
 	return getList[UserGroup](ctx, s.client, "usergroup.get", params)
 }
 
@@ -84,29 +84,29 @@ type UserGroupCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *UserGroupService) Count(ctx context.Context, params UserGroupCountParams) (uint64, error) {
+func (s UserGroupAPI) Count(ctx context.Context, params UserGroupCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "usergroup.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *UserGroupService) GetMap(ctx context.Context, params UserGroupGetParams) (map[string]UserGroup, error) {
+func (s UserGroupAPI) GetMap(ctx context.Context, params UserGroupGetParams) (map[string]UserGroup, error) {
 	return getMap[UserGroup](ctx, s.client, "usergroup.get", params)
 }
 
 // Create creates user groups and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usergroup/create
-func (s *UserGroupService) Create(ctx context.Context, items ...UserGroupCreateParams) ([]string, error) {
+func (s UserGroupAPI) Create(ctx context.Context, items ...UserGroupCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "usergroup.create", "usrgrpids", items)
 }
 
 // Update updates user groups and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usergroup/update
-func (s *UserGroupService) Update(ctx context.Context, items ...UserGroupUpdateParams) ([]string, error) {
+func (s UserGroupAPI) Update(ctx context.Context, items ...UserGroupUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "usergroup.update", "usrgrpids", items)
 }
 
 // Delete deletes user groups by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usergroup/delete
-func (s *UserGroupService) Delete(ctx context.Context, ids ...string) ([]string, error) {
+func (s UserGroupAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "usergroup.delete", "usrgrpids", ids)
 }

@@ -2,12 +2,12 @@ package zabbix
 
 import "context"
 
-// HousekeepingService wraps the "housekeeping" API namespace, a global singleton with
+// HousekeepingAPI wraps the "housekeeping" API namespace, a global singleton with
 // only get and update.
-type HousekeepingService struct{ client *Client }
+type HousekeepingAPI struct{ client *Client }
 
 // Housekeeping returns the housekeeping service.
-func (c *Client) Housekeeping() *HousekeepingService { return &HousekeepingService{c} }
+func (c *Client) Housekeeping() HousekeepingAPI { return HousekeepingAPI{c} }
 
 // Housekeeping object (global housekeeping/retention settings).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/housekeeping/object
@@ -35,13 +35,13 @@ type Housekeeping struct {
 
 // Get retrieves the global housekeeping settings.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/housekeeping/get
-func (s *HousekeepingService) Get(ctx context.Context) (*Housekeeping, error) {
+func (s HousekeepingAPI) Get(ctx context.Context) (*Housekeeping, error) {
 	return getSingleton[Housekeeping](ctx, s.client, "housekeeping.get")
 }
 
 // Update updates the global housekeeping settings and returns the updated parameter
 // names.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/housekeeping/update
-func (s *HousekeepingService) Update(ctx context.Context, params HousekeepingUpdateParams) ([]string, error) {
+func (s HousekeepingAPI) Update(ctx context.Context, params HousekeepingUpdateParams) (FieldReceipt, error) {
 	return mutateFields(ctx, s.client, "housekeeping.update", params)
 }

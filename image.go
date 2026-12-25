@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// ImageService wraps the "image" API namespace.
-type ImageService struct{ client *Client }
+// ImageAPI wraps the "image" API namespace.
+type ImageAPI struct{ client *Client }
 
 // Image returns the image service.
-func (c *Client) Image() *ImageService { return &ImageService{c} }
+func (c *Client) Image() ImageAPI { return ImageAPI{c} }
 
 // Image object.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/image/object
@@ -39,7 +39,7 @@ type ImageGetParams struct {
 
 // Get retrieves images matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/image/get
-func (s *ImageService) Get(ctx context.Context, params ImageGetParams) ([]Image, error) {
+func (s ImageAPI) Get(ctx context.Context, params ImageGetParams) ([]Image, error) {
 	return getList[Image](ctx, s.client, "image.get", params)
 }
 
@@ -57,29 +57,29 @@ type ImageCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *ImageService) Count(ctx context.Context, params ImageCountParams) (uint64, error) {
+func (s ImageAPI) Count(ctx context.Context, params ImageCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "image.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *ImageService) GetMap(ctx context.Context, params ImageGetParams) (map[string]Image, error) {
+func (s ImageAPI) GetMap(ctx context.Context, params ImageGetParams) (map[string]Image, error) {
 	return getMap[Image](ctx, s.client, "image.get", params)
 }
 
 // Create creates images and returns the new image ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/image/create
-func (s *ImageService) Create(ctx context.Context, images ...ImageCreateParams) ([]string, error) {
+func (s ImageAPI) Create(ctx context.Context, images ...ImageCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "image.create", "imageids", images)
 }
 
 // Update updates images and returns the affected image ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/image/update
-func (s *ImageService) Update(ctx context.Context, images ...ImageUpdateParams) ([]string, error) {
+func (s ImageAPI) Update(ctx context.Context, images ...ImageUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "image.update", "imageids", images)
 }
 
 // Delete deletes images by id and returns the deleted image ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/image/delete
-func (s *ImageService) Delete(ctx context.Context, imageIDs ...string) ([]string, error) {
+func (s ImageAPI) Delete(ctx context.Context, imageIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "image.delete", "imageids", imageIDs)
 }

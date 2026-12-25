@@ -8,18 +8,32 @@ import (
 	"unicode/utf8"
 )
 
-// MetricsService provides bounded device and interface-metric queries.
-// A zero service is not usable; obtain it with Client.Metrics.
-type MetricsService struct{ client *Client }
+// Metrics provides bounded device and interface-metric queries.
+// The zero value is unusable. Obtain a handle with [Client.Metrics].
+type Metrics struct{ client *Client }
 
 // Metrics returns reusable device and traffic monitoring operations.
-func (c *Client) Metrics() *MetricsService { return &MetricsService{client: c} }
+func (c *Client) Metrics() Metrics { return Metrics{client: c} }
 
-func queryMetrics[T any](ctx context.Context, s *MetricsService, query func(context.Context) ([]T, error)) ([]T, error) {
-	if ctx == nil || s == nil || s.client == nil || s.client.httpClient == nil {
-		return nil, MetricErrorInvalidQuery
+func (m Metrics) check(ctx context.Context) error {
+	if ctx == nil || m.client == nil || m.client.httpClient == nil {
+		return MetricErrorInvalidQuery
 	}
-	return query(ctx)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return m.client.checkCredentials(ctx)
+}
+
+func queryMetrics[T any](ctx context.Context, m Metrics, query func(context.Context) ([]T, error)) ([]T, error) {
+	if err := m.check(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := query(ctx)
+	if stateErr := m.check(ctx); stateErr != nil {
+		return nil, stateErr
+	}
+	return rows, err
 }
 
 // Unix seconds must also be safe to represent as epoch milliseconds in consumers.
@@ -81,7 +95,10 @@ type MetricTrend struct {
 }
 
 func monitoredItem(r Item) MonitoredItem {
-	clock, _ := strconv.ParseInt(r.LastClock, 10, 64)
+	clock, err := strconv.ParseInt(r.LastClock, 10, 64)
+	if err != nil || clock < 0 {
+		clock = 0
+	}
 	return MonitoredItem{
 		ID: r.ItemID, HostID: r.HostID, Name: r.Name, Key: r.Key, Units: r.Units,
 		ValueType: r.ValueType, Status: r.Status, State: r.State, LastValue: r.LastValue, LastClock: clock,

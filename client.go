@@ -37,9 +37,10 @@ type Client struct {
 	logger         *slog.Logger
 	id             atomic.Int64
 
-	mu          sync.RWMutex
+	mu          sync.RWMutex // protects authentication operations and installed credentials
 	credentials credentials
-	generation  uint64
+	generation  uint64 // newest reserved authentication operation
+	installed   uint64 // generation that last replaced the credentials
 }
 
 // New constructs a client without network I/O. The endpoint must have an HTTP
@@ -96,13 +97,6 @@ type rpcRequest struct {
 	ID      int64  `json:"id"`
 }
 
-type rpcResponse struct {
-	JSONRPC string          `json:"jsonrpc"`
-	Result  json.RawMessage `json:"result"`
-	Error   json.RawMessage `json:"error"`
-	ID      *int64          `json:"id"`
-}
-
 // Call invokes an arbitrary authenticated Zabbix API method and decodes the
 // result into out (which may be nil). A non-nil out must be a non-nil pointer;
 // it is replaced only after successful typed decoding. It is the escape hatch
@@ -113,25 +107,38 @@ func (c *Client) Call(ctx context.Context, method string, params, out any) error
 
 func (c *Client) do(ctx context.Context, method string, params, out any, authenticate bool) error {
 	token := ""
-	if authenticate && c != nil {
-		state, _ := c.authSnapshot()
+	if authenticate && c != nil && ctx != nil {
+		state, err := c.requestCredentials(ctx, method)
+		if err != nil {
+			return err
+		}
 		token = state.token
 	}
 	return c.doWithToken(ctx, method, params, out, token)
 }
 
+func (c *Client) checkRequest(ctx context.Context, method string) error {
+	if c == nil || c.httpClient == nil {
+		return requestError(method, ErrorKindInvalidParams, ValidationError("client must be constructed with new"))
+	}
+	if ctx == nil {
+		return requestError(method, ErrorKindInvalidParams, ValidationError("context must not be nil"))
+	}
+	if err := ctx.Err(); err != nil {
+		return requestError(method, ErrorKindTransport, err)
+	}
+	return nil
+}
+
 // doWithToken binds a request to an explicit credential snapshot. Login uses an
 // empty token; Logout and compensating cleanup use the exact session they own.
 func (c *Client) doWithToken(ctx context.Context, method string, params, out any, token string) error {
-	if c == nil || c.httpClient == nil {
-		return requestError(method, ErrorKindInvalidParams, errors.New("client must be constructed with new"))
-	}
-	if ctx == nil {
-		return requestError(method, ErrorKindInvalidParams, errors.New("context must not be nil"))
+	if err := c.checkRequest(ctx, method); err != nil {
+		return err
 	}
 	destination := reflect.ValueOf(out)
 	if out != nil && (destination.Kind() != reflect.Pointer || destination.IsNil()) {
-		return requestError(method, ErrorKindInvalidParams, errors.New("output must be nil or a non-nil pointer"))
+		return requestError(method, ErrorKindInvalidParams, ValidationError("output must be nil or a non-nil pointer"))
 	}
 	if params == nil {
 		params = []any{}
@@ -160,24 +167,27 @@ func (c *Client) doWithToken(ctx context.Context, method string, params, out any
 	if httpResp.StatusCode != http.StatusOK {
 		return requestError(method, ErrorKindHTTP, &HTTPStatusError{StatusCode: httpResp.StatusCode})
 	}
-	raw, err := readResponseBody(method, httpResp.Body, c.maxBytes)
+	reader := responseReader{limited: io.LimitedReader{R: httpResp.Body, N: c.maxBytes}}
+	result, err := decodeRPCResponse(&reader, reqBody.ID)
+	if readErr := reader.finish(method, c.maxBytes); readErr != nil {
+		return readErr
+	}
 	if err != nil {
-		return err
-	}
-	var resp rpcResponse
-	if err := json.Unmarshal(raw, &resp); err != nil {
-		return requestError(method, ErrorKindProtocol, err)
-	}
-	if err := resp.validate(reqBody.ID); err != nil {
 		kind := ErrorKindProtocol
 		if _, ok := errors.AsType[*APIError](err); ok {
 			kind = ErrorKindAPI
 		}
 		return requestError(method, kind, err)
 	}
+	// The decoder already owns the complete result. Transfer it directly
+	// for namespace helpers and raw callers after validating the envelope.
+	if message, ok := out.(*json.RawMessage); ok {
+		*message = result
+		return nil
+	}
 	if out != nil {
 		decoded := reflect.New(destination.Type().Elem())
-		if err := json.Unmarshal(resp.Result, decoded.Interface()); err != nil {
+		if err := json.Unmarshal(result, decoded.Interface()); err != nil {
 			return requestError(method, ErrorKindDecode, err)
 		}
 		destination.Elem().Set(decoded.Elem())
@@ -185,50 +195,55 @@ func (c *Client) doWithToken(ctx context.Context, method string, params, out any
 	return nil
 }
 
-func (resp rpcResponse) validate(requestID int64) error {
-	if resp.JSONRPC != jsonrpcVersion {
-		return errors.New("zabbix: invalid json-rpc version")
+// responseReader keeps transport failures distinct from JSON errors even
+// when a decoder stops early or a Read returns data and an error together.
+type responseReader struct {
+	limited io.LimitedReader
+	readErr error
+}
+
+func (r *responseReader) Read(p []byte) (int, error) {
+	if r.readErr != nil {
+		return 0, r.readErr
 	}
-	if resp.ID == nil || *resp.ID != requestID {
-		return errors.New("zabbix: invalid json-rpc response id")
+	n, err := r.limited.Read(p)
+	r.readErr = err
+	return n, err
+}
+
+func (r *responseReader) finish(method string, limit int64) error {
+	if r.readErr == nil && r.limited.N > 0 {
+		// An invalid envelope must not mask a truncated or oversized body.
+		_, r.readErr = io.Copy(io.Discard, &r.limited)
 	}
-	if (len(resp.Result) == 0) == (len(resp.Error) == 0) {
-		return errors.New("zabbix: response must contain exactly one result or error")
+	// io.Reader reserves the exact io.EOF sentinel for a clean end of input.
+	// A joined error containing EOF can also carry a transport failure.
+	//nolint:errorlint // Only the exact EOF sentinel denotes a clean io.Reader end.
+	if r.readErr != nil && r.readErr != io.EOF {
+		return requestError(method, ErrorKindTransport, r.readErr)
 	}
-	if len(resp.Error) != 0 {
-		var apiError struct {
-			Code    *int    `json:"code"`
-			Message *string `json:"message"`
-			Data    string  `json:"data"`
+	if r.limited.N == 0 {
+		// Probe separately to avoid overflowing a limit of math.MaxInt64.
+		var extra [1]byte
+		n, err := io.ReadFull(r.limited.R, extra[:])
+		if n != 0 {
+			return requestError(method, ErrorKindResponseLimit, fmt.Errorf("response exceeds %d byte limit", limit))
 		}
-		if err := json.Unmarshal(resp.Error, &apiError); err != nil || apiError.Code == nil || apiError.Message == nil {
-			return errors.New("zabbix: invalid json-rpc error")
+		if err != nil && err != io.EOF {
+			return requestError(method, ErrorKindTransport, err)
 		}
-		return &APIError{Code: *apiError.Code, Message: *apiError.Message, Data: apiError.Data}
-	}
-	if bytes.Equal(bytes.TrimSpace(resp.Result), []byte("null")) {
-		return errors.New("zabbix: null json-rpc result")
 	}
 	return nil
 }
 
 func readResponseBody(method string, body io.Reader, limit int64) ([]byte, error) {
-	limited := &io.LimitedReader{R: body, N: limit}
-	raw, err := io.ReadAll(limited)
+	reader := responseReader{limited: io.LimitedReader{R: body, N: limit}}
+	raw, err := io.ReadAll(&reader)
 	if err != nil {
 		return nil, requestError(method, ErrorKindTransport, err)
 	}
-	if limited.N == 0 {
-		// Probe separately so a valid truncated prefix is rejected without overflowing
-		// maxBytes + 1 when the configured limit is the largest int64.
-		var extra [1]byte
-		n, err := io.ReadFull(body, extra[:])
-		if n != 0 {
-			return nil, requestError(method, ErrorKindResponseLimit, fmt.Errorf("response exceeds %d byte limit", limit))
-		}
-		if err != nil && !errors.Is(err, io.EOF) {
-			return nil, requestError(method, ErrorKindTransport, err)
-		}
+	if err := reader.finish(method, limit); err != nil {
+		return nil, err
 	}
 	return raw, nil
 }

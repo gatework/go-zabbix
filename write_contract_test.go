@@ -43,12 +43,12 @@ func TestWriteJSONFixtures(t *testing.T) {
 		},
 		{
 			name:   "host update retains an existing proxy assignment",
-			params: HostUpdateParams{HostID: "42", MonitoredBy: new(1), Name: new("router")},
+			params: HostUpdateParams{HostID: "42", MonitoredBy: new(MonitoredByProxy), Name: new("router")},
 			want:   `{"hostid":"42","monitored_by":1,"name":"router"}`,
 		},
 		{
 			name:   "host update retains an existing proxy group assignment",
-			params: HostUpdateParams{HostID: "42", MonitoredBy: new(2), Name: new("router")},
+			params: HostUpdateParams{HostID: "42", MonitoredBy: new(MonitoredByProxyGroup), Name: new("router")},
 			want:   `{"hostid":"42","monitored_by":2,"name":"router"}`,
 		},
 		{
@@ -154,10 +154,15 @@ func TestEveryWriteFieldPreservesPresence(t *testing.T) {
 		for typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Slice {
 			typ = typ.Elem()
 		}
-		if typ.Kind() != reflect.Struct || seen[typ] {
+		if typ.Kind() != reflect.Struct || seen[typ] || typ == reflect.TypeFor[MediaRecipients]() {
 			return
 		}
 		seen[typ] = true
+		// TaskCreateParams has a computed type and requires a non-nil request.
+		// Its concrete forms are covered by TestTaskRequests.
+		if typ == reflect.TypeFor[TaskCreateParams]() {
+			return
+		}
 		base := writeJSON(t, reflect.New(typ).Elem().Interface())
 		for i := range typ.NumField() {
 			field := typ.Field(i)
@@ -166,6 +171,7 @@ func TestEveryWriteFieldPreservesPresence(t *testing.T) {
 				t.Fatalf("%s.%s has no wire property", typ, field.Name)
 			}
 			check(field.Type)
+			//nolint:exhaustive // Only optional pointer and collection fields need omission contract checks.
 			switch field.Type.Kind() {
 			case reflect.Pointer:
 				if _, present := base[key]; present && strings.Contains(field.Tag.Get("json"), "omit") {
@@ -183,16 +189,23 @@ func TestEveryWriteFieldPreservesPresence(t *testing.T) {
 					}
 				}
 				value := reflect.New(typ).Elem()
+				if field.Type == reflect.TypeFor[json.RawMessage]() {
+					raw := "{}"
+					if typ == reflect.TypeFor[WidgetFieldInput]() {
+						raw = "0"
+					}
+					value.Field(i).Set(reflect.ValueOf(json.RawMessage(raw)))
+					if got := string(writeJSON(t, value.Interface())[key]); got != raw {
+						t.Errorf("%s.%s: explicit raw value = %q", typ, field.Name, got)
+					}
+					continue
+				}
 				value.Field(i).Set(reflect.MakeSlice(field.Type, 0, 0))
 				if got := string(writeJSON(t, value.Interface())[key]); got != "[]" {
 					t.Errorf("%s.%s: explicit empty = %q, want []", typ, field.Name, got)
 				}
 			case reflect.Interface:
-				// Only protocol-selected values and module/task configuration are dynamic.
-				allowed := map[string]bool{"UserMediaInput.SendTo": true, "WidgetFieldInput.Value": true, "TaskCreateParams.Request": true, "ModuleCreateParams.Config": true, "ModuleUpdateParams.Config": true}
-				if !allowed[typ.Name()+"."+field.Name] {
-					t.Errorf("unexpected dynamic field %s.%s", typ, field.Name)
-				}
+				t.Errorf("unexpected dynamic field %s.%s", typ, field.Name)
 			default:
 				if _, present := base[key]; !present {
 					t.Errorf("%s.%s: required zero was omitted", typ, field.Name)
@@ -212,7 +225,7 @@ func TestWriteModelsDoNotContainResponseObjects(t *testing.T) {
 		for typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Slice {
 			typ = typ.Elem()
 		}
-		if typ.Kind() != reflect.Struct || seen[typ] {
+		if typ.Kind() != reflect.Struct || seen[typ] || typ == reflect.TypeFor[MediaRecipients]() {
 			return
 		}
 		seen[typ] = true
@@ -250,8 +263,8 @@ func TestWriteValidationRejectsMissingIdentityAndConditionalPayloads(t *testing.
 	cases := []interface{ validate() error }{
 		HostUpdateParams{}, ItemUpdateParams{ItemID: "-1"}, UserUpdateParams{UserID: "1.5"},
 		HostCreateParams{Host: "r"}, HostCreateParams{Host: "r", Groups: []HostGroupRef{{}}},
-		HostCreateParams{Host: "r", Groups: []HostGroupRef{{GroupID: "1"}}, MonitoredBy: new(1)},
-		HostCreateParams{Host: "r", Groups: []HostGroupRef{{GroupID: "1"}}, MonitoredBy: new(2)},
+		HostCreateParams{Host: "r", Groups: []HostGroupRef{{GroupID: "1"}}, MonitoredBy: new(MonitoredByProxy)},
+		HostCreateParams{Host: "r", Groups: []HostGroupRef{{GroupID: "1"}}, MonitoredBy: new(MonitoredByProxyGroup)},
 		HostMacroCreateParams{Macro: "{$X}", Value: "x"},
 		HostInterfaceCreateParams{HostID: "1", Type: 2, Main: 1, UseIP: 1, IP: "192.0.2.1", Port: "161"},
 		HostInterfaceUpdateInput{}, SNMPInterfaceInput{Version: 2},
@@ -261,13 +274,13 @@ func TestWriteValidationRejectsMissingIdentityAndConditionalPayloads(t *testing.
 		ActionOperationInput{OperationType: 0}, ActionOperationInput{OperationType: 1},
 		ActionOperationInput{OperationType: 4}, ActionOperationInput{OperationType: 6},
 		ActionOperationInput{OperationType: 10},
-		UserMediaInput{MediaTypeID: "1", SendTo: 42},
+		UserMediaInput{MediaTypeID: "1", SendTo: RecipientList(nil)},
 		GraphItemUpdateInput{}, DashboardWidgetUpdateInput{},
 		HostMacroUpdateInput{Macro: new("{$X}")},
 		ServiceCreateParams{Name: "x", PropagationRule: new(0)},
 		ServiceUpdateParams{ServiceID: "1", PropagationRule: new(0)},
 		MaintenanceCreateParams{Name: "x", Timeperiods: []MaintenancePeriodInput{{}}},
-		TaskCreateParams{Type: 7, Request: map[string]any{}},
+		TaskCreateParams{Request: (*CheckNowRequest)(nil)},
 	}
 	for _, params := range cases {
 		if err := params.validate(); err == nil {
@@ -278,7 +291,7 @@ func TestWriteValidationRejectsMissingIdentityAndConditionalPayloads(t *testing.
 		HostUpdateParams{HostID: "9007199254740993"},
 		ActionHostInput{HostID: "0"},
 		MapLinkInput{SelementID1: "new-a", SelementID2: "new-b"},
-		UserMediaInput{MediaTypeID: "1", SendTo: []string{"test@example.invalid"}},
+		UserMediaInput{MediaTypeID: "1", SendTo: RecipientList([]string{"test@example.invalid"})},
 		SNMPInterfaceUpdateInput{Bulk: new(0)},
 	} {
 		if err := params.validate(); err != nil {

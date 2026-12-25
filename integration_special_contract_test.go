@@ -12,12 +12,13 @@ import (
 func TestIntegrationRawConfigurationExport(t *testing.T) {
 	c, ctx := loginClient(t)
 	_, _, groupID := integrationHost(t, c, ctx)
-	raw, err := c.Configuration().ExportRaw(ctx, map[string]any{"host_groups": []string{groupID}})
+	raw, err := c.Configuration().ExportRaw(ctx, ConfigurationExportOptions{HostGroups: []string{groupID}})
 	integrationCheck(t, err)
 	var exported struct {
 		Configuration struct {
 			Version string `json:"version"`
 			Groups  []struct {
+				UUID string `json:"uuid"`
 				Name string `json:"name"`
 			} `json:"host_groups"`
 		} `json:"zabbix_export"`
@@ -26,6 +27,20 @@ func TestIntegrationRawConfigurationExport(t *testing.T) {
 	if exported.Configuration.Version != "7.4" || len(exported.Configuration.Groups) != 1 || exported.Configuration.Groups[0].Name == "" {
 		t.Fatalf("incomplete raw export: %s", raw)
 	}
+	group := &exported.Configuration.Groups[0]
+	group.Name += "-import"
+	source, err := json.Marshal(exported)
+	integrationCheck(t, err)
+	params := ConfigurationImportParams{Format: "json", Source: string(source),
+		Rules: ConfigurationImportRules{HostGroups: &ImportRule{UpdateExisting: new(true)}},
+	}
+	integrationCheck(t, c.Configuration().Import(ctx, params))
+	groups, err := c.HostGroup().Get(ctx, HostGroupGetParams{GroupIDs: []string{groupID}, Output: []string{"name"}})
+	integrationCheck(t, err)
+	if len(groups) != 1 || groups[0].Name != group.Name {
+		t.Fatal("configuration import did not persist host group rename")
+	}
+
 }
 
 func TestIntegrationSLIEmptySelectionAndEpoch(t *testing.T) {

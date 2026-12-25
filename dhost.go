@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// DHostService wraps the "dhost" API namespace.
-type DHostService struct{ client *Client }
+// DHostAPI wraps the "dhost" API namespace.
+type DHostAPI struct{ client *Client }
 
 // DHost returns the dhost service.
-func (c *Client) DHost() *DHostService { return &DHostService{c} }
+func (c *Client) DHost() DHostAPI { return DHostAPI{c} }
 
 // DHost object (discovered host).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dhost/object
@@ -42,7 +42,7 @@ type DHostGetParams struct {
 
 // Get retrieves discovered hosts matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dhost/get
-func (s *DHostService) Get(ctx context.Context, params DHostGetParams) ([]DHost, error) {
+func (s DHostAPI) Get(ctx context.Context, params DHostGetParams) ([]DHost, error) {
 	return getList[DHost](ctx, s.client, "dhost.get", params)
 }
 
@@ -61,11 +61,11 @@ type DHostCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *DHostService) Count(ctx context.Context, params DHostCountParams) (uint64, error) {
+func (s DHostAPI) Count(ctx context.Context, params DHostCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "dhost.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *DHostService) GetMap(ctx context.Context, params DHostGetParams) (map[string]DHost, error) {
+func (s DHostAPI) GetMap(ctx context.Context, params DHostGetParams) (map[string]DHost, error) {
 	return getMap[DHost](ctx, s.client, "dhost.get", params)
 }

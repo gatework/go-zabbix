@@ -2,11 +2,11 @@ package zabbix
 
 import "context"
 
-// MapService wraps the "map" API namespace.
-type MapService struct{ client *Client }
+// MapAPI wraps the "map" API namespace.
+type MapAPI struct{ client *Client }
 
 // Map returns the map service.
-func (c *Client) Map() *MapService { return &MapService{c} }
+func (c *Client) Map() MapAPI { return MapAPI{c} }
 
 // Map object (network map / sysmap).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/object
@@ -127,7 +127,7 @@ type MapGetParams struct {
 
 // Get retrieves maps matching params.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/get
-func (s *MapService) Get(ctx context.Context, params MapGetParams) ([]Map, error) {
+func (s MapAPI) Get(ctx context.Context, params MapGetParams) ([]Map, error) {
 	return getList[Map](ctx, s.client, "map.get", params)
 }
 
@@ -145,30 +145,30 @@ type MapCountParams struct {
 }
 
 // Count returns the number of objects matching params.
-func (s *MapService) Count(ctx context.Context, params MapCountParams) (uint64, error) {
+func (s MapAPI) Count(ctx context.Context, params MapCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "map.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s *MapService) GetMap(ctx context.Context, params MapGetParams) (map[string]Map, error) {
+func (s MapAPI) GetMap(ctx context.Context, params MapGetParams) (map[string]Map, error) {
 	return getMap[Map](ctx, s.client, "map.get", params)
 }
 
 // Create creates maps and returns the new map ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/create
-func (s *MapService) Create(ctx context.Context, maps ...MapCreateParams) ([]string, error) {
+func (s MapAPI) Create(ctx context.Context, maps ...MapCreateParams) (IDReceipt, error) {
 	return mutateIDs(ctx, s.client, "map.create", "sysmapids", maps)
 }
 
 // Update updates maps and returns the affected map ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/update
-func (s *MapService) Update(ctx context.Context, maps ...MapUpdateParams) ([]string, error) {
+func (s MapAPI) Update(ctx context.Context, maps ...MapUpdateParams) (IDReceipt, error) {
 	return updateIDs(ctx, s.client, "map.update", "sysmapids", maps)
 }
 
 // Delete deletes maps by id and returns the deleted map ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/map/delete
-func (s *MapService) Delete(ctx context.Context, sysmapIDs ...string) ([]string, error) {
+func (s MapAPI) Delete(ctx context.Context, sysmapIDs ...string) (IDReceipt, error) {
 	return deleteIDs(ctx, s.client, "map.delete", "sysmapids", sysmapIDs)
 }
 
