@@ -13,9 +13,9 @@ type writeParams interface {
 	validate() error
 }
 
-type identifiedWriteParams interface {
+type identifiedWriteParams[I ~string] interface {
 	writeParams
-	writeID() string
+	writeID() I
 }
 
 type objectWriteParams interface {
@@ -23,47 +23,47 @@ type objectWriteParams interface {
 	validateResult(ids []string) error
 }
 
-func mutateIDs[T writeParams](
+func mutateIDs[I ~string, T writeParams](
 	ctx context.Context, client *Client, method, key string, params []T,
-) (IDReceipt, error) {
+) (IDReceipt[I], error) {
 	if err := validateWriteList(method, params); err != nil {
-		return IDReceipt{}, err
+		return IDReceipt[I]{}, err
 	}
 	ids, err := mutationIDs(ctx, client, method, key, params, false)
 	if err != nil {
-		return IDReceipt{}, err
+		return IDReceipt[I]{}, err
 	}
 	if len(ids) != len(params) {
-		return IDReceipt{}, requestError(method, ErrorKindProtocol, errors.New("created id count does not match object count"))
+		return IDReceipt[I]{}, requestError(method, ErrorKindProtocol, errors.New("created id count does not match object count"))
 	}
 	// Task creation may reuse pending tasks, including several entries referring
 	// to the same item or to dependent items sharing a master item.
 	if method != "task.create" {
 		if err := uniqueIDs(ids); err != nil {
-			return IDReceipt{}, requestError(method, ErrorKindProtocol, err)
+			return IDReceipt[I]{}, requestError(method, ErrorKindProtocol, err)
 		}
 	}
-	return IDReceipt{ids}, nil
+	return IDReceipt[I]{ids}, nil
 }
 
-func updateIDs[T identifiedWriteParams](
+func updateIDs[I ~string, T identifiedWriteParams[I]](
 	ctx context.Context, client *Client, method, key string, params []T,
-) (IDReceipt, error) {
+) (IDReceipt[I], error) {
 	if err := validateWriteList(method, params); err != nil {
-		return IDReceipt{}, err
+		return IDReceipt[I]{}, err
 	}
-	expected := make([]string, len(params))
+	expected := make([]I, len(params))
 	for i, param := range params {
 		expected[i] = param.writeID()
 	}
 	ids, err := mutationIDs(ctx, client, method, key, params, false)
 	if err != nil {
-		return IDReceipt{}, err
+		return IDReceipt[I]{}, err
 	}
 	if err := correspondingIDs(ids, expected); err != nil {
-		return IDReceipt{}, requestError(method, ErrorKindProtocol, err)
+		return IDReceipt[I]{}, requestError(method, ErrorKindProtocol, err)
 	}
-	return IDReceipt{ids}, nil
+	return IDReceipt[I]{ids}, nil
 }
 
 func validateWriteList[T writeParams](method string, params []T) error {
@@ -78,41 +78,41 @@ func validateWriteList[T writeParams](method string, params []T) error {
 	return nil
 }
 
-func deleteIDs(ctx context.Context, client *Client, method, key string, ids []string) (IDReceipt, error) {
+func deleteIDs[I ~string](ctx context.Context, client *Client, method, key string, ids []I) (IDReceipt[I], error) {
 	if err := checkIDs(ids); err != nil {
-		return IDReceipt{}, requestError(method, ErrorKindInvalidParams, err)
+		return IDReceipt[I]{}, requestError(method, ErrorKindInvalidParams, err)
 	}
 	result, err := mutationIDs(ctx, client, method, key, ids, false)
 	if err != nil {
-		return IDReceipt{}, err
+		return IDReceipt[I]{}, err
 	}
 	if err := correspondingIDs(result, ids); err != nil {
-		return IDReceipt{}, requestError(method, ErrorKindProtocol, err)
+		return IDReceipt[I]{}, requestError(method, ErrorKindProtocol, err)
 	}
-	return IDReceipt{result}, nil
+	return IDReceipt[I]{result}, nil
 }
 
-func mutateObjectIDs[T objectWriteParams](
+func mutateObjectIDs[I ~string, T objectWriteParams](
 	ctx context.Context, client *Client, method, key string, params T, allowEmpty bool,
-) (IDReceipt, error) {
+) (IDReceipt[I], error) {
 	if err := params.validate(); err != nil {
-		return IDReceipt{}, requestError(method, ErrorKindInvalidParams, err)
+		return IDReceipt[I]{}, requestError(method, ErrorKindInvalidParams, err)
 	}
 	ids, err := mutationIDs(ctx, client, method, key, params, allowEmpty)
 	if err != nil {
-		return IDReceipt{}, err
+		return IDReceipt[I]{}, err
 	}
 	if err := params.validateResult(ids); err != nil {
-		return IDReceipt{}, requestError(method, ErrorKindProtocol, err)
+		return IDReceipt[I]{}, requestError(method, ErrorKindProtocol, err)
 	}
-	return IDReceipt{ids}, nil
+	return IDReceipt[I]{ids}, nil
 }
 
 // Compare decimal identities without changing their wire representation or
 // passing through a floating-point or machine-sized integer representation.
-func canonicalID(id string) string { return strings.TrimLeft(id, "0") }
+func canonicalID[I ~string](id I) string { return strings.TrimLeft(string(id), "0") }
 
-func correspondingIDs(actual, expected []string) error {
+func correspondingIDs[I ~string](actual []string, expected []I) error {
 	if len(actual) != len(expected) {
 		return errors.New("affected id count does not match request")
 	}
@@ -130,7 +130,7 @@ func correspondingIDs(actual, expected []string) error {
 	return nil
 }
 
-func uniqueIDs(ids []string) error {
+func uniqueIDs[I ~string](ids []I) error {
 	seen := make(map[string]struct{}, len(ids))
 	for _, id := range ids {
 		key := canonicalID(id)
@@ -142,7 +142,7 @@ func uniqueIDs(ids []string) error {
 	return nil
 }
 
-func checkIDs(ids []string) error {
+func checkIDs[I ~string](ids []I) error {
 	if len(ids) == 0 {
 		return errors.New("at least one id is required")
 	}

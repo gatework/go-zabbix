@@ -56,7 +56,7 @@ func TestDynamicConfiguration(t *testing.T) {
 func TestDirectoryTest(t *testing.T) {
 	t.Parallel()
 	const body = `{"userdirectoryid":"5","test_username":"operator","test_password":"fixture-only"}`
-	p := UserDirectoryTestParams{UserDirectoryID: new("5"), TestUsername: "operator", TestPassword: "fixture-only"}
+	p := UserDirectoryTestParams{UserDirectoryID: new(UserDirectoryID("5")), TestUsername: "operator", TestPassword: "fixture-only"}
 	const result = `{"username":"operator","extension":9007199254740993}`
 	c := queryFixtureClient(t, "userdirectory.test", body, result)
 	raw, err := c.UserDirectory().Test(t.Context(), p)

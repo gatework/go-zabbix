@@ -14,8 +14,8 @@ func (c *Client) APMLog() APMLogAPI { return APMLogAPI{c} }
 // APMLog describes the APMLog object.
 type APMLog struct {
 	Timestamp          json.Number   `json:"timestamp,omitempty"`
-	TraceID            string        `json:"traceid,omitempty"`
-	SpanID             string        `json:"spanid,omitempty"`
+	TraceID            TraceID       `json:"traceid,omitempty"`
+	SpanID             SpanID        `json:"spanid,omitempty"`
 	TraceFlags         json.Number   `json:"trace_flags,omitempty"`
 	SeverityText       string        `json:"severity_text,omitempty"`
 	SeverityNumber     json.Number   `json:"severity_number,omitempty"`
@@ -48,8 +48,8 @@ type APMAttributeFilter struct {
 type APMLogGetParams struct {
 	TimeFrom                   *int64               `json:"time_from,omitempty"`
 	TimeTill                   *int64               `json:"time_till,omitempty"`
-	TraceIDs                   []string             `json:"traceids,omitzero"`
-	SpanIDs                    []string             `json:"spanids,omitzero"`
+	TraceIDs                   []TraceID            `json:"traceids,omitzero"`
+	SpanIDs                    []SpanID             `json:"spanids,omitzero"`
 	WithFlagsOn                *int                 `json:"with_flags_on,omitempty"`
 	WithFlagsOff               *int                 `json:"with_flags_off,omitempty"`
 	ResourceAttributes         []APMAttributeFilter `json:"resource_attributes,omitzero"`
@@ -58,14 +58,14 @@ type APMLogGetParams struct {
 	ScopeAttributesEvalType    *int                 `json:"scope_attributes_evaltype,omitempty"`
 	LogAttributes              []APMAttributeFilter `json:"log_attributes,omitzero"`
 	LogAttributesEvalType      *int                 `json:"log_attributes_evaltype,omitempty"`
-	Filter                     map[string]any       `json:"filter,omitzero"`
-	Search                     map[string]any       `json:"search,omitzero"`
+	Filter                     Filter               `json:"filter,omitzero"`
+	Search                     Search               `json:"search,omitzero"`
 	SearchByAny                *bool                `json:"searchByAny,omitempty"`
 	ExcludeSearch              *bool                `json:"excludeSearch,omitempty"`
 	SortField                  []string             `json:"sortfield,omitzero"`
 	Offset                     *int                 `json:"offset,omitempty"`
 	Limit                      int                  `json:"limit,omitempty"`
-	Output                     any                  `json:"output,omitempty"`
+	Output                     Selection            `json:"output,omitzero"`
 	SearchWildcardsEnabled     *bool                `json:"searchWildcardsEnabled,omitempty"`
 	SortOrder                  []string             `json:"sortorder,omitzero"`
 	StartSearch                *bool                `json:"startSearch,omitempty"`
@@ -74,28 +74,6 @@ type APMLogGetParams struct {
 // Get queries apmlog.get.
 func (s APMLogAPI) Get(ctx context.Context, params APMLogGetParams) ([]APMLog, error) {
 	return getList[APMLog](ctx, s.client, "apmlog.get", params)
-}
-
-// APMLogCountParams selects records for apmlog.get.
-type APMLogCountParams struct {
-	TimeFrom                   *int64               `json:"time_from,omitempty"`
-	TimeTill                   *int64               `json:"time_till,omitempty"`
-	TraceIDs                   []string             `json:"traceids,omitzero"`
-	SpanIDs                    []string             `json:"spanids,omitzero"`
-	WithFlagsOn                *int                 `json:"with_flags_on,omitempty"`
-	WithFlagsOff               *int                 `json:"with_flags_off,omitempty"`
-	ResourceAttributes         []APMAttributeFilter `json:"resource_attributes,omitzero"`
-	ResourceAttributesEvalType *int                 `json:"resource_attributes_evaltype,omitempty"`
-	ScopeAttributes            []APMAttributeFilter `json:"scope_attributes,omitzero"`
-	ScopeAttributesEvalType    *int                 `json:"scope_attributes_evaltype,omitempty"`
-	LogAttributes              []APMAttributeFilter `json:"log_attributes,omitzero"`
-	LogAttributesEvalType      *int                 `json:"log_attributes_evaltype,omitempty"`
-	Filter                     map[string]any       `json:"filter,omitzero"`
-	Search                     map[string]any       `json:"search,omitzero"`
-	SearchByAny                *bool                `json:"searchByAny,omitempty"`
-	ExcludeSearch              *bool                `json:"excludeSearch,omitempty"`
-	SearchWildcardsEnabled     *bool                `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch                *bool                `json:"startSearch,omitempty"`
 }
 
 // Count queries apmlog.get.

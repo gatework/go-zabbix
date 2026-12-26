@@ -10,7 +10,7 @@ import (
 func TestRoleGetServiceAccessTags(t *testing.T) {
 	c := queryFixtureClient(t, "role.get", `{"roleids":["42","43"],"selectRules":"extend"}`,
 		`[{"roleid":"42","rules":{"services.read.tag":{"tag":"env","value":"prod"},"services.write.tag":{"tag":"","value":""}}},{"roleid":"43","rules":{"api.access":"1"}}]`)
-	roles, err := c.Role().Get(context.Background(), RoleGetParams{RoleIDs: []string{"42", "43"}, SelectRules: "extend"})
+	roles, err := c.Role().Get(context.Background(), RoleGetParams{RoleIDs: []RoleID{"42", "43"}, SelectRules: Extend()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestRoleCreateServiceAccessTags(t *testing.T) {
 					ServicesWriteTag:  &ServiceAccessTagInput{Tag: "write", Value: tc.value},
 				},
 			})
-			if err != nil || !reflect.DeepEqual(ids.IDs(), []string{"42"}) {
+			if err != nil || !reflect.DeepEqual(ids.IDs(), []RoleID{"42"}) {
 				t.Fatalf("created role IDs = %v, error = %v", ids, err)
 			}
 		})
@@ -135,7 +135,7 @@ func TestRoleUpdateOmitsServiceAccessTags(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := queryFixtureClient(t, "role.update", tc.want, `{"roleids":["42"]}`)
 			ids, err := c.Role().Update(context.Background(), tc.params)
-			if err != nil || !reflect.DeepEqual(ids.IDs(), []string{"42"}) {
+			if err != nil || !reflect.DeepEqual(ids.IDs(), []RoleID{"42"}) {
 				t.Fatalf("updated role IDs = %v, error = %v", ids, err)
 			}
 		})

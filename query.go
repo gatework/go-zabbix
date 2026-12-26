@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"slices"
 	"strings"
 )
 
@@ -32,19 +30,8 @@ func queryArguments(method string, params any) (queryPayload, error) {
 	if err := json.Unmarshal(encoded, &fields); err != nil || fields == nil {
 		return queryPayload{}, requestError(method, ErrorKindInvalidParams, ValidationError("query parameters must be an object"))
 	}
-	for field, raw := range fields {
-		allowCount, selector := querySelectors[method][field]
-		if field == "output" || selector {
-			if err := validateSelection(raw, allowCount); err != nil {
-				return queryPayload{}, requestError(method, ErrorKindInvalidParams, fmt.Errorf("%s: %w", field, err))
-			}
-		}
-		if field == "limit" {
-			var limit int64
-			if err := json.Unmarshal(raw, &limit); err != nil || limit <= 0 || limit > 2147483647 {
-				return queryPayload{}, requestError(method, ErrorKindInvalidParams, ValidationError("limit must be between 1 and 2147483647"))
-			}
-		}
+	if err := checkQueryFields(method, fields); err != nil {
+		return queryPayload{}, requestError(method, ErrorKindInvalidParams, err)
 	}
 	return queryPayload{body: encoded, fields: fields}, nil
 }
@@ -53,10 +40,6 @@ func validateQueryValues(params any) error {
 	var minimum *Severity
 	var history *ItemValueType
 	switch p := params.(type) {
-	case UserGroupGetParams:
-		if p.LimitSelects != 0 {
-			return ValidationError("usergroup.get does not apply limitSelects")
-		}
 	case EventGetParams:
 		return checkSeverities(p.Severities, p.TriggerSeverities)
 	case EventCountParams:
@@ -102,36 +85,91 @@ func checkSeverities(groups ...[]Severity) error {
 	return nil
 }
 
-func validateSelection(raw []byte, allowCount bool) error {
-	raw = bytes.TrimSpace(raw)
-	if len(raw) == 0 {
-		return ValidationError("selection is empty")
-	}
-	if raw[0] == '"' {
-		var selection string
-		if err := json.Unmarshal(raw, &selection); err != nil {
-			return err
+// Validate only wire values whose legal range depends on the field or
+// method. Projection and filter constructors own their representation.
+func checkQueryFields(method string, fields map[string]json.RawMessage) error {
+	for field, raw := range fields {
+		switch {
+		case bytes.Equal(raw, []byte("null")) && querySelectors[method][field]:
+			// A typed nil pointer in RelationSelection bypasses MarshalJSON.
+			// Other parameters, such as maxValueSize, can legitimately be null.
+			return ValidationError("a relation selector cannot be null")
+		case field == "limit":
+			var limit int64
+			if err := json.Unmarshal(raw, &limit); err != nil || limit <= 0 || limit > 2147483647 {
+				return ValidationError("limit must be between 1 and 2147483647")
+			}
+		case strings.HasSuffix(field, "ids"):
+			if err := checkQueryIDs(field, raw); err != nil {
+				return err
+			}
+		case field == "eventid_from" || field == "eventid_till":
+			var id string
+			if err := json.Unmarshal(raw, &id); err != nil || !positiveDecimalID(id) {
+				return ValidationError("invalid event id bound")
+			}
+		case field == "source" || field == "eventsource":
+			if method == "event.get" || method == "problem.get" || method == "alert.get" {
+				var source EventSource
+				if err := json.Unmarshal(raw, &source); err != nil || !source.Valid() {
+					return ValidationError("invalid event source")
+				}
+			}
 		}
-		if selection == "extend" || (allowCount && selection == "count") {
-			return nil
-		}
-		return ValidationError("selection must be extend, an array of fields, or a supported count")
 	}
-	if raw[0] != '[' {
-		return ValidationError("selection must be extend or an array of fields")
+	return checkQueryWindow(fields["time_from"], fields["time_till"])
+}
+
+func checkQueryWindow(from, till json.RawMessage) error {
+	if from == nil || till == nil {
+		return nil
 	}
-	var fields []string
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		return err
-	}
-	if slices.Contains(fields, "") {
-		return ValidationError("selected field must not be empty")
+	var start, end int64
+	if json.Unmarshal(from, &start) != nil || json.Unmarshal(till, &end) != nil || start > end {
+		return ValidationError("invalid query time range")
 	}
 	return nil
 }
 
+func checkQueryIDs(field string, raw []byte) error {
+	var ids []string
+	if err := json.Unmarshal(raw, &ids); err != nil {
+		return ValidationError("invalid id list")
+	}
+	for _, id := range ids {
+		if !validQueryID(field, id) {
+			return ValidationError("invalid identifier in " + field)
+		}
+	}
+	return nil
+}
+
+func validQueryID(field, id string) bool {
+	switch field {
+	case "ha_nodeids", "auditids":
+		return id != ""
+	case "traceids":
+		return len(id) == 32 && strings.Trim(id, "0123456789abcdefABCDEF") == ""
+	case "spanids", "parent_spanids":
+		return len(id) == 16 && strings.Trim(id, "0123456789abcdefABCDEF") == ""
+	case "parentids", "deep_parentids", "childids", "proxyids", "proxy_groupids", "mfaids", "userdirectoryids":
+		// A zero filter can explicitly select an unassigned association.
+		return id == "0" || positiveDecimalID(id)
+	default:
+		return positiveDecimalID(id)
+	}
+}
+
 func getList[T any](ctx context.Context, client *Client, method string, params any) ([]T, error) {
 	return getListWithDecoder(ctx, client, method, params, decodeObjectList[T])
+}
+
+// A scoped read uses its own projection when fields of one row determine
+// the next request. It shares query validation with ordinary list reads.
+func getProjection[T any](ctx context.Context, client *Client, method string, params any, decode func([]byte, *T) error) ([]T, error) {
+	return getListWithDecoder(ctx, client, method, params, func(raw []byte) ([]T, error) {
+		return decodeObjectRows(raw, decode)
+	})
 }
 
 func getListWithDecoder[T any](ctx context.Context, client *Client, method string, params any, decode func([]byte) ([]T, error)) ([]T, error) {
@@ -148,7 +186,7 @@ func getListWithDecoder[T any](ctx context.Context, client *Client, method strin
 	}
 	items, err := decode(raw)
 	if err != nil {
-		return nil, requestError(method, ErrorKindDecode, err)
+		return nil, resultError(method, err)
 	}
 	return items, nil
 }
@@ -168,7 +206,7 @@ func decodeEmptyAPMList[T any](raw []byte) ([]T, error) {
 	return make([]T, len(rows)), nil
 }
 
-func getMap[T any](ctx context.Context, client *Client, method string, params any) (map[string]T, error) {
+func getMap[I ~string, T any](ctx context.Context, client *Client, method, key string, params any) (map[I]T, error) {
 	args, err := queryArguments(method, params)
 	if err != nil {
 		return nil, err
@@ -178,9 +216,9 @@ func getMap[T any](ctx context.Context, client *Client, method string, params an
 	if err := client.call(ctx, method, args.fields, &raw); err != nil {
 		return nil, err
 	}
-	items, err := decodeObjectMap[T](raw)
+	items, err := decodeObjectMap[I, T](raw, key)
 	if err != nil {
-		return nil, requestError(method, ErrorKindDecode, err)
+		return nil, resultError(method, err)
 	}
 	return items, nil
 }
@@ -202,7 +240,7 @@ func getCount(ctx context.Context, client *Client, method string, params any) (u
 	return count, nil
 }
 
-func getSingleton[T any](ctx context.Context, client *Client, method string, output any) (*T, error) {
+func getSingleton[T any](ctx context.Context, client *Client, method string, output Selection) (*T, error) {
 	args, err := queryArguments(method, map[string]any{"output": output})
 	if err != nil {
 		return nil, err
@@ -227,342 +265,4 @@ func decodeSingleton[T any](method string, args queryPayload, raw []byte) (*T, e
 		return nil, requestError(method, ErrorKindDecode, err)
 	}
 	return &result, nil
-}
-
-// querySelectors records the count capability of each exposed selector.
-// Evidence and result fields are documented in docs/api-contracts.md.
-var querySelectors = map[string]map[string]bool{
-	"action.get": {
-		"selectFilter":             false,
-		"selectOperations":         false,
-		"selectRecoveryOperations": false,
-		"selectUpdateOperations":   false,
-	},
-	"alert.get": {
-		"selectHosts":      false,
-		"selectMediatypes": false,
-		"selectUsers":      false,
-	},
-	"ceprule.get": {
-		"selectFilter":     false,
-		"selectOperations": false,
-		"selectWindow":     false,
-	},
-	"connector.get": {
-		"selectTags": true,
-	},
-	"correlation.get": {
-		"selectFilter":     false,
-		"selectOperations": false,
-	},
-	"dashboard.get": {
-		"selectPages":      false,
-		"selectUserGroups": false,
-		"selectUsers":      false,
-	},
-	"dcheck.get": {
-		"selectDRules": false,
-	},
-	"dhost.get": {
-		"selectDRules":    false,
-		"selectDServices": true,
-	},
-	"discoveryrule.get": {
-		"selectDiscoveryData":           false,
-		"selectDiscoveryRulePrototypes": true,
-		"selectFilter":                  false,
-		"selectGraphs":                  true,
-		"selectHostPrototypes":          true,
-		"selectHosts":                   false,
-		"selectItems":                   true,
-		"selectLLDMacroPaths":           false,
-		"selectOverrides":               false,
-		"selectPreprocessing":           false,
-		"selectTriggers":                true,
-	},
-	"discoveryruleprototype.get": {
-		"selectDiscoveryRule":           false,
-		"selectDiscoveryRulePrototype":  false,
-		"selectDiscoveryRulePrototypes": true,
-		"selectFilter":                  false,
-		"selectGraphs":                  true,
-		"selectHostPrototypes":          true,
-		"selectHosts":                   false,
-		"selectItems":                   true,
-		"selectLLDMacroPaths":           false,
-		"selectOverrides":               false,
-		"selectPreprocessing":           false,
-		"selectTriggers":                true,
-	},
-	"drule.get": {
-		"selectDChecks": true,
-		"selectDHosts":  true,
-	},
-	"dservice.get": {
-		"selectDHosts": false,
-		"selectDRules": false,
-		"selectHosts":  true,
-	},
-	"event.get": {
-		"selectAcknowledges":    true,
-		"selectAlerts":          false,
-		"selectHosts":           false,
-		"selectRelatedObject":   false,
-		"selectSuppressionData": false,
-		"selectTags":            false,
-	},
-	"graph.get": {
-		"selectDiscoveryData":  false,
-		"selectDiscoveryRule":  false,
-		"selectGraphDiscovery": false,
-		"selectGraphItems":     false,
-		"selectHostGroups":     false,
-		"selectHosts":          false,
-		"selectItems":          false,
-		"selectTemplateGroups": false,
-		"selectTemplates":      false,
-	},
-	"graphitem.get": {
-		"selectGraphs": false,
-	},
-	"graphprototype.get": {
-		"selectDiscoveryData":          false,
-		"selectDiscoveryRule":          false,
-		"selectDiscoveryRulePrototype": false,
-		"selectGraphItems":             false,
-		"selectHostGroups":             false,
-		"selectHosts":                  false,
-		"selectItems":                  false,
-		"selectTemplateGroups":         false,
-		"selectTemplates":              false,
-	},
-	"host.get": {
-		"selectDashboards":      true,
-		"selectDiscoveries":     true,
-		"selectDiscoveryData":   false,
-		"selectDiscoveryRule":   false,
-		"selectDiscoveryRules":  true,
-		"selectGraphs":          true,
-		"selectHostDiscovery":   false,
-		"selectHostGroups":      false,
-		"selectHttpTests":       true,
-		"selectInheritedTags":   false,
-		"selectInterfaces":      true,
-		"selectInventory":       false,
-		"selectItems":           true,
-		"selectMacros":          false,
-		"selectParentTemplates": true,
-		"selectTags":            false,
-		"selectTriggers":        true,
-		"selectValueMaps":       false,
-	},
-	"hostdashboard.get": {
-		"selectPages": false,
-	},
-	"hostgroup.get": {
-		"selectDiscoveryData":    false,
-		"selectDiscoveryRules":   false,
-		"selectGroupDiscoveries": false,
-		"selectHostPrototypes":   false,
-		"selectHosts":            true,
-	},
-	"hostinterface.get": {
-		"selectHosts": false,
-		"selectItems": true,
-	},
-	"hostprototype.get": {
-		"selectDiscoveryData":          false,
-		"selectDiscoveryRule":          false,
-		"selectDiscoveryRulePrototype": false,
-		"selectGroupLinks":             false,
-		"selectGroupPrototypes":        false,
-		"selectInheritedTags":          false,
-		"selectInterfaces":             false,
-		"selectMacros":                 false,
-		"selectParentHost":             false,
-		"selectTags":                   false,
-		"selectTemplates":              true,
-	},
-	"httptest.get": {
-		"selectHosts":         false,
-		"selectInheritedTags": false,
-		"selectSteps":         true,
-		"selectTags":          false,
-	},
-	"iconmap.get": {
-		"selectMappings": false,
-	},
-	"item.get": {
-		"selectDiscoveryData": false,
-		"selectDiscoveryRule": false,
-		"selectGraphs":        true,
-		"selectHosts":         false,
-		"selectInheritedTags": false,
-		"selectInterfaces":    false,
-		"selectItemDiscovery": false,
-		"selectPreprocessing": false,
-		"selectTags":          false,
-		"selectTriggers":      true,
-		"selectValueMap":      false,
-	},
-	"itemprototype.get": {
-		"selectDiscoveryData":          false,
-		"selectDiscoveryRule":          false,
-		"selectDiscoveryRulePrototype": false,
-		"selectGraphs":                 true,
-		"selectHosts":                  false,
-		"selectInheritedTags":          false,
-		"selectPreprocessing":          false,
-		"selectTags":                   false,
-		"selectTriggers":               true,
-		"selectValueMap":               false,
-	},
-	"maintenance.get": {
-		"selectEventNames":  false,
-		"selectHostGroups":  false,
-		"selectHosts":       false,
-		"selectTags":        false,
-		"selectTimeperiods": false,
-		"selectTriggers":    false,
-	},
-	"map.get": {
-		"selectIconMap":    false,
-		"selectLines":      false,
-		"selectLinks":      false,
-		"selectSelements":  false,
-		"selectShapes":     false,
-		"selectUrls":       false,
-		"selectUserGroups": false,
-		"selectUsers":      false,
-	},
-	"mediatype.get": {
-		"selectActions":          false,
-		"selectMessageTemplates": false,
-		"selectUsers":            false,
-	},
-	"mfa.get": {
-		"selectUsrgrps": true,
-	},
-	"problem.get": {
-		"selectAcknowledges":    true,
-		"selectSuppressionData": false,
-		"selectTags":            false,
-	},
-	"proxy.get": {
-		"selectApm":           false,
-		"selectAssignedHosts": true,
-		"selectHosts":         true,
-		"selectProxyGroup":    false,
-	},
-	"proxygroup.get": {
-		"selectProxies": true,
-	},
-	"regexp.get": {
-		"selectExpressions": false,
-	},
-	"report.get": {
-		"selectUserGroups": false,
-		"selectUsers":      false,
-	},
-	"role.get": {
-		"selectRules": false,
-		"selectUsers": false,
-	},
-	"script.get": {
-		"selectActions":    false,
-		"selectHostGroups": false,
-		"selectHosts":      false,
-	},
-	"service.get": {
-		"selectChildren":      true,
-		"selectParents":       true,
-		"selectProblemEvents": true,
-		"selectProblemTags":   true,
-		"selectStatusRules":   true,
-		"selectTags":          true,
-	},
-	"sla.get": {
-		"selectExcludedDowntimes": true,
-		"selectSchedule":          true,
-		"selectServiceTags":       true,
-	},
-	"template.get": {
-		"selectDashboards":      true,
-		"selectDiscoveries":     true,
-		"selectDiscoveryRules":  true,
-		"selectGraphs":          true,
-		"selectHosts":           true,
-		"selectHttpTests":       true,
-		"selectInheritedTags":   false,
-		"selectItems":           true,
-		"selectMacros":          false,
-		"selectParentTemplates": true,
-		"selectTags":            false,
-		"selectTemplateGroups":  false,
-		"selectTemplates":       true,
-		"selectTriggers":        true,
-		"selectValueMaps":       false,
-	},
-	"templatedashboard.get": {
-		"selectPages": false,
-	},
-	"templategroup.get": {
-		"selectTemplates": true,
-	},
-	"trigger.get": {
-		"selectDependencies":     false,
-		"selectDiscoveryData":    false,
-		"selectDiscoveryRule":    false,
-		"selectFunctions":        false,
-		"selectHostGroups":       false,
-		"selectHosts":            false,
-		"selectInheritedTags":    false,
-		"selectItems":            false,
-		"selectLastEvent":        false,
-		"selectTags":             false,
-		"selectTemplateGroups":   false,
-		"selectTriggerDiscovery": false,
-	},
-	"triggerprototype.get": {
-		"selectDependencies":           false,
-		"selectDiscoveryData":          false,
-		"selectDiscoveryRule":          false,
-		"selectDiscoveryRulePrototype": false,
-		"selectFunctions":              false,
-		"selectHostGroups":             false,
-		"selectHosts":                  false,
-		"selectInheritedTags":          false,
-		"selectItems":                  false,
-		"selectTags":                   false,
-		"selectTemplateGroups":         false,
-	},
-	"user.get": {
-		"selectMedias":     false,
-		"selectMediatypes": false,
-		"selectRole":       false,
-		"selectUsrgrps":    false,
-	},
-	"userdirectory.get": {
-		"selectProvisionGroups": false,
-		"selectProvisionMedia":  false,
-		"selectUsrgrps":         true,
-	},
-	"usergroup.get": {
-		"selectApmFilters":          false,
-		"selectHostGroupRights":     false,
-		"selectProxies":             false,
-		"selectProxyGroups":         false,
-		"selectTagFilters":          false,
-		"selectTemplateGroupRights": false,
-		"selectUsers":               false,
-	},
-	"usermacro.get": {
-		"selectHostGroups":     false,
-		"selectHosts":          false,
-		"selectTemplateGroups": false,
-		"selectTemplates":      false,
-	},
-	"valuemap.get": {
-		"selectMappings": true,
-	},
 }

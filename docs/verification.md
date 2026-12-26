@@ -1,5 +1,70 @@
 # SDK verification
 
+## v0.8.0
+
+Local checks on 2026-12-25 used macOS arm64 and `GOWORK=off`. See the
+[module review](domain-review.md) for the changes and the
+[migration guide](../MIGRATION.md) for source compatibility.
+
+| Check | Observed result |
+| --- | --- |
+| `make check` with Go 1.26.12 and 1.27.5 | Both passed, including generated file checks, lint, architecture, shuffled race tests, build, vulnerability scanning and integration compilation. Go 1.27.5 also passed `go vet -tags=integration ./...`, `go vet scripts/contractgen.go` and `go test -race -shuffle=on -count=3 ./...`. |
+| Public API | Checked 241 method signatures and 66 query contracts. Nine deliberately invalid uses failed to compile. [The offline build](../scripts/check-examples.sh) compiled six Go blocks from the README and six from the current migration section on both Go versions. An invalid API reference in a temporary copy failed the build at the expected line. |
+| Consumer module | Built both examples with isolated module caches from a local file proxy on both toolchains. The test archive contained the root runtime sources, go.mod, license and README. No workspace or replace directive was used. Both `go mod verify` runs passed. Go 1.27.5 also cross-compiled the consumers for Linux amd64, arm64 and 386 with cgo disabled. |
+| Generated declarations | The drift check rejected a modified Count file in a temporary copy and left the bad file untouched. Regenerating restored all four outputs byte for byte. |
+| Offline queries | 345 successful request cases across both API lines. Each of the 106 GetMap cases also rejected duplicate keys and a disagreement between the key and row ID. Global macros have a separate identity test. |
+| Offline coverage | Go 1.27.5 reported 79.5% statement coverage with `go test -shuffle=on -count=1 -covermode=count -coverprofile="$(mktemp)" ./...`. The recorded v0.7.0 result was 68.5%. |
+| Go 1.27.5 fuzzing | RPC envelopes, ID receipts, relationships, history values, trends, traffic points, web session IDs and PNG validation passed short runs with `-fuzztime=8s -parallel=1`. |
+| Shared client under the race detector | `go test -race -shuffle=on -run '^TestConcurrentClientResponses$' -count=100 .` passed. Eight goroutines issued 9,600 total loopback requests across 100 runs. Successful calls, duplicate results, decode failures, API errors, oversized responses and HTTP failures shared a client. Each RPC ID was unique within its client and failed calls preserved the caller's output. |
+| Disposable Zabbix fixtures | Passed 35 top-level integration tests on 7.4.16 and 37 on 8.0.1. Read back a disabled discovery action, a disabled correlation with a custom expression and a changed operation, and a weekly maintenance period replaced by a daily period. Exercised the three new scoped reads, SLA selection, script lookup, verified interface replacement and both PNG variants. |
+| APM and MCP | The 8.0.1 APM round trip passed against ClickHouse. The MCP tests passed for seven read tools, hidden groups, simulated approvals and audit readback. With `MCP_CHECK_EXPIRY=1 make integration-mcp`, replaying the approved update succeeded before expiry. The same request was rejected after a 302-second wait. |
+
+The fixtures exercise selected scenarios. Each version skips tests exclusive
+to the other line. APM uses its own stack. This review did not run the
+interactive Codex session. External LDAP, SAML, MFA, enrolled devices,
+Elasticsearch and sustained production traffic were outside the live fixtures.
+Consumer examples use local doubles. Downstream applications require
+their own source migration and rollout checks.
+
+### Release toolchain
+
+`go.mod` declares the language minimum. Use a patched compiler to build the
+application. With the default Go 1.27.4 installation, `make vuln` reported
+[GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052),
+[GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051),
+[GO-2026-7049](https://pkg.go.dev/vuln/GO-2026-7049) and
+[GO-2026-7038](https://pkg.go.dev/vuln/GO-2026-7038) in the standard library.
+The shared Makefile defaults to the locally installed compiler. Reproduce
+the release checks with `make GOTOOLCHAIN=go1.26.12 check` and
+`make GOTOOLCHAIN=go1.27.5 check`. Rebuild downstream binaries with the
+patched toolchain as well.
+
+### Cost of typed requests
+
+Go 1.27.5 test binaries for `b391ee3` and this change alternated for six
+pairs on an Apple M5 with `-cpu=1 -benchtime=250ms -benchmem`. The table
+shows medians, rounded to whole units. Concurrent builds caused large
+timing variation, so the runs do not establish a latency change.
+
+| Request or decode | Previous bytes/op | Current bytes/op | Previous allocations/op | Current allocations/op |
+| --- | ---: | ---: | ---: | ---: |
+| Host query with filters and projections | 3,243 | 3,557 | 38 | 40 |
+| 50 hosts with interfaces and item counts | 125,101 | 125,126 | 661 | 662 |
+| 12,001 history values | 3,841,084 | 4,005,006 | 24,305 | 24,176 |
+| Four separate traffic reads | 158,042 | 159,818 | 2,195 | 2,340 |
+| Four traffic reads in a batch | 89,532 | 93,744 | 1,188 | 1,340 |
+
+Compared to v0.7.0, checking field presence across 12,001 samples costs
+about 160 KiB more per read with 129 fewer allocations. A batch with
+ownership checks uses about 4.1 KiB more and adds 152 allocations. Both
+revisions made six RPCs per batch and twelve for four individual reads.
+The transport replayed the same responses in memory.
+
+A second history comparison used six alternating pairs of processes,
+each with `-test.cpu=1 -test.benchtime=60x`. Median process CPU time
+per iteration, including startup, rose from 9.51 to 10.25 ms. This
+measures local decoding and request handling with the in-memory transport.
+
 ## v0.7.0
 
 Local runs on 2026-12-25 used macOS arm64, Docker Compose 5.5.0 and

@@ -46,7 +46,7 @@ func ExampleAPMTraceAPI_Get() {
 	end := time.Now()
 	traces, err := client.APMTrace().Get(ctx, zabbix.APMTraceGetParams{
 		TimeFrom: new(end.Add(-5 * time.Minute).Unix()), TimeTill: new(end.Unix()),
-		Output: []string{"traceid", "duration", "span_count"}, Limit: 10,
+		Output: zabbix.Fields("traceid", "duration", "span_count"), Limit: 10,
 	})
 	if err != nil {
 		panic(err)
@@ -64,7 +64,7 @@ func ExampleHistoryAPI_Get_json() {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	rows, err := client.History().Get(ctx, zabbix.HistoryGetParams{
-		ItemIDs: []string{"42001"}, History: new(zabbix.ItemValueTypeJSON),
+		ItemIDs: []zabbix.ItemID{"42001"}, History: new(zabbix.ItemValueTypeJSON),
 		MaxValueSize: new(zabbix.FullHistoryValue), Limit: 1,
 	})
 	if err != nil {
@@ -88,7 +88,7 @@ func ExampleWithAPICookieJar() {
 	defer client.CloseIdleConnections()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	hosts, err := client.Host().Get(ctx, zabbix.HostGetParams{Output: []string{"hostid"}, Limit: 1})
+	hosts, err := client.Host().Get(ctx, zabbix.HostGetParams{Output: zabbix.Fields("hostid"), Limit: 1})
 	if err != nil {
 		panic(err)
 	}
@@ -104,7 +104,7 @@ func ExampleServerInfoAPI_Get() {
 	defer client.CloseIdleConnections()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	settings, err := client.Settings().GetFields(ctx, []string{"serverid"})
+	settings, err := client.Settings().GetFields(ctx, zabbix.Fields("serverid"))
 	if err != nil {
 		panic(err)
 	}
@@ -116,28 +116,7 @@ func ExampleServerInfoAPI_Get() {
 	fmt.Println(info.LastAccess)
 }
 
-func prototypesForGroups(ctx context.Context, client *zabbix.Client, groupIDs []string) ([]zabbix.ItemPrototype, error) {
-	if len(groupIDs) == 0 {
-		return []zabbix.ItemPrototype{}, nil
-	}
-	hosts, err := client.Host().Get(ctx, zabbix.HostGetParams{GroupIDs: groupIDs, Output: []string{"hostid"}})
-	if err != nil {
-		return nil, err
-	}
-	if len(hosts) == 0 {
-		return []zabbix.ItemPrototype{}, nil
-	}
-	hostIDs := make([]string, len(hosts))
-	for i, host := range hosts {
-		if host.HostID == "" {
-			return nil, errors.New("missing host ID")
-		}
-		hostIDs[i] = host.HostID
-	}
-	return client.ItemPrototype().Get(ctx, zabbix.ItemPrototypeGetParams{HostIDs: hostIDs})
-}
-
-func ExampleItemPrototypeAPI_Get_byGroup() {
+func ExampleItemPrototypeAPI_GetByHostGroups() {
 	client, err := zabbix.New(os.Getenv("ZABBIX_URL"), zabbix.Version80,
 		zabbix.WithAPIToken(os.Getenv("ZABBIX_API_TOKEN")))
 	if err != nil {
@@ -146,7 +125,7 @@ func ExampleItemPrototypeAPI_Get_byGroup() {
 	defer client.CloseIdleConnections()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	rows, err := prototypesForGroups(ctx, client, []string{"31", "32"})
+	rows, err := client.ItemPrototype().GetByHostGroups(ctx, []zabbix.HostGroupID{"31", "32"})
 	if err != nil {
 		panic(err)
 	}
@@ -157,15 +136,15 @@ func TestPrototypeGroupScope(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
-		groups []string
+		groups []zabbix.HostGroupID
 		hosts  []zabbix.Host
 		calls  int
 		fails  bool
 	}{
-		{"no groups", []string{}, nil, 0, false},
-		{"no visible hosts", []string{"31"}, []zabbix.Host{}, 1, false},
-		{"missing ID", []string{"31"}, []zabbix.Host{{}}, 1, true},
-		{"two hosts", []string{"31", "32"}, []zabbix.Host{{HostID: "5"}, {HostID: "9"}}, 2, false},
+		{"no groups", []zabbix.HostGroupID{}, nil, 0, false},
+		{"no visible hosts", []zabbix.HostGroupID{"31"}, []zabbix.Host{}, 1, false},
+		{"missing ID", []zabbix.HostGroupID{"31"}, []zabbix.Host{{}}, 1, true},
+		{"two hosts", []zabbix.HostGroupID{"31", "32"}, []zabbix.Host{{HostID: "5"}, {HostID: "9"}}, 2, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -174,20 +153,61 @@ func TestPrototypeGroupScope(t *testing.T) {
 				calls++
 				switch rpc.Method {
 				case "host.get":
+					if !slices.Equal(rpc.Params.GroupIDs, tc.groups) {
+						t.Error("incorrect host group scope")
+					}
 					return tc.hosts
 				case "itemprototype.get":
 					if !slices.Equal(rpc.Params.HostIDs, []string{"5", "9"}) {
 						t.Error("incorrect prototype host scope")
 					}
-					return []zabbix.ItemPrototype{}
+					return []zabbix.ItemPrototype{{HostID: "9", ItemID: "100"}}
 				}
 				return errors.New("unexpected example RPC")
 			})
 			defer client.CloseIdleConnections()
-			rows, err := prototypesForGroups(t.Context(), client, tc.groups)
+			rows, err := client.ItemPrototype().GetByHostGroups(t.Context(), tc.groups)
+			if tc.calls == 2 && (len(rows) != 1 || rows[0].ItemID != "100" || rows[0].HostID != "9") {
+				t.Error("missing prototype from the requested group")
+			}
 			if calls != tc.calls || (err != nil) != tc.fails || (rows == nil) != tc.fails {
 				t.Fatalf("calls=%d, rows=%v, error=%v", calls, rows, err)
 			}
 		})
 	}
+}
+
+func ExampleEventAPI_TriggerItems() {
+	client, err := zabbix.New(os.Getenv("ZABBIX_URL"), zabbix.Version80, zabbix.WithAPIToken(os.Getenv("ZABBIX_API_TOKEN")))
+	if err != nil {
+		panic(err)
+	}
+	defer client.CloseIdleConnections()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	result, err := client.Event().TriggerItems(ctx, "9007199254740993")
+	if errors.Is(err, zabbix.ErrTriggerUnavailable) {
+		return
+	}
+	if err != nil {
+		panic(err)
+	}
+	for _, item := range result.Items {
+		fmt.Println(result.TriggerID, item.HostID, item.ItemID)
+	}
+}
+
+func ExampleCorrelationAPI_Create() {
+	// Prepare a disabled rule for review before applying it.
+	group := zabbix.HostGroupID("31")
+	rule := zabbix.CorrelationCreateParams{
+		Name: "Resolve previous site alert", Status: new(1),
+		Filter: &zabbix.CorrelationFilterInput{EvalType: 1, Conditions: []zabbix.CorrelationConditionInput{
+			{Type: zabbix.CorrelationEventTagPair, OldTag: new("site"), NewTag: new("site")},
+			{Type: zabbix.CorrelationNewEventHostGroup, GroupID: &group, Operator: new(0)},
+		}},
+		Operations: []zabbix.CorrelationOperationInput{{Type: zabbix.CorrelationCloseOldEvent}},
+	}
+	fmt.Println(rule.Name, *rule.Filter.Conditions[1].GroupID)
+	// Output: Resolve previous site alert 31
 }

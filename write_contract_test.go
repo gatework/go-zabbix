@@ -43,12 +43,12 @@ func TestWriteJSONFixtures(t *testing.T) {
 		},
 		{
 			name:   "host update retains an existing proxy assignment",
-			params: HostUpdateParams{HostID: "42", MonitoredBy: new(MonitoredByProxy), Name: new("router")},
+			params: HostUpdateParams{HostID: "42", Monitoring: KeepCollector(MonitoredByProxy), Name: new("router")},
 			want:   `{"hostid":"42","monitored_by":1,"name":"router"}`,
 		},
 		{
 			name:   "host update retains an existing proxy group assignment",
-			params: HostUpdateParams{HostID: "42", MonitoredBy: new(MonitoredByProxyGroup), Name: new("router")},
+			params: HostUpdateParams{HostID: "42", Monitoring: KeepCollector(MonitoredByProxyGroup), Name: new("router")},
 			want:   `{"hostid":"42","monitored_by":2,"name":"router"}`,
 		},
 		{
@@ -63,7 +63,7 @@ func TestWriteJSONFixtures(t *testing.T) {
 		},
 		{
 			name:   "user group uses separate host and template permissions",
-			params: UserGroupUpdateParams{UsrGrpID: "8", HostGroupRights: []UserGroupRightInput{{ID: "3", Permission: 0}}, TemplateGroupRights: []UserGroupRightInput{}, Users: []UserRef{}},
+			params: UserGroupUpdateParams{UsrGrpID: "8", HostGroupRights: []UserGroupRightInput[HostGroupID]{{ID: "3", Permission: 0}}, TemplateGroupRights: []UserGroupRightInput[TemplateGroupID]{}, Users: []UserRef{}},
 			want:   `{"usrgrpid":"8","hostgroup_rights":[{"id":"3","permission":0}],"templategroup_rights":[],"users":[]}`,
 		},
 		{
@@ -78,7 +78,7 @@ func TestWriteJSONFixtures(t *testing.T) {
 		},
 		{
 			name:   "item create sends required zero numeric enums",
-			params: ItemCreateParams{HostID: "42", Name: "temperature", Key: "sensor.temp", Type: 0, ValueType: 0, InterfaceID: new("7"), Delay: new("1m")},
+			params: ItemCreateParams{HostID: "42", Name: "temperature", Key: "sensor.temp", Type: 0, ValueType: 0, InterfaceID: new(HostInterfaceID("7")), Delay: new("1m")},
 			want:   `{"hostid":"42","name":"temperature","key_":"sensor.temp","type":0,"value_type":0,"interfaceid":"7","delay":"1m"}`,
 		},
 		{
@@ -113,7 +113,7 @@ func TestWriteJSONFixtures(t *testing.T) {
 		},
 		{
 			name:   "action keeps enum zero and restricts nested message references",
-			params: ActionCreateParams{Name: "Notify", EventSource: 0, Operations: []ActionOperationInput{{OperationType: 0, OpMessage: &ActionMessageInput{DefaultMsg: new(0), Message: new("")}, OpMessageUsr: []UserRef{{UserID: "4"}}}}},
+			params: ActionCreateParams{Name: "Notify", EventSource: 0, Operations: []ActionOperationInput{{Operation: SendMessage{Message: ActionMessageInput{DefaultMsg: new(0), Message: new("")}, Users: []UserRef{{UserID: "4"}}}}}},
 			want:   `{"name":"Notify","eventsource":0,"operations":[{"operationtype":0,"opmessage":{"default_msg":0,"message":""},"opmessage_usr":[{"userid":"4"}]}]}`,
 		},
 	}
@@ -154,10 +154,20 @@ func TestEveryWriteFieldPreservesPresence(t *testing.T) {
 		for typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Slice {
 			typ = typ.Elem()
 		}
-		if typ.Kind() != reflect.Struct || seen[typ] || typ == reflect.TypeFor[MediaRecipients]() {
+		if typ.Kind() != reflect.Struct || seen[typ] || typ == reflect.TypeFor[MediaRecipients]() || typ == reflect.TypeFor[HostMonitoringInput]() || typ == reflect.TypeFor[SNMPCredentialsInput]() || typ == reflect.TypeFor[PreprocessingFailureInput]() {
 			return
 		}
 		seen[typ] = true
+		// Discriminated operations require a concrete payload. Exercise the wire
+		// structs here and their public variants in TestEventDomainWire.
+		switch typ {
+		case reflect.TypeFor[ActionOperationInput](), reflect.TypeFor[ActionRecoveryOperationInput](), reflect.TypeFor[ActionUpdateOperationInput]():
+			check(reflect.TypeFor[actionPayload]())
+			check(reflect.TypeFor[ActionOperationConditionInput]())
+			return
+		case reflect.TypeFor[MapElementInput](), reflect.TypeFor[MaintenancePeriodInput](), reflect.TypeFor[EventAcknowledgeParams]():
+			return
+		}
 		// TaskCreateParams has a computed type and requires a non-nil request.
 		// Its concrete forms are covered by TestTaskRequests.
 		if typ == reflect.TypeFor[TaskCreateParams]() {
@@ -167,6 +177,9 @@ func TestEveryWriteFieldPreservesPresence(t *testing.T) {
 		for i := range typ.NumField() {
 			field := typ.Field(i)
 			key, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+			if field.Type == reflect.TypeFor[HostMonitoringInput]() || field.Type == reflect.TypeFor[SNMPCredentialsInput]() || field.Type == reflect.TypeFor[PreprocessingFailureInput]() {
+				continue
+			} // Flattened fields have dedicated wire tests.
 			if key == "" || key == "-" {
 				t.Fatalf("%s.%s has no wire property", typ, field.Name)
 			}
@@ -231,11 +244,12 @@ func TestWriteModelsDoNotContainResponseObjects(t *testing.T) {
 		for typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Slice {
 			typ = typ.Elem()
 		}
-		if typ.Kind() != reflect.Struct || seen[typ] || typ == reflect.TypeFor[MediaRecipients]() {
+		if typ.Kind() != reflect.Struct || seen[typ] || typ == reflect.TypeFor[MediaRecipients]() || typ == reflect.TypeFor[HostMonitoringInput]() || typ == reflect.TypeFor[SNMPCredentialsInput]() || typ == reflect.TypeFor[PreprocessingFailureInput]() {
 			return
 		}
 		seen[typ] = true
-		if !strings.HasSuffix(typ.Name(), "Params") && !strings.HasSuffix(typ.Name(), "Input") && !strings.HasSuffix(typ.Name(), "Ref") {
+		name, _, _ := strings.Cut(typ.Name(), "[")
+		if !strings.HasSuffix(name, "Params") && !strings.HasSuffix(name, "Input") && !strings.HasSuffix(name, "Ref") {
 			t.Errorf("response model %s leaked into a write contract", typ)
 		}
 		for field := range typ.Fields() {
@@ -269,17 +283,17 @@ func TestWriteValidationRejectsMissingIdentityAndConditionalPayloads(t *testing.
 	cases := []interface{ validate() error }{
 		HostUpdateParams{}, ItemUpdateParams{ItemID: "-1"}, UserUpdateParams{UserID: "1.5"},
 		HostCreateParams{Host: "r"}, HostCreateParams{Host: "r", Groups: []HostGroupRef{{}}},
-		HostCreateParams{Host: "r", Groups: []HostGroupRef{{GroupID: "1"}}, MonitoredBy: new(MonitoredByProxy)},
-		HostCreateParams{Host: "r", Groups: []HostGroupRef{{GroupID: "1"}}, MonitoredBy: new(MonitoredByProxyGroup)},
+		HostCreateParams{Host: "r", Groups: []HostGroupRef{{GroupID: "1"}}, Monitoring: KeepCollector(MonitoredByProxy)},
+		HostCreateParams{Host: "r", Groups: []HostGroupRef{{GroupID: "1"}}, Monitoring: KeepCollector(MonitoredByProxyGroup)},
 		HostMacroCreateParams{Macro: "{$X}", Value: "x"},
 		HostInterfaceCreateParams{HostID: "1", Type: 2, Main: 1, UseIP: 1, IP: "192.0.2.1", Port: "161"},
-		HostInterfaceUpdateInput{}, SNMPInterfaceInput{Version: 2},
-		HostInterfaceUpdateInput{InterfaceID: new("")},
+		HostInterfaceUpdateInput{}, SNMPv2c(""),
+		HostInterfaceUpdateInput{InterfaceID: new(HostInterfaceID(""))},
 		HostInterfaceReplaceParams{HostID: "1"}, HostInterfaceMatchInput{},
 		ActionCreateParams{Name: "x", EventSource: 0},
-		ActionOperationInput{OperationType: 0}, ActionOperationInput{OperationType: 1},
-		ActionOperationInput{OperationType: 4}, ActionOperationInput{OperationType: 6},
-		ActionOperationInput{OperationType: 10},
+		ActionOperationInput{Operation: SendMessage{}}, ActionOperationInput{Operation: RunScript{}},
+		ActionOperationInput{Operation: ChangeHostGroups{}}, ActionOperationInput{Operation: ChangeTemplates{}},
+		ActionOperationInput{Operation: ActionInventoryInput{InventoryMode: 2}},
 		UserMediaInput{MediaTypeID: "1", SendTo: RecipientList(nil)},
 		GraphItemUpdateInput{}, DashboardWidgetUpdateInput{},
 		HostMacroUpdateInput{Macro: new("{$X}")},

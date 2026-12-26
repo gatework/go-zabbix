@@ -1,51 +1,5 @@
 package zabbix
 
-// ItemPreprocessingInput contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/object
-type ItemPreprocessingInput struct {
-	Type               int     `json:"type"`
-	Params             *string `json:"params,omitempty"`
-	ErrorHandler       *int    `json:"error_handler,omitempty"`
-	ErrorHandlerParams *string `json:"error_handler_params,omitempty"`
-}
-
-func (p ItemPreprocessingInput) validate() error {
-	if p.Type < 1 || p.Type > 30 {
-		return ValidationError("itempreprocessinginput.type must be a supported preprocessing type")
-	}
-	// A supplied preprocessing list replaces complete steps. These required
-	// properties therefore cannot be inherited from a previously stored step.
-	switch p.Type {
-	case 1, 2, 3, 4, 5, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 28, 29, 30:
-		if p.Params == nil {
-			return ValidationError("itempreprocessinginput.params is required for this type")
-		}
-	}
-	switch p.Type {
-	case 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 22, 23, 24, 26, 27, 28, 29, 30:
-		if p.ErrorHandler == nil {
-			return ValidationError("itempreprocessinginput.errorhandler is required for this type")
-		}
-	}
-	if p.ErrorHandler == nil {
-		return nil
-	}
-	if *p.ErrorHandler < 0 || *p.ErrorHandler > 3 || (p.Type == 26 && *p.ErrorHandler == 0) {
-		return ValidationError("itempreprocessinginput.errorhandler is invalid for this type")
-	}
-	switch *p.ErrorHandler {
-	case 2:
-		if p.ErrorHandlerParams == nil {
-			return ValidationError("itempreprocessinginput.errorhandlerparams is required when setting a value")
-		}
-	case 3:
-		if p.ErrorHandlerParams == nil || *p.ErrorHandlerParams == "" {
-			return ValidationError("itempreprocessinginput.errorhandlerparams must contain an error message")
-		}
-	}
-	return nil
-}
-
 // ValueMappingInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/valuemap/object
 type ValueMappingInput struct {
@@ -64,7 +18,7 @@ func (p ValueMappingInput) validate() error {
 // ValueMapCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/valuemap/object
 type ValueMapCreateParams struct {
-	HostID   string              `json:"hostid"`
+	HostID   HostID              `json:"hostid"`
 	Name     string              `json:"name"`
 	UUID     *string             `json:"uuid,omitempty"`
 	Mappings []ValueMappingInput `json:"mappings"`
@@ -91,7 +45,7 @@ func (p ValueMapCreateParams) validate() error {
 // ValueMapUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/valuemap/object
 type ValueMapUpdateParams struct {
-	ValueMapID string              `json:"valuemapid"`
+	ValueMapID ValueMapID          `json:"valuemapid"`
 	Name       *string             `json:"name,omitempty"`
 	UUID       *string             `json:"uuid,omitempty"`
 	Mappings   []ValueMappingInput `json:"mappings,omitzero"`
@@ -109,7 +63,7 @@ func (p ValueMapUpdateParams) validate() error {
 	return nil
 }
 
-func (p ValueMapUpdateParams) writeID() string { return p.ValueMapID }
+func (p ValueMapUpdateParams) writeID() ValueMapID { return p.ValueMapID }
 
 // ItemPrototypeCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/itemprototype/object
@@ -149,7 +103,7 @@ type ItemPrototypeCreateParams struct {
 	LookbackLimit *string `json:"lookback_limit,omitempty"`
 	Granularity   *string `json:"granularity,omitempty"`
 
-	HostID        string                   `json:"hostid"`
+	HostID        HostID                   `json:"hostid"`
 	Name          string                   `json:"name"`
 	Key           string                   `json:"key_"`
 	Type          int                      `json:"type"`
@@ -159,14 +113,14 @@ type ItemPrototypeCreateParams struct {
 	Trends        *string                  `json:"trends,omitempty"`
 	Status        *int                     `json:"status,omitempty"`
 	Units         *string                  `json:"units,omitempty"`
-	ValueMapID    *string                  `json:"valuemapid,omitempty"`
+	ValueMapID    *ValueMapID              `json:"valuemapid,omitempty"`
 	Description   *string                  `json:"description,omitempty"`
-	InterfaceID   *string                  `json:"interfaceid,omitempty"`
+	InterfaceID   *HostInterfaceID         `json:"interfaceid,omitempty"`
 	SNMPOID       *string                  `json:"snmp_oid,omitempty"`
 	Params        *string                  `json:"params,omitempty"`
-	MasterItemID  *string                  `json:"master_itemid,omitempty"`
+	MasterItemID  *ItemID                  `json:"master_itemid,omitempty"`
 	Discover      *int                     `json:"discover,omitempty"`
-	RuleID        string                   `json:"ruleid"`
+	RuleID        DiscoveryRuleID          `json:"ruleid"`
 	Tags          []TagInput               `json:"tags,omitzero"`
 	Preprocessing []ItemPreprocessingInput `json:"preprocessing,omitzero"`
 }
@@ -187,17 +141,29 @@ func (p ItemPrototypeCreateParams) validate() error {
 	if err := requireWriteID(p.RuleID, "ItemPrototypeCreateParams.RuleID"); err != nil {
 		return err
 	}
-	for _, value := range p.Tags {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if p.Discover != nil && *p.Discover != 0 && *p.Discover != 1 {
+		return ValidationError("discover must be 0 or 1")
 	}
-	for _, value := range p.Preprocessing {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := optionalCollectionID(p.InterfaceID, "interfaceid"); err != nil {
+		return err
 	}
-	return nil
+	if err := optionalCollectionID(p.MasterItemID, "master_itemid"); err != nil {
+		return err
+	}
+	httpFields := agentHTTP{
+		kind: &p.Type, url: p.URL, delay: p.Delay, postType: p.PostType, posts: p.Posts,
+		method: p.RequestMethod, retrieve: p.RetrieveMode, headers: p.Headers, query: p.QueryFields, parameters: p.Parameters,
+	}
+	if err := httpFields.validate(true); err != nil {
+		return err
+	}
+	if err := optionalCollectionID(p.ValueMapID, "valuemapid"); err != nil {
+		return err
+	}
+	if err := checkLinks(p.Tags); err != nil {
+		return err
+	}
+	return checkLinks(p.Preprocessing)
 }
 
 // ItemPrototypeUpdateParams contains writable Zabbix fields.
@@ -238,7 +204,7 @@ type ItemPrototypeUpdateParams struct {
 	LookbackLimit *string `json:"lookback_limit,omitempty"`
 	Granularity   *string `json:"granularity,omitempty"`
 
-	ItemID        string                   `json:"itemid"`
+	ItemID        ItemPrototypeID          `json:"itemid"`
 	Name          *string                  `json:"name,omitempty"`
 	Key           *string                  `json:"key_,omitempty"`
 	Type          *int                     `json:"type,omitempty"`
@@ -248,12 +214,12 @@ type ItemPrototypeUpdateParams struct {
 	Trends        *string                  `json:"trends,omitempty"`
 	Status        *int                     `json:"status,omitempty"`
 	Units         *string                  `json:"units,omitempty"`
-	ValueMapID    *string                  `json:"valuemapid,omitempty"`
+	ValueMapID    *ValueMapID              `json:"valuemapid,omitempty"`
 	Description   *string                  `json:"description,omitempty"`
-	InterfaceID   *string                  `json:"interfaceid,omitempty"`
+	InterfaceID   *HostInterfaceID         `json:"interfaceid,omitempty"`
 	SNMPOID       *string                  `json:"snmp_oid,omitempty"`
 	Params        *string                  `json:"params,omitempty"`
-	MasterItemID  *string                  `json:"master_itemid,omitempty"`
+	MasterItemID  *ItemID                  `json:"master_itemid,omitempty"`
 	Discover      *int                     `json:"discover,omitempty"`
 	Tags          []TagInput               `json:"tags,omitzero"`
 	Preprocessing []ItemPreprocessingInput `json:"preprocessing,omitzero"`
@@ -268,20 +234,32 @@ func (p ItemPrototypeUpdateParams) validate() error {
 	if err := requireWriteID(p.ItemID, "ItemPrototypeUpdateParams.ItemID"); err != nil {
 		return err
 	}
-	for _, value := range p.Tags {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if p.Discover != nil && *p.Discover != 0 && *p.Discover != 1 {
+		return ValidationError("discover must be 0 or 1")
 	}
-	for _, value := range p.Preprocessing {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := optionalCollectionID(p.InterfaceID, "interfaceid"); err != nil {
+		return err
 	}
-	return nil
+	if err := optionalCollectionID(p.MasterItemID, "master_itemid"); err != nil {
+		return err
+	}
+	httpFields := agentHTTP{
+		kind: p.Type, url: p.URL, delay: p.Delay, postType: p.PostType, posts: p.Posts,
+		method: p.RequestMethod, retrieve: p.RetrieveMode, headers: p.Headers, query: p.QueryFields, parameters: p.Parameters,
+	}
+	if err := httpFields.validate(false); err != nil {
+		return err
+	}
+	if err := optionalCollectionID(p.ValueMapID, "valuemapid"); err != nil {
+		return err
+	}
+	if err := checkLinks(p.Tags); err != nil {
+		return err
+	}
+	return checkLinks(p.Preprocessing)
 }
 
-func (p ItemPrototypeUpdateParams) writeID() string { return p.ItemID }
+func (p ItemPrototypeUpdateParams) writeID() ItemPrototypeID { return p.ItemID }
 
 // ItemCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/object
@@ -300,7 +278,7 @@ type ItemCreateParams struct {
 	LookbackLimit *string `json:"lookback_limit,omitempty"`
 	Granularity   *string `json:"granularity,omitempty"`
 
-	HostID          string                   `json:"hostid"`
+	HostID          HostID                   `json:"hostid"`
 	Name            string                   `json:"name"`
 	Key             string                   `json:"key_"`
 	Type            int                      `json:"type"`
@@ -310,12 +288,12 @@ type ItemCreateParams struct {
 	Trends          *string                  `json:"trends,omitempty"`
 	Status          *int                     `json:"status,omitempty"`
 	Units           *string                  `json:"units,omitempty"`
-	ValueMapID      *string                  `json:"valuemapid,omitempty"`
+	ValueMapID      *ValueMapID              `json:"valuemapid,omitempty"`
 	Description     *string                  `json:"description,omitempty"`
-	InterfaceID     *string                  `json:"interfaceid,omitempty"`
+	InterfaceID     *HostInterfaceID         `json:"interfaceid,omitempty"`
 	SNMPOID         *string                  `json:"snmp_oid,omitempty"`
 	Params          *string                  `json:"params,omitempty"`
-	MasterItemID    *string                  `json:"master_itemid,omitempty"`
+	MasterItemID    *ItemID                  `json:"master_itemid,omitempty"`
 	URL             *string                  `json:"url,omitempty"`
 	QueryFields     []ItemHTTPFieldInput     `json:"query_fields,omitzero"`
 	Headers         []ItemHTTPFieldInput     `json:"headers,omitzero"`
@@ -355,38 +333,26 @@ func (p ItemCreateParams) validate() error {
 	if p.Key == "" {
 		return ValidationError("itemcreateparams.key is required")
 	}
-	if p.Type == 19 {
-		if p.URL == nil || *p.URL == "" {
-			return ValidationError("itemcreateparams.url is required for http agent items")
-		}
-		if p.Delay == nil || *p.Delay == "" {
-			return ValidationError("itemcreateparams.delay is required for http agent items")
-		}
-		if p.PostType != nil && (*p.PostType == 2 || *p.PostType == 3) && (p.Posts == nil || *p.Posts == "") {
-			return ValidationError("itemcreateparams.posts is required for json or xml data")
-		}
+	if err := optionalCollectionID(p.InterfaceID, "interfaceid"); err != nil {
+		return err
 	}
-	for _, value := range p.QueryFields {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := optionalCollectionID(p.MasterItemID, "master_itemid"); err != nil {
+		return err
 	}
-	for _, value := range p.Headers {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	httpFields := agentHTTP{
+		kind: &p.Type, url: p.URL, delay: p.Delay, postType: p.PostType, posts: p.Posts,
+		method: p.RequestMethod, retrieve: p.RetrieveMode, headers: p.Headers, query: p.QueryFields, parameters: p.Parameters,
 	}
-	for _, value := range p.Preprocessing {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := httpFields.validate(true); err != nil {
+		return err
 	}
-	for _, value := range p.Tags {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := optionalCollectionID(p.ValueMapID, "valuemapid"); err != nil {
+		return err
 	}
-	return nil
+	if err := checkLinks(p.Tags); err != nil {
+		return err
+	}
+	return checkLinks(p.Preprocessing)
 }
 
 // ItemUpdateParams contains writable Zabbix fields.
@@ -406,7 +372,7 @@ type ItemUpdateParams struct {
 	LookbackLimit *string `json:"lookback_limit,omitempty"`
 	Granularity   *string `json:"granularity,omitempty"`
 
-	ItemID          string                   `json:"itemid"`
+	ItemID          ItemID                   `json:"itemid"`
 	Name            *string                  `json:"name,omitempty"`
 	Key             *string                  `json:"key_,omitempty"`
 	Type            *int                     `json:"type,omitempty"`
@@ -416,12 +382,12 @@ type ItemUpdateParams struct {
 	Trends          *string                  `json:"trends,omitempty"`
 	Status          *int                     `json:"status,omitempty"`
 	Units           *string                  `json:"units,omitempty"`
-	ValueMapID      *string                  `json:"valuemapid,omitempty"`
+	ValueMapID      *ValueMapID              `json:"valuemapid,omitempty"`
 	Description     *string                  `json:"description,omitempty"`
-	InterfaceID     *string                  `json:"interfaceid,omitempty"`
+	InterfaceID     *HostInterfaceID         `json:"interfaceid,omitempty"`
 	SNMPOID         *string                  `json:"snmp_oid,omitempty"`
 	Params          *string                  `json:"params,omitempty"`
-	MasterItemID    *string                  `json:"master_itemid,omitempty"`
+	MasterItemID    *ItemID                  `json:"master_itemid,omitempty"`
 	URL             *string                  `json:"url,omitempty"`
 	QueryFields     []ItemHTTPFieldInput     `json:"query_fields,omitzero"`
 	Headers         []ItemHTTPFieldInput     `json:"headers,omitzero"`
@@ -457,27 +423,26 @@ func (p ItemUpdateParams) validate() error {
 	if err := requireWriteID(p.ItemID, "ItemUpdateParams.ItemID"); err != nil {
 		return err
 	}
-	for _, value := range p.QueryFields {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := optionalCollectionID(p.InterfaceID, "interfaceid"); err != nil {
+		return err
 	}
-	for _, value := range p.Headers {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := optionalCollectionID(p.MasterItemID, "master_itemid"); err != nil {
+		return err
 	}
-	for _, value := range p.Preprocessing {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	httpFields := agentHTTP{
+		kind: p.Type, url: p.URL, delay: p.Delay, postType: p.PostType, posts: p.Posts,
+		method: p.RequestMethod, retrieve: p.RetrieveMode, headers: p.Headers, query: p.QueryFields, parameters: p.Parameters,
 	}
-	for _, value := range p.Tags {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := httpFields.validate(false); err != nil {
+		return err
 	}
-	return nil
+	if err := optionalCollectionID(p.ValueMapID, "valuemapid"); err != nil {
+		return err
+	}
+	if err := checkLinks(p.Tags); err != nil {
+		return err
+	}
+	return checkLinks(p.Preprocessing)
 }
 
-func (p ItemUpdateParams) writeID() string { return p.ItemID }
+func (p ItemUpdateParams) writeID() ItemID { return p.ItemID }

@@ -2,12 +2,15 @@ package zabbix
 
 // UserGroupRightInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usergroup/object
-type UserGroupRightInput struct {
-	Permission int    `json:"permission"`
-	ID         string `json:"id"`
+type UserGroupRightInput[I HostGroupID | TemplateGroupID] struct {
+	Permission Permission `json:"permission"`
+	ID         I          `json:"id"`
 }
 
-func (p UserGroupRightInput) validate() error {
+func (p UserGroupRightInput[I]) validate() error {
+	if !p.Permission.Valid() {
+		return ValidationError("invalid user group permission")
+	}
 	if err := requireWriteID(p.ID, "UserGroupRightInput.ID"); err != nil {
 		return err
 	}
@@ -17,12 +20,15 @@ func (p UserGroupRightInput) validate() error {
 // UserGroupTagInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/usergroup/object
 type UserGroupTagInput struct {
-	GroupID string  `json:"groupid"`
-	Tag     *string `json:"tag,omitempty"`
-	Value   *string `json:"value,omitempty"`
+	GroupID HostGroupID `json:"groupid"`
+	Tag     *string     `json:"tag,omitempty"`
+	Value   *string     `json:"value,omitempty"`
 }
 
 func (p UserGroupTagInput) validate() error {
+	if (p.Tag == nil || *p.Tag == "") && p.Value != nil && *p.Value != "" {
+		return ValidationError("a group tag value requires a tag")
+	}
 	if err := requireWriteID(p.GroupID, "UserGroupTagInput.GroupID"); err != nil {
 		return err
 	}
@@ -32,7 +38,7 @@ func (p UserGroupTagInput) validate() error {
 // UserMediaInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/user/object
 type UserMediaInput struct {
-	MediaTypeID string          `json:"mediatypeid"`
+	MediaTypeID MediaTypeID     `json:"mediatypeid"`
 	SendTo      MediaRecipients `json:"sendto"`
 	Active      *int            `json:"active,omitempty"`
 	Severity    *int            `json:"severity,omitempty"`
@@ -47,7 +53,7 @@ func (p UserMediaInput) validate() error {
 		return ValidationError("usermediainput.sendto is required")
 	}
 
-	return nil
+	return validateMediaDelivery(p.Active, p.Severity)
 }
 
 // ServiceAccessTagInput sets a role's service access tag condition.
@@ -92,6 +98,17 @@ type RoleRulesInput struct {
 }
 
 func (p RoleRulesInput) validate() error {
+	if !validWriteFlags(p.ProfileRedirectEnforce, p.DevicesAccess, p.DevicesActionsDefaultAccess, p.UIDefaultAccess,
+		p.ServicesReadMode, p.ServicesWriteMode, p.ModulesDefaultAccess, p.APIAccess, p.APIMode, p.ActionsDefaultAccess) {
+		return ValidationError("invalid role access mode")
+	}
+	methods := make(map[string]bool, len(p.API))
+	for _, method := range p.API {
+		if methods[method] {
+			return ValidationError("duplicate role API method")
+		}
+		methods[method] = true
+	}
 	for _, value := range p.DevicesActions {
 		if err := value.validate(); err != nil {
 			return err
@@ -143,6 +160,9 @@ type RoleUIInput struct {
 }
 
 func (p RoleUIInput) validate() error {
+	if !validWriteFlags(p.Status) {
+		return ValidationError("invalid role rule status")
+	}
 	if p.Name == "" {
 		return ValidationError("roleuiinput.name is required")
 	}
@@ -152,11 +172,14 @@ func (p RoleUIInput) validate() error {
 // RoleModuleInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/object
 type RoleModuleInput struct {
-	ModuleID string `json:"moduleid"`
-	Status   *int   `json:"status,omitempty"`
+	ModuleID ModuleID `json:"moduleid"`
+	Status   *int     `json:"status,omitempty"`
 }
 
 func (p RoleModuleInput) validate() error {
+	if !validWriteFlags(p.Status) {
+		return ValidationError("invalid role rule status")
+	}
 	if err := requireWriteID(p.ModuleID, "RoleModuleInput.ModuleID"); err != nil {
 		return err
 	}
@@ -171,6 +194,9 @@ type RoleActionInput struct {
 }
 
 func (p RoleActionInput) validate() error {
+	if !validWriteFlags(p.Status) {
+		return ValidationError("invalid role rule status")
+	}
 	if p.Name == "" {
 		return ValidationError("roleactioninput.name is required")
 	}
@@ -181,7 +207,7 @@ func (p RoleActionInput) validate() error {
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/userdirectory/object
 type ProvisioningGroupInput struct {
 	Name       string         `json:"name"`
-	RoleID     string         `json:"roleid"`
+	RoleID     RoleID         `json:"roleid"`
 	UserGroups []UserGroupRef `json:"user_groups"`
 }
 
@@ -206,12 +232,12 @@ func (p ProvisioningGroupInput) validate() error {
 // ProvisioningMediaInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/userdirectory/object
 type ProvisioningMediaInput struct {
-	Name        string  `json:"name"`
-	MediaTypeID string  `json:"mediatypeid"`
-	Attribute   string  `json:"attribute"`
-	Active      *int    `json:"active,omitempty"`
-	Severity    *int    `json:"severity,omitempty"`
-	Period      *string `json:"period,omitempty"`
+	Name        string      `json:"name"`
+	MediaTypeID MediaTypeID `json:"mediatypeid"`
+	Attribute   string      `json:"attribute"`
+	Active      *int        `json:"active,omitempty"`
+	Severity    *int        `json:"severity,omitempty"`
+	Period      *string     `json:"period,omitempty"`
 }
 
 func (p ProvisioningMediaInput) validate() error {
@@ -224,7 +250,7 @@ func (p ProvisioningMediaInput) validate() error {
 	if p.Attribute == "" {
 		return ValidationError("provisioningmediainput.attribute is required")
 	}
-	return nil
+	return validateMediaDelivery(p.Active, p.Severity)
 }
 
 // UserGroupCreateParams contains writable Zabbix fields.
@@ -236,44 +262,48 @@ type UserGroupCreateParams struct {
 	ProxyGroups    []ProxyGroupRef  `json:"proxy_groups,omitzero"`
 	APMFilters     []APMFilterInput `json:"apm_filters,omitzero"`
 
-	Name                string                `json:"name"`
-	GUIAccess           *int                  `json:"gui_access,omitempty"`
-	UsersStatus         *int                  `json:"users_status,omitempty"`
-	DebugMode           *int                  `json:"debug_mode,omitempty"`
-	UserDirectoryID     *string               `json:"userdirectoryid,omitempty"`
-	MFAStatus           *int                  `json:"mfa_status,omitempty"`
-	MFAID               *string               `json:"mfaid,omitempty"`
-	TagFilters          []UserGroupTagInput   `json:"tag_filters,omitzero"`
-	Users               []UserRef             `json:"users,omitzero"`
-	HostGroupRights     []UserGroupRightInput `json:"hostgroup_rights,omitzero"`
-	TemplateGroupRights []UserGroupRightInput `json:"templategroup_rights,omitzero"`
+	Name                string                                 `json:"name"`
+	GUIAccess           *int                                   `json:"gui_access,omitempty"`
+	UsersStatus         *int                                   `json:"users_status,omitempty"`
+	DebugMode           *int                                   `json:"debug_mode,omitempty"`
+	UserDirectoryID     *UserDirectoryID                       `json:"userdirectoryid,omitempty"`
+	MFAStatus           *int                                   `json:"mfa_status,omitempty"`
+	MFAID               *MFAID                                 `json:"mfaid,omitempty"`
+	TagFilters          []UserGroupTagInput                    `json:"tag_filters,omitzero"`
+	Users               []UserRef                              `json:"users,omitzero"`
+	HostGroupRights     []UserGroupRightInput[HostGroupID]     `json:"hostgroup_rights,omitzero"`
+	TemplateGroupRights []UserGroupRightInput[TemplateGroupID] `json:"templategroup_rights,omitzero"`
 }
 
 func (p UserGroupCreateParams) validate() error {
 	if p.Name == "" {
 		return ValidationError("usergroupcreateparams.name is required")
 	}
-	for _, value := range p.TagFilters {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if outsideWriteRange(p.GUIAccess, 0, 3) || !validWriteFlags(p.MFAStatus, p.DebugMode, p.UsersStatus) {
+		return ValidationError("invalid user group access setting")
 	}
-	for _, value := range p.Users {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if p.MFAStatus != nil && *p.MFAStatus == 0 && p.MFAID != nil && *p.MFAID != "0" {
+		return ValidationError("disabled group MFA cannot select a method")
 	}
-	for _, value := range p.HostGroupRights {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateDefaultRef(p.UserDirectoryID, "userdirectoryid"); err != nil {
+		return err
 	}
-	for _, value := range p.TemplateGroupRights {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateDefaultRef(p.MFAID, "mfaid"); err != nil {
+		return err
 	}
-	return nil
+	if err := checkLinks(p.TagFilters); err != nil {
+		return err
+	}
+	if err := validateAccessIDs(p.Users, func(r UserRef) string { return canonicalID(r.UserID) }); err != nil {
+		return err
+	}
+	if err := checkLinks(p.HostGroupRights); err != nil {
+		return err
+	}
+	if err := checkLinks(p.TemplateGroupRights); err != nil {
+		return err
+	}
+	return (groupAccess{p.ProxyMode, p.ProxyGroupMode, p.Proxies, p.ProxyGroups, p.APMFilters}).validate()
 }
 
 // UserGroupUpdateParams contains writable Zabbix fields.
@@ -285,70 +315,77 @@ type UserGroupUpdateParams struct {
 	ProxyGroups    []ProxyGroupRef  `json:"proxy_groups,omitzero"`
 	APMFilters     []APMFilterInput `json:"apm_filters,omitzero"`
 
-	UsrGrpID            string                `json:"usrgrpid"`
-	Name                *string               `json:"name,omitempty"`
-	GUIAccess           *int                  `json:"gui_access,omitempty"`
-	UsersStatus         *int                  `json:"users_status,omitempty"`
-	DebugMode           *int                  `json:"debug_mode,omitempty"`
-	UserDirectoryID     *string               `json:"userdirectoryid,omitempty"`
-	MFAStatus           *int                  `json:"mfa_status,omitempty"`
-	MFAID               *string               `json:"mfaid,omitempty"`
-	TagFilters          []UserGroupTagInput   `json:"tag_filters,omitzero"`
-	Users               []UserRef             `json:"users,omitzero"`
-	HostGroupRights     []UserGroupRightInput `json:"hostgroup_rights,omitzero"`
-	TemplateGroupRights []UserGroupRightInput `json:"templategroup_rights,omitzero"`
+	UsrGrpID            UserGroupID                            `json:"usrgrpid"`
+	Name                *string                                `json:"name,omitempty"`
+	GUIAccess           *int                                   `json:"gui_access,omitempty"`
+	UsersStatus         *int                                   `json:"users_status,omitempty"`
+	DebugMode           *int                                   `json:"debug_mode,omitempty"`
+	UserDirectoryID     *UserDirectoryID                       `json:"userdirectoryid,omitempty"`
+	MFAStatus           *int                                   `json:"mfa_status,omitempty"`
+	MFAID               *MFAID                                 `json:"mfaid,omitempty"`
+	TagFilters          []UserGroupTagInput                    `json:"tag_filters,omitzero"`
+	Users               []UserRef                              `json:"users,omitzero"`
+	HostGroupRights     []UserGroupRightInput[HostGroupID]     `json:"hostgroup_rights,omitzero"`
+	TemplateGroupRights []UserGroupRightInput[TemplateGroupID] `json:"templategroup_rights,omitzero"`
 }
 
 func (p UserGroupUpdateParams) validate() error {
 	if err := requireWriteID(p.UsrGrpID, "UserGroupUpdateParams.UsrGrpID"); err != nil {
 		return err
 	}
-	for _, value := range p.TagFilters {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if outsideWriteRange(p.GUIAccess, 0, 3) || !validWriteFlags(p.MFAStatus, p.DebugMode, p.UsersStatus) {
+		return ValidationError("invalid user group access setting")
 	}
-	for _, value := range p.Users {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if p.MFAStatus != nil && *p.MFAStatus == 0 && p.MFAID != nil && *p.MFAID != "0" {
+		return ValidationError("disabled group MFA cannot select a method")
 	}
-	for _, value := range p.HostGroupRights {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateDefaultRef(p.UserDirectoryID, "userdirectoryid"); err != nil {
+		return err
 	}
-	for _, value := range p.TemplateGroupRights {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateDefaultRef(p.MFAID, "mfaid"); err != nil {
+		return err
 	}
-	return nil
+	if err := checkLinks(p.TagFilters); err != nil {
+		return err
+	}
+	if err := validateAccessIDs(p.Users, func(r UserRef) string { return canonicalID(r.UserID) }); err != nil {
+		return err
+	}
+	if err := checkLinks(p.HostGroupRights); err != nil {
+		return err
+	}
+	if err := checkLinks(p.TemplateGroupRights); err != nil {
+		return err
+	}
+	return (groupAccess{p.ProxyMode, p.ProxyGroupMode, p.Proxies, p.ProxyGroups, p.APMFilters}).validate()
 }
 
-func (p UserGroupUpdateParams) writeID() string { return p.UsrGrpID }
+func (p UserGroupUpdateParams) writeID() UserGroupID { return p.UsrGrpID }
 
 // TokenCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/token/object
 type TokenCreateParams struct {
 	Name        string  `json:"name"`
 	Description *string `json:"description,omitempty"`
-	UserID      *string `json:"userid,omitempty"`
+	UserID      *UserID `json:"userid,omitempty"`
 	Status      *int    `json:"status,omitempty"`
 	ExpiresAt   *int64  `json:"expires_at,omitempty"`
 }
 
 func (p TokenCreateParams) validate() error {
+	if !validWriteFlags(p.Status) {
+		return ValidationError("invalid token status")
+	}
 	if p.Name == "" {
 		return ValidationError("tokencreateparams.name is required")
 	}
-	return nil
+	return validateOptionalRef(p.UserID, "userid")
 }
 
 // TokenUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/token/object
 type TokenUpdateParams struct {
-	TokenID     string  `json:"tokenid"`
+	TokenID     TokenID `json:"tokenid"`
 	Name        *string `json:"name,omitempty"`
 	Description *string `json:"description,omitempty"`
 	Status      *int    `json:"status,omitempty"`
@@ -356,13 +393,16 @@ type TokenUpdateParams struct {
 }
 
 func (p TokenUpdateParams) validate() error {
+	if !validWriteFlags(p.Status) {
+		return ValidationError("invalid token status")
+	}
 	if err := requireWriteID(p.TokenID, "TokenUpdateParams.TokenID"); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (p TokenUpdateParams) writeID() string { return p.TokenID }
+func (p TokenUpdateParams) writeID() TokenID { return p.TokenID }
 
 // UserCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/user/object
@@ -371,7 +411,7 @@ type UserCreateParams struct {
 
 	Username    string           `json:"username"`
 	Passwd      *string          `json:"passwd,omitempty"`
-	RoleID      *string          `json:"roleid,omitempty"`
+	RoleID      *RoleID          `json:"roleid,omitempty"`
 	Autologin   *int             `json:"autologin,omitempty"`
 	Autologout  *string          `json:"autologout,omitempty"`
 	Lang        *string          `json:"lang,omitempty"`
@@ -387,6 +427,12 @@ type UserCreateParams struct {
 }
 
 func (p UserCreateParams) validate() error {
+	if err := validateDefaultRef(p.RoleID, "roleid"); err != nil {
+		return err
+	}
+	if !validWriteFlags(p.Autologin) {
+		return ValidationError("invalid automatic login setting")
+	}
 	if p.Username == "" {
 		return ValidationError("usercreateparams.username is required")
 	}
@@ -408,10 +454,10 @@ func (p UserCreateParams) validate() error {
 type UserUpdateParams struct {
 	DefaultMaintenancePeriod *string `json:"default_maintenance_period,omitempty"`
 
-	UserID          string           `json:"userid"`
+	UserID          UserID           `json:"userid"`
 	Username        *string          `json:"username,omitempty"`
 	Passwd          *string          `json:"passwd,omitempty"`
-	RoleID          *string          `json:"roleid,omitempty"`
+	RoleID          *RoleID          `json:"roleid,omitempty"`
 	Autologin       *int             `json:"autologin,omitempty"`
 	Autologout      *string          `json:"autologout,omitempty"`
 	Lang            *string          `json:"lang,omitempty"`
@@ -428,6 +474,12 @@ type UserUpdateParams struct {
 }
 
 func (p UserUpdateParams) validate() error {
+	if err := validateDefaultRef(p.RoleID, "roleid"); err != nil {
+		return err
+	}
+	if !validWriteFlags(p.Autologin) {
+		return ValidationError("invalid automatic login setting")
+	}
 	if err := requireWriteID(p.UserID, "UserUpdateParams.UserID"); err != nil {
 		return err
 	}
@@ -444,7 +496,7 @@ func (p UserUpdateParams) validate() error {
 	return nil
 }
 
-func (p UserUpdateParams) writeID() string { return p.UserID }
+func (p UserUpdateParams) writeID() UserID { return p.UserID }
 
 // MFACreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mfa/object
@@ -462,13 +514,22 @@ func (p MFACreateParams) validate() error {
 	if p.Name == "" {
 		return ValidationError("mfacreateparams.name is required")
 	}
-	return nil
+	if p.Type == nil {
+		return ValidationError("MFA method type is required")
+	}
+	if *p.Type == 1 && (p.HashFunction == nil || p.CodeLength == nil) {
+		return ValidationError("TOTP requires a hash function and code length")
+	}
+	if *p.Type == 2 && (p.APIHostname == nil || *p.APIHostname == "" || p.ClientID == nil || *p.ClientID == "" || p.ClientSecret == nil || *p.ClientSecret == "") {
+		return ValidationError("Duo requires an API hostname, client id and secret")
+	}
+	return validateMFAMethod(p.Type, p.HashFunction, p.CodeLength, p.APIHostname, p.ClientID, p.ClientSecret)
 }
 
 // MFAUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/mfa/object
 type MFAUpdateParams struct {
-	MFAID        string  `json:"mfaid"`
+	MFAID        MFAID   `json:"mfaid"`
 	Type         *int    `json:"type,omitempty"`
 	Name         *string `json:"name,omitempty"`
 	HashFunction *int    `json:"hash_function,omitempty"`
@@ -482,10 +543,10 @@ func (p MFAUpdateParams) validate() error {
 	if err := requireWriteID(p.MFAID, "MFAUpdateParams.MFAID"); err != nil {
 		return err
 	}
-	return nil
+	return validateMFAMethod(p.Type, p.HashFunction, p.CodeLength, p.APIHostname, p.ClientID, p.ClientSecret)
 }
 
-func (p MFAUpdateParams) writeID() string { return p.MFAID }
+func (p MFAUpdateParams) writeID() MFAID { return p.MFAID }
 
 // RoleCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/object
@@ -496,6 +557,9 @@ type RoleCreateParams struct {
 }
 
 func (p RoleCreateParams) validate() error {
+	if outsideWriteRange(&p.Type, 1, 3) {
+		return ValidationError("invalid user role type")
+	}
 	if p.Name == "" {
 		return ValidationError("rolecreateparams.name is required")
 	}
@@ -510,13 +574,16 @@ func (p RoleCreateParams) validate() error {
 // RoleUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/object
 type RoleUpdateParams struct {
-	RoleID string          `json:"roleid"`
+	RoleID RoleID          `json:"roleid"`
 	Name   *string         `json:"name,omitempty"`
 	Type   *int            `json:"type,omitempty"`
 	Rules  *RoleRulesInput `json:"rules,omitempty"`
 }
 
 func (p RoleUpdateParams) validate() error {
+	if outsideWriteRange(p.Type, 1, 3) {
+		return ValidationError("invalid user role type")
+	}
 	if err := requireWriteID(p.RoleID, "RoleUpdateParams.RoleID"); err != nil {
 		return err
 	}
@@ -528,7 +595,7 @@ func (p RoleUpdateParams) validate() error {
 	return nil
 }
 
-func (p RoleUpdateParams) writeID() string { return p.RoleID }
+func (p RoleUpdateParams) writeID() RoleID { return p.RoleID }
 
 // UserDirectoryCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/userdirectory/object
@@ -576,6 +643,10 @@ type UserDirectoryCreateParams struct {
 }
 
 func (p UserDirectoryCreateParams) validate() error {
+	if outsideWriteRange(&p.IDPType, 1, 2) || outsideWriteRange(p.Port, 1, 65535) ||
+		!validWriteFlags(p.ProvisionStatus, p.StartTLS, p.EncryptNameID, p.EncryptAssertions, p.SCIMStatus, p.SignAssertions, p.SignAuthnRequests, p.SignMessages, p.SignLogoutRequests, p.SignLogoutResponses) {
+		return ValidationError("invalid identity provider settings")
+	}
 	for _, value := range p.ProvisionGroups {
 		if err := value.validate(); err != nil {
 			return err
@@ -609,7 +680,7 @@ type UserDirectoryUpdateParams struct {
 	SPPrivateKey        *string `json:"sp_private_key,omitempty"`
 	SPCertificate       *string `json:"sp_certificate,omitempty"`
 
-	UserDirectoryID   string                   `json:"userdirectoryid"`
+	UserDirectoryID   UserDirectoryID          `json:"userdirectoryid"`
 	Name              *string                  `json:"name,omitempty"`
 	IDPType           *int                     `json:"idp_type,omitempty"`
 	ProvisionStatus   *int                     `json:"provision_status,omitempty"`
@@ -636,6 +707,10 @@ type UserDirectoryUpdateParams struct {
 }
 
 func (p UserDirectoryUpdateParams) validate() error {
+	if outsideWriteRange(p.IDPType, 1, 2) || outsideWriteRange(p.Port, 1, 65535) ||
+		!validWriteFlags(p.ProvisionStatus, p.StartTLS, p.EncryptNameID, p.EncryptAssertions, p.SCIMStatus, p.SignAssertions, p.SignAuthnRequests, p.SignMessages, p.SignLogoutRequests, p.SignLogoutResponses) {
+		return ValidationError("invalid identity provider settings")
+	}
 	if err := requireWriteID(p.UserDirectoryID, "UserDirectoryUpdateParams.UserDirectoryID"); err != nil {
 		return err
 	}
@@ -652,4 +727,30 @@ func (p UserDirectoryUpdateParams) validate() error {
 	return nil
 }
 
-func (p UserDirectoryUpdateParams) writeID() string { return p.UserDirectoryID }
+func (p UserDirectoryUpdateParams) writeID() UserDirectoryID { return p.UserDirectoryID }
+
+func validateMFAMethod(kind, hash, length *int, duo ...*string) error {
+	if outsideWriteRange(kind, 1, 2) {
+		return ValidationError("invalid MFA method type")
+	}
+	if kind == nil {
+		return nil
+	}
+	if *kind == 1 {
+		if outsideWriteRange(hash, 1, 3) || length != nil && *length != 6 && *length != 8 {
+			return ValidationError("invalid TOTP hash function or code length")
+		}
+		for _, value := range duo {
+			if value != nil && *value != "" {
+				return ValidationError("Duo credentials cannot be used with TOTP")
+			}
+		}
+		return nil
+	}
+	for _, value := range duo {
+		if value != nil && *value == "" {
+			return ValidationError("Duo settings cannot be blank")
+		}
+	}
+	return nil
+}

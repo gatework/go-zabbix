@@ -12,7 +12,7 @@ import (
 func TestIntegrationRawConfigurationExport(t *testing.T) {
 	c, ctx := loginClient(t)
 	_, _, groupID := integrationHost(t, c, ctx)
-	raw, err := c.Configuration().ExportRaw(ctx, ConfigurationExportOptions{HostGroups: []string{groupID}})
+	raw, err := c.Configuration().ExportRaw(ctx, ConfigurationExportOptions{HostGroups: []HostGroupID{groupID}})
 	integrationCheck(t, err)
 	var exported struct {
 		Configuration struct {
@@ -40,7 +40,7 @@ func TestIntegrationRawConfigurationExport(t *testing.T) {
 		if len(preview.MissingObjects) == 0 {
 			t.Fatal("missing preview report")
 		}
-		before, err := c.HostGroup().Get(ctx, HostGroupGetParams{GroupIDs: []string{groupID}, Output: []string{"name"}})
+		before, err := c.HostGroup().Get(ctx, HostGroupGetParams{GroupIDs: []HostGroupID{groupID}, Output: Fields("name")})
 		integrationCheck(t, err)
 		if len(before) != 1 || before[0].Name == group.Name {
 			t.Fatal("compare applied changes")
@@ -53,7 +53,7 @@ func TestIntegrationRawConfigurationExport(t *testing.T) {
 	} else {
 		integrationCheck(t, c.Configuration().Import(ctx, params))
 	}
-	groups, err := c.HostGroup().Get(ctx, HostGroupGetParams{GroupIDs: []string{groupID}, Output: []string{"name"}})
+	groups, err := c.HostGroup().Get(ctx, HostGroupGetParams{GroupIDs: []HostGroupID{groupID}, Output: Fields("name")})
 	integrationCheck(t, err)
 	if len(groups) != 1 || groups[0].Name != group.Name {
 		t.Fatal("configuration import did not persist host group rename")
@@ -70,19 +70,19 @@ func TestIntegrationSLIEmptySelectionAndEpoch(t *testing.T) {
 	})
 	serviceID := integrationID(t, ids, err)
 	integrationDelete(t, c.Service().Delete, serviceID)
-	ids, err = c.SLA().Create(ctx, SLACreateParams{
+	slaReceipt, err := c.SLA().Create(ctx, SLACreateParams{
 		Name: name, Period: 0, SLO: 99.9, EffectiveDate: integrationValue(0), Timezone: "UTC",
 		ServiceTags: []SLATagInput{{Tag: "sdk-sli", Value: &name}},
 	})
-	slaID := integrationID(t, ids, err)
+	slaID := integrationID(t, slaReceipt, err)
 	integrationDelete(t, c.SLA().Delete, slaID)
 	for _, tc := range []struct {
 		name       string
-		serviceIDs []string
+		serviceIDs []ServiceID
 		want       int
 	}{
 		{"omitted selects matching services", nil, 1},
-		{"explicit empty selects no services", []string{}, 0},
+		{"explicit empty selects no services", []ServiceID{}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			result, err := c.SLA().GetSLI(ctx, SLAGetSLIParams{

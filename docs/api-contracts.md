@@ -26,22 +26,37 @@ and `device.onboard` are outside the public inventory.
   `discoveryids` in the 7.4.16 implementation as well. Both pinned services
   implement `triggerprototype.get itemids` and `valuemap.get hostids` outside
   the corresponding manual tables. `itemprototype.get` lists
-  `groupids` as a default option but never applies it. Use [host IDs](../MIGRATION.md#item-prototypes-by-host-group).
+  `groupids` as a default option but never applies it. Use
+  [GetByHostGroups](../MIGRATION.md#item-prototypes-by-host-group) for scoped reads.
+- [Signatures](../testdata/contracts/signatures.tsv) records the Go method
+  type for each server binding, including the receiver and variadic inputs.
+  [Queries](../testdata/contracts/queries.tsv) records each Get method's key
+  field, key type and count-capable selectors. These are independent test
+  expectations. Review their changes alongside the API and migration guide.
 - [Fields](../testdata/contracts/fields.tsv) groups explicit JSON tags of
   exported Go structs into shared and version-specific columns. Read objects,
   write inputs, filters and nested types have separate rows. A tag records the
   SDK representation. The server controls which fields are visible, required,
   writable or mutually exclusive. Embedded structs, custom encoding and
   free-form maps require checking the corresponding Go code as well.
+- Update [IDs](../testdata/contracts/ids.tsv) when adding a new resource.
+  `make generate` derives ID declarations and method availability from the
+  tables. It uses the handwritten Get fields for selector capabilities and
+  copies the names, types and JSON tags of the filters listed for each Count
+  model. It writes only `ids_gen.go`, `methods.go`, `selectors_gen.go` and
+  `counts_gen.go`. Conditional inputs, validation, decoders and workflows
+  stay handwritten. `make check-generated` compares the files without writing.
 - When adding a method, compare the manual against the service's public
-  access rules, update both tables and `methods.go`, and record version
-  differences in `parameters.go`. Add a request and response regression
+  access rules, update the affected tables and record version differences
+  in `parameters.go`. Run `make generate`. Add a request and response regression
   including a negative version check for new fields. `TestMethodMatrix`
   verifies availability, exported bindings, query arguments and selector
   registration in both directions, including the filters exposed by `Count`.
   `TestQueryWireMatrix` invokes the exported `Get`, `Count` and `GetMap`
   bindings for each supported line and checks the method, request count,
-  switches and result shape. `TestWireFieldMatrix` compares the checked-in tags with the
+  switches and result shape. It also rejects duplicate keys and conflicts
+  with a returned row ID for every GetMap binding.
+  `TestWireFieldMatrix` compares the checked-in tags with the
   Go declarations. `TestVersionedParameterMatrix` exercises the 7.4 guards for
   8.0-only parameters of shared methods. These tests run offline. They cannot detect upstream changes.
 - For original 7.4 examples see the [read](api-7.4-contracts.md) and
@@ -75,11 +90,41 @@ need server validation.
 
 ## Protocol details
 
-- Get queries retain `Output`, `Select…`, `Filter` and `Search`. Lists,
+- Use `Fields` and `Extend` for projections. Only a `RelationSelection`
+  also accepts `Count()`. Exact filters use `Scalar` or `Values`. Searches
+  use `Text` or `Texts`. Nil slices omit optional lists and allocated empty
+  slices send `[]`. Lists,
   keyed results and counts have distinct methods. Use `UserMacro().GetGlobal`
   for global macros, `Event().CountByObject` for grouped counts and `GetFields`
   for selected properties of singletons. `Relation[T]` distinguishes an omitted
   relation, an empty list and a count.
+- A keyed row can omit its ID when the projection excludes it. If present,
+  it must agree with the key. A duplicate or conflicting identity invalidates
+  the whole map. Ambiguous token and history push outcomes are protocol
+  errors. Check the server state before retrying a write.
+- In both [7.4.16](https://github.com/zabbix/zabbix/blob/7.4.16/ui/include/classes/api/services/CCorrelation.php#L470-L509)
+  and [8.0.1](https://github.com/zabbix/zabbix/blob/8.0.1/ui/include/classes/api/services/CCorrelation.php#L470-L509)
+  a new-event host group condition carries `groupid`. Correlation operations
+  replace a nonempty set of distinct actions. The server evaluates custom
+  expressions. The SDK checks the condition identities and operand shapes.
+- Composite reads pin the credential generation for the whole operation.
+  `ItemPrototype().GetByHostGroups` resolves visible hosts before querying
+  their prototypes. `Event().TriggerItems` checks the source before reading
+  the trigger. `Metrics().ResolveRateBindings` checks host and item ownership
+  without fetching samples. A duplicate identity or conflicting ownership
+  field stops the sequence. Verified interface replacement checks each
+  snapshot, including readable SNMP details. The caller retains
+  application-level access checks and coordinates concurrent writers.
+- On both lines, `user.login` with user data requires an unambiguous session
+  and positive user ID. The SDK rejects duplicate script identities in
+  grouped lookups and ambiguous execution outcomes. On 8.0 the import
+  report preserves extension fields and rejects repeated report keys.
+- [7.4 SLA reports](https://www.zabbix.com/documentation/7.4/en/manual/api/reference/sla/getsli)
+  and [8.0 SLA reports](https://www.zabbix.com/documentation/8.0/en/manual/api/reference/sla/getsli)
+  use service columns and period rows. Validate the visible subset in server
+  order, non-overlapping periods, nonnegative durations and an SLI of
+  `-1` or 0 through 100. Negative error budgets are valid. See the
+  [response tests](../outcome_test.go).
 - `selectOverrides` returns `overrides` on discovery rules and rule prototypes.
   The prototype `discover` flag supports explicit zero. `graph.get` tests for
   presence of `expandName`, so the SDK omits a false value. Grouped events
@@ -124,7 +169,7 @@ Never substitute a development or production database.
 
 | Command | Evidence |
 | --- | --- |
-| `make check` | Formatting, module, vet, lint, architecture, shuffled race, vulnerability, build and integration compilation checks |
+| `make check` | Generated file drift, formatting, module, vet, lint, architecture, shuffled race, vulnerability, build and integration compilation checks |
 | `make integration` | Both `integration-74` and `integration-80` against PostgreSQL, including version discovery, selected relationships, persisted configuration, traffic, alert-related operations and PNGs |
 | `make integration-apm` | Requires `shasum`, Python 3 and outbound HTTPS for pinned 8.0.1 schema scripts. Checks each SHA-256 before executing. Sends OTLP/HTTP through an OpenTelemetry Collector, then OTLP/gRPC to a Zabbix proxy and ClickHouse 26.8.76.5. Reads logs, metrics, spans and traces back through the frontend API. |
 | `make integration-mcp` | Requires Python 3. Runs the official server in separate read and change profiles and checks actual data, permissions, approval responses, audit and persisted changes. |

@@ -16,7 +16,7 @@ func (c *Client) Role() RoleAPI { return RoleAPI{c} }
 type Role struct {
 	Users []User `json:"users,omitzero"`
 
-	RoleID   string `json:"roleid,omitempty"`
+	RoleID   RoleID `json:"roleid,omitempty"`
 	Name     string `json:"name,omitempty"`
 	Type     string `json:"type,omitempty"`
 	ReadOnly string `json:"readonly,omitempty"`
@@ -32,7 +32,7 @@ type RoleRules struct {
 	DevicesActions              []RoleRuleStatus `json:"devices.actions,omitzero"`
 	DevicesActionsDefaultAccess string           `json:"devices.actions.default_access,omitempty"`
 
-	UI                   []RoleRuleStatus   `json:"ui,omitempty"`
+	UI                   []RoleRuleStatus   `json:"ui,omitzero"`
 	UIDefaultAccess      string             `json:"ui.default_access,omitempty"`
 	ServicesReadMode     string             `json:"services.read.mode,omitempty"`
 	ServicesReadList     []Service          `json:"services.read.list,omitempty"`
@@ -40,12 +40,12 @@ type RoleRules struct {
 	ServicesWriteMode    string             `json:"services.write.mode,omitempty"`
 	ServicesWriteList    []Service          `json:"services.write.list,omitempty"`
 	ServicesWriteTag     *ServiceAccessTag  `json:"services.write.tag,omitempty"`
-	Modules              []RoleModuleStatus `json:"modules,omitempty"`
+	Modules              []RoleModuleStatus `json:"modules,omitzero"`
 	ModulesDefaultAccess string             `json:"modules.default_access,omitempty"`
 	APIAccess            string             `json:"api.access,omitempty"`
 	APIMode              string             `json:"api.mode,omitempty"`
-	API                  []string           `json:"api,omitempty"`
-	Actions              []RoleRuleStatus   `json:"actions,omitempty"`
+	API                  []string           `json:"api,omitzero"`
+	Actions              []RoleRuleStatus   `json:"actions,omitzero"`
 	ActionsDefaultAccess string             `json:"actions.default_access,omitempty"`
 }
 
@@ -72,24 +72,24 @@ type RoleModuleStatus struct {
 
 // RoleGetParams are the parameters for role.get.
 // RoleGetParams queries the list form of role.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
+// Use Fields or Extend for projections. RelationSelection also supports Count.
 type RoleGetParams struct {
-	SelectUsers any   `json:"selectUsers,omitempty"`
-	Current     *bool `json:"current,omitempty"`
+	SelectUsers Selection `json:"selectUsers,omitzero"`
+	Current     *bool     `json:"current,omitempty"`
 
-	Output                 any            `json:"output,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	SortField              []string       `json:"sortfield,omitzero"`
-	SortOrder              []string       `json:"sortorder,omitzero"`
-	Limit                  int            `json:"limit,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	RoleIDs                []string       `json:"roleids,omitzero"`
-	SelectRules            any            `json:"selectRules,omitempty"`
+	Output                 Selection `json:"output,omitzero"`
+	Filter                 Filter    `json:"filter,omitzero"`
+	Search                 Search    `json:"search,omitzero"`
+	SearchByAny            bool      `json:"searchByAny,omitempty"`
+	SearchWildcardsEnabled bool      `json:"searchWildcardsEnabled,omitempty"`
+	StartSearch            bool      `json:"startSearch,omitempty"`
+	ExcludeSearch          bool      `json:"excludeSearch,omitempty"`
+	SortField              []string  `json:"sortfield,omitzero"`
+	SortOrder              []string  `json:"sortorder,omitzero"`
+	Limit                  int       `json:"limit,omitempty"`
+	Editable               bool      `json:"editable,omitempty"`
+	RoleIDs                []RoleID  `json:"roleids,omitzero"`
+	SelectRules            Selection `json:"selectRules,omitzero"`
 }
 
 // Get retrieves roles matching params.
@@ -98,44 +98,30 @@ func (s RoleAPI) Get(ctx context.Context, params RoleGetParams) ([]Role, error) 
 	return getList[Role](ctx, s.client, "role.get", params)
 }
 
-// RoleCountParams contains the filters for role.get counts.
-type RoleCountParams struct {
-	Current *bool `json:"current,omitempty"`
-
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	RoleIDs                []string       `json:"roleids,omitzero"`
-}
-
 // Count returns the number of objects matching params.
 func (s RoleAPI) Count(ctx context.Context, params RoleCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "role.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s RoleAPI) GetMap(ctx context.Context, params RoleGetParams) (map[string]Role, error) {
-	return getMap[Role](ctx, s.client, "role.get", params)
+func (s RoleAPI) GetMap(ctx context.Context, params RoleGetParams) (map[RoleID]Role, error) {
+	return getMap[RoleID, Role](ctx, s.client, "role.get", "roleid", params)
 }
 
 // Create creates roles and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/create
-func (s RoleAPI) Create(ctx context.Context, items ...RoleCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "role.create", "roleids", items)
+func (s RoleAPI) Create(ctx context.Context, items ...RoleCreateParams) (IDReceipt[RoleID], error) {
+	return mutateIDs[RoleID](ctx, s.client, "role.create", "roleids", items)
 }
 
 // Update updates roles and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/update
-func (s RoleAPI) Update(ctx context.Context, items ...RoleUpdateParams) (IDReceipt, error) {
-	return updateIDs(ctx, s.client, "role.update", "roleids", items)
+func (s RoleAPI) Update(ctx context.Context, items ...RoleUpdateParams) (IDReceipt[RoleID], error) {
+	return updateIDs[RoleID](ctx, s.client, "role.update", "roleids", items)
 }
 
 // Delete deletes roles by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/role/delete
-func (s RoleAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
+func (s RoleAPI) Delete(ctx context.Context, ids ...RoleID) (IDReceipt[RoleID], error) {
 	return deleteIDs(ctx, s.client, "role.delete", "roleids", ids)
 }

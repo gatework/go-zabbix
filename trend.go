@@ -11,7 +11,7 @@ func (c *Client) Trend() TrendAPI { return TrendAPI{client: c} }
 // Trend is an hourly trend value for an item.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trend/object
 type Trend struct {
-	ItemID   string `json:"itemid,omitempty"`
+	ItemID   ItemID `json:"itemid,omitempty"`
 	Clock    string `json:"clock,omitempty"`
 	Num      string `json:"num,omitempty"`
 	ValueMin string `json:"value_min,omitempty"`
@@ -21,24 +21,17 @@ type Trend struct {
 
 // TrendGetParams queries the list form of trend.get.
 type TrendGetParams struct {
-	Output   any      `json:"output,omitempty"`
-	Limit    int      `json:"limit,omitempty"`
-	ItemIDs  []string `json:"itemids,omitzero"`
-	TimeFrom *int64   `json:"time_from,omitempty"`
-	TimeTill *int64   `json:"time_till,omitempty"`
+	Output   Selection `json:"output,omitzero"`
+	Limit    int       `json:"limit,omitempty"`
+	ItemIDs  []ItemID  `json:"itemids,omitzero"`
+	TimeFrom *int64    `json:"time_from,omitempty"`
+	TimeTill *int64    `json:"time_till,omitempty"`
 }
 
 // Get retrieves trend values matching params. The trend API is read-only.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trend/get
 func (s TrendAPI) Get(ctx context.Context, params TrendGetParams) ([]Trend, error) {
 	return getList[Trend](ctx, s.client, "trend.get", params)
-}
-
-// TrendCountParams contains the filters for trend.get counts.
-type TrendCountParams struct {
-	ItemIDs  []string `json:"itemids,omitzero"`
-	TimeFrom *int64   `json:"time_from,omitempty"`
-	TimeTill *int64   `json:"time_till,omitempty"`
 }
 
 // Count returns the number of objects matching params.

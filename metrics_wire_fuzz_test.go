@@ -3,6 +3,7 @@ package zabbix
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -32,7 +33,11 @@ func FuzzHistoryValues(f *testing.F) {
 			t.Fatalf("compact projection of a valid response failed: %v", readErr)
 		}
 		for i, r := range rows {
-			if readings[i] != (metricReading{ItemID: r.ItemID, Clock: r.Clock, Value: r.Value}) {
+			seconds, parseErr := strconv.ParseInt(r.Clock, 10, 64)
+			got := readings[i]
+			if (parseErr == nil && (!got.Clock.set || got.Clock.seconds != seconds)) ||
+				(parseErr != nil && got.Clock.set && got.Clock.seconds >= 0) ||
+				ItemID(got.ItemID.text) != r.ItemID || got.Value.text != r.Value {
 				t.Fatal("compact projection changed a history sample")
 			}
 		}

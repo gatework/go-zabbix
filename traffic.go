@@ -3,15 +3,16 @@ package zabbix
 import "context"
 
 // MetricLookup resolves host and item identities before reading traffic.
+// Item must include the supported state ("0") before sampling.
 type MetricLookup interface {
-	Host(ctx context.Context, id string) (MonitoredHost, error)
-	Item(ctx context.Context, id string) (MonitoredItem, error)
+	Host(ctx context.Context, id HostID) (MonitoredHost, error)
+	Item(ctx context.Context, id ItemID) (MonitoredItem, error)
 }
 
 // MetricReader reads bounded history and trend observations, including truncation.
 type MetricReader interface {
-	History(ctx context.Context, id, valueType string, from, till int64) ([]MetricSample, bool, error)
-	Trends(ctx context.Context, id string, from, till int64) ([]MetricTrend, bool, error)
+	History(ctx context.Context, id ItemID, valueType string, from, till int64) ([]MetricSample, bool, error)
+	Trends(ctx context.Context, id ItemID, from, till int64) ([]MetricTrend, bool, error)
 }
 
 // TrafficSource supplies the read-only capabilities needed to resolve a rate series.
@@ -26,15 +27,15 @@ var _ TrafficSource = Metrics{}
 // UseTrends requests hourly aggregates; otherwise individual history is used.
 // All bounds are explicit so retries and alert attachments use the same period.
 type TrafficQuery struct {
-	HostID    string
-	ItemID    string
+	HostID    HostID
+	ItemID    ItemID
 	From      int64
 	Till      int64
 	UseTrends bool
 }
 
 func (q TrafficQuery) valid() bool {
-	return validMetricWindow(q.From, q.Till) && metricIdentifier.MatchString(q.HostID) && metricIdentifier.MatchString(q.ItemID)
+	return validMetricWindow(q.From, q.Till) && (RateBinding{HostID: q.HostID, ItemID: q.ItemID}).valid()
 }
 
 // TrafficPoint contains a Unix-second timestamp and a nullable bits/second rate.
@@ -101,14 +102,17 @@ func readTraffic(ctx context.Context, source TrafficSource, query TrafficQuery) 
 	if err != nil {
 		return emptySeries(), err
 	}
-	if host.ID != query.HostID {
-		return emptySeries(), MetricErrorUnavailable
-	}
 	if err := ctx.Err(); err != nil {
 		return emptySeries(), err
 	}
+	if host.ID != query.HostID {
+		return emptySeries(), MetricErrorUnavailable
+	}
 	item, err := source.Item(ctx, query.ItemID)
 	if err != nil {
+		return emptySeries(), err
+	}
+	if err := ctx.Err(); err != nil {
 		return emptySeries(), err
 	}
 	series, err := bindSeries(query, host, item)
@@ -124,7 +128,7 @@ func emptySeries() TrafficSeries {
 }
 
 func bindSeries(q TrafficQuery, host MonitoredHost, item MonitoredItem) (TrafficSeries, error) {
-	if host.ID != q.HostID || item.ID != q.ItemID || !item.IsRateFor(q.HostID) || item.State == "1" {
+	if host.ID != q.HostID || item.ID != q.ItemID || !item.IsRateFor(q.HostID) || item.State != "0" {
 		return emptySeries(), MetricErrorUnavailable
 	}
 	series := emptySeries()
@@ -175,7 +179,7 @@ func (s *TrafficSeries) readSamples(ctx context.Context, source MetricReader, qu
 }
 
 func (s *TrafficSeries) multiplier() float64 {
-	if s.Item.Units == "Bps" {
+	if s.Item.Units == RateUnitBytesPerSecond {
 		return 8
 	}
 	return 1

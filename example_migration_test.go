@@ -11,12 +11,12 @@ import (
 	"github.com/gatework/go-zabbix"
 )
 
-// This is the consumer-owned interface used by motor's circuit service.
-// Existing single-series callers can still inject client.Metrics() directly.
+// Model the circuit service's interface after migrating to resource IDs.
+// Callers can inject client.Metrics() directly.
 type circuitMetrics interface {
 	Hosts(ctx context.Context, keyword string) (zabbix.MonitoredHostList, error)
-	Items(ctx context.Context, hostID, keyword string) (zabbix.MonitoredItemList, error)
-	Item(ctx context.Context, id string) (zabbix.MonitoredItem, error)
+	Items(ctx context.Context, hostID zabbix.HostID, keyword string) (zabbix.MonitoredItemList, error)
+	Item(ctx context.Context, id zabbix.ItemID) (zabbix.MonitoredItem, error)
 	Traffic(ctx context.Context, q zabbix.TrafficQuery) (zabbix.TrafficSeries, error)
 }
 
@@ -30,7 +30,7 @@ func exampleProvider(calls *atomic.Int32) *zabbix.Client {
 		case "host.get":
 			hosts := make([]zabbix.Host, 0, len(rpc.Params.HostIDs))
 			for _, id := range rpc.Params.HostIDs {
-				hosts = append(hosts, zabbix.Host{HostID: id})
+				hosts = append(hosts, zabbix.Host{HostID: zabbix.HostID(id)})
 			}
 			return hosts
 		case "item.get":
@@ -43,7 +43,7 @@ func exampleProvider(calls *atomic.Int32) *zabbix.Client {
 			}
 			return items
 		case "history.get":
-			return []zabbix.HistoryValue{{ItemID: rpc.Params.ItemIDs[0], Clock: "3600", Value: "125"}}
+			return []zabbix.HistoryValue{{ItemID: zabbix.ItemID(rpc.Params.ItemIDs[0]), Clock: "3600", Value: "125"}}
 		default:
 			return errors.New("unexpected example rpc")
 		}
@@ -105,7 +105,7 @@ func ExampleReadTraffic_goAdmin() {
 	defer cancel()
 	var source zabbix.TrafficSource = client.Metrics()
 	for _, id := range []string{"10", "99", ""} {
-		s, err := zabbix.ReadTraffic(ctx, source, zabbix.TrafficQuery{HostID: "1", ItemID: id, From: 3600, Till: 3660})
+		s, err := zabbix.ReadTraffic(ctx, source, zabbix.TrafficQuery{HostID: "1", ItemID: zabbix.ItemID(id), From: 3600, Till: 3660})
 		switch {
 		case errors.Is(err, zabbix.MetricErrorInvalidQuery):
 			fmt.Println("invalid input")

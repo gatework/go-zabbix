@@ -8,7 +8,7 @@ import (
 func TestValidationAttribution(t *testing.T) {
 	t.Parallel()
 	c, requests := mockServer(t, func(rpcRequest) (any, *APIError) { return map[string][]string{"groupids": {"bad"}}, nil })
-	_, err := c.Host().Get(t.Context(), HostGetParams{SelectInterfaces: "wrong"})
+	_, err := c.Host().Get(t.Context(), HostGetParams{SelectInterfaces: Fields("")})
 	if _, ok := errors.AsType[ValidationError](err); !ok || len(*requests) != 0 {
 		t.Errorf("local selector error = %v, RPC count %d", err, len(*requests))
 	}
@@ -21,7 +21,9 @@ func TestValidationAttribution(t *testing.T) {
 
 func TestScriptGroupCorrespondence(t *testing.T) {
 	t.Parallel()
-	for _, body := range []string{`{}`, `{"8":[]}`, `{"7":[{}]}`, `{"7":[{"scriptid":"42"}]}`, `{"7":[{"scriptid":"9"},{"scriptid":"09"}]}`} {
+	for _, body := range []string{`{}`, `{"8":[]}`, `{"7":[{}]}`, `{"7":[{"scriptid":"42"}]}`, `{"7":[{"scriptid":"9"},{"scriptid":"09"}]}`,
+		`{"7":[{"scriptid":"1","scriptid":"9"}]}`, `{"7":[{"scriptid":"1","ScriptID":"9"}]}`,
+	} {
 		t.Run(body, func(t *testing.T) {
 			t.Parallel()
 			c := queryFixtureClient(t, "script.getscriptsbyhosts", `[{"hostid":"7","scriptid":"9"}]`, body)

@@ -15,8 +15,8 @@ import (
 // period. Width and Height are plot dimensions, defaulting to 900 by 240 pixels.
 // Zabbix may add room for labels and legends to the resulting PNG.
 type ChartRequest struct {
-	ItemIDs []string
-	GraphID string
+	ItemIDs []ItemID
+	GraphID GraphID
 	From    time.Time
 	To      time.Time
 	Width   int
@@ -27,11 +27,8 @@ type ChartRequest struct {
 // API token. A 200 status alone is not success: HTML, small error images and
 // invalid or oversized PNGs are rejected. It does not retry expired sessions.
 func (w *WebClient) Chart(ctx context.Context, request ChartRequest) ([]byte, error) {
-	hc, _, err := w.snapshot(ctx)
+	current, _, err := w.snapshot(ctx)
 	if err != nil {
-		return nil, err
-	}
-	if _, err := w.sessionID(hc); err != nil {
 		return nil, err
 	}
 	endpoint, err := w.chartURL(&request)
@@ -41,6 +38,23 @@ func (w *WebClient) Chart(ctx context.Context, request ChartRequest) ([]byte, er
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, requestError("web.chart", ErrorKindInvalidParams, err)
+	}
+	cookies := current.Jar.Cookies(req.URL)
+	id, err := webSessionID(cookies)
+	if err != nil {
+		return nil, err
+	}
+	if request.GraphID != "" {
+		if chartID, err := w.sessionID(current); err != nil || chartID != id {
+			return nil, WebErrorAuthenticationRequired
+		}
+	}
+	// Send exactly the cookies we checked. Concurrent chart responses must
+	// not replace the installed session or prevent its later revocation.
+	hc := *current
+	hc.Jar = nil
+	for _, cookie := range cookies {
+		req.AddCookie(cookie)
 	}
 	req.Header.Set("Accept", "image/png")
 	resp, err := hc.Do(req)
@@ -93,18 +107,18 @@ func (w *WebClient) chartURL(request *ChartRequest) (string, error) {
 	}
 	name := "chart.php"
 	if request.GraphID != "" {
-		if !metricIdentifier.MatchString(request.GraphID) {
+		if !metricIdentifier.MatchString(string(request.GraphID)) {
 			return "", WebErrorInvalidRequest
 		}
 		name = "chart2.php"
-		values.Set("graphid", request.GraphID)
+		values.Set("graphid", string(request.GraphID))
 		values.Set("profileIdx", "web.charts.filter")
 	} else {
 		for _, id := range request.ItemIDs {
-			if !metricIdentifier.MatchString(id) {
+			if !metricIdentifier.MatchString(string(id)) {
 				return "", WebErrorInvalidRequest
 			}
-			values.Add("itemids[]", id)
+			values.Add("itemids[]", string(id))
 		}
 		values.Set("batch", "1")
 		values.Set("profileIdx", "web.item.graph.filter")

@@ -5,8 +5,8 @@ import "errors"
 func (p EventAcknowledgeParams) validateResult(ids []string) error {
 	// PHP deduplicates the original strings before converting array keys to
 	// numbers. "001" and "1" therefore remain distinct requested entries.
-	seen := make(map[string]struct{}, len(p.EventIDs))
-	expected := make([]string, 0, len(p.EventIDs))
+	seen := make(map[EventID]struct{}, len(p.EventIDs))
+	expected := make([]EventID, 0, len(p.EventIDs))
 	for _, id := range p.EventIDs {
 		if _, ok := seen[id]; !ok {
 			expected = append(expected, id)

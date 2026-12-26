@@ -138,7 +138,7 @@ func TestHostGetDecodes(t *testing.T) {
 	})
 
 	hosts, err := c.Host().Get(context.Background(), HostGetParams{
-		Output: []string{"hostid", "host", "name", "status"},
+		Output: Fields("hostid", "host", "name", "status"),
 	})
 	if err != nil {
 		t.Fatalf("Host.Get: %v", err)
@@ -239,9 +239,9 @@ func TestEventAcknowledge(t *testing.T) {
 
 	message := "looking into it"
 	ids, err := c.Event().Acknowledge(context.Background(), EventAcknowledgeParams{
-		EventIDs: []string{"42"},
-		Action:   AckActionAcknowledge | AckActionAddMessage,
-		Message:  &message,
+		EventIDs:     []EventID{"42"},
+		Acknowledged: new(true),
+		Message:      &message,
 	})
 	if err != nil {
 		t.Fatalf("Acknowledge: %v", err)

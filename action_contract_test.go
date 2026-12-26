@@ -14,7 +14,7 @@ func TestActionOperationSelections(t *testing.T) {
   "update_operations":[{"opmessage":[]}]
  }]`
 	c := queryFixtureClient(t, "action.get", params, result)
-	rows, err := c.Action().Get(t.Context(), ActionGetParams{SelectOperations: "extend", SelectRecoveryOperations: "extend", SelectUpdateOperations: "extend"})
+	rows, err := c.Action().Get(t.Context(), ActionGetParams{SelectOperations: Extend(), SelectRecoveryOperations: Extend(), SelectUpdateOperations: Extend()})
 	if err != nil || len(rows) != 1 {
 		t.Fatal("action selection failed", err)
 	}
@@ -34,12 +34,12 @@ func TestActionOperationSelections(t *testing.T) {
 
 func TestDashboardFieldValues(t *testing.T) {
 	t.Parallel()
-	for _, raw := range []string{`"9007199254740993"`, `0`, `""`} {
+	for kind, raw := range map[WidgetFieldType]string{WidgetFieldTypeItem: `"9007199254740993"`, WidgetFieldTypeInt32: `0`, WidgetFieldTypeString: `""`} {
 		var field DashboardWidgetField
 		if err := json.Unmarshal([]byte(`{"value":`+raw+`}`), &field); err != nil {
 			t.Fatal(err)
 		}
-		input := WidgetFieldInput{Name: "itemid", Value: field.Value}
+		input := WidgetFieldInput{Type: kind, Name: "itemid", Value: field.Value}
 		if err := input.validate(); err != nil {
 			t.Fatal(err)
 		}

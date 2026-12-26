@@ -14,34 +14,34 @@ func (c *Client) TemplateDashboard() TemplateDashboardAPI {
 // / DashboardWidgetField defined in dashboard.go.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templatedashboard/object
 type TemplateDashboard struct {
-	DashboardID   string `json:"dashboardid,omitempty"`
-	TemplateID    string `json:"templateid,omitempty"`
-	Name          string `json:"name,omitempty"`
-	DisplayPeriod string `json:"display_period,omitempty"`
-	AutoStart     string `json:"auto_start,omitempty"`
-	UUID          string `json:"uuid,omitempty"`
+	DashboardID   TemplateDashboardID `json:"dashboardid,omitempty"`
+	TemplateID    TemplateID          `json:"templateid,omitempty"`
+	Name          string              `json:"name,omitempty"`
+	DisplayPeriod string              `json:"display_period,omitempty"`
+	AutoStart     string              `json:"auto_start,omitempty"`
+	UUID          string              `json:"uuid,omitempty"`
 
-	Pages []DashboardPage `json:"pages,omitempty"`
+	Pages []DashboardPage `json:"pages,omitzero"`
 }
 
 // TemplateDashboardGetParams are the parameters for templatedashboard.get.
 // TemplateDashboardGetParams queries the list form of templatedashboard.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
+// Use Fields or Extend for projections. RelationSelection also supports Count.
 type TemplateDashboardGetParams struct {
-	Output                 any            `json:"output,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	SortField              []string       `json:"sortfield,omitzero"`
-	SortOrder              []string       `json:"sortorder,omitzero"`
-	Limit                  int            `json:"limit,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	DashboardIDs           []string       `json:"dashboardids,omitzero"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-	SelectPages            any            `json:"selectPages,omitempty"`
+	Output                 Selection             `json:"output,omitzero"`
+	Filter                 Filter                `json:"filter,omitzero"`
+	Search                 Search                `json:"search,omitzero"`
+	SearchByAny            bool                  `json:"searchByAny,omitempty"`
+	SearchWildcardsEnabled bool                  `json:"searchWildcardsEnabled,omitempty"`
+	StartSearch            bool                  `json:"startSearch,omitempty"`
+	ExcludeSearch          bool                  `json:"excludeSearch,omitempty"`
+	SortField              []string              `json:"sortfield,omitzero"`
+	SortOrder              []string              `json:"sortorder,omitzero"`
+	Limit                  int                   `json:"limit,omitempty"`
+	Editable               bool                  `json:"editable,omitempty"`
+	DashboardIDs           []TemplateDashboardID `json:"dashboardids,omitzero"`
+	TemplateIDs            []TemplateID          `json:"templateids,omitzero"`
+	SelectPages            Selection             `json:"selectPages,omitzero"`
 }
 
 // Get retrieves template dashboards matching params.
@@ -50,40 +50,27 @@ func (s TemplateDashboardAPI) Get(ctx context.Context, params TemplateDashboardG
 	return getList[TemplateDashboard](ctx, s.client, "templatedashboard.get", params)
 }
 
-// TemplateDashboardCountParams contains the filters for templatedashboard.get counts.
-type TemplateDashboardCountParams struct {
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	DashboardIDs           []string       `json:"dashboardids,omitzero"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-}
-
 // Count returns the number of objects matching params.
 func (s TemplateDashboardAPI) Count(ctx context.Context, params TemplateDashboardCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "templatedashboard.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s TemplateDashboardAPI) GetMap(ctx context.Context, params TemplateDashboardGetParams) (map[string]TemplateDashboard, error) {
-	return getMap[TemplateDashboard](ctx, s.client, "templatedashboard.get", params)
+func (s TemplateDashboardAPI) GetMap(ctx context.Context, params TemplateDashboardGetParams) (map[TemplateDashboardID]TemplateDashboard, error) {
+	return getMap[TemplateDashboardID, TemplateDashboard](ctx, s.client, "templatedashboard.get", "dashboardid", params)
 }
 
 // Create creates template dashboards and returns the new dashboard ids.
-func (s TemplateDashboardAPI) Create(ctx context.Context, items ...TemplateDashboardCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "templatedashboard.create", "dashboardids", items)
+func (s TemplateDashboardAPI) Create(ctx context.Context, items ...TemplateDashboardCreateParams) (IDReceipt[TemplateDashboardID], error) {
+	return mutateIDs[TemplateDashboardID](ctx, s.client, "templatedashboard.create", "dashboardids", items)
 }
 
 // Update updates template dashboards and returns the affected dashboard ids.
-func (s TemplateDashboardAPI) Update(ctx context.Context, items ...TemplateDashboardUpdateParams) (IDReceipt, error) {
-	return updateIDs(ctx, s.client, "templatedashboard.update", "dashboardids", items)
+func (s TemplateDashboardAPI) Update(ctx context.Context, items ...TemplateDashboardUpdateParams) (IDReceipt[TemplateDashboardID], error) {
+	return updateIDs[TemplateDashboardID](ctx, s.client, "templatedashboard.update", "dashboardids", items)
 }
 
 // Delete deletes template dashboards by id and returns the deleted dashboard ids.
-func (s TemplateDashboardAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
+func (s TemplateDashboardAPI) Delete(ctx context.Context, ids ...TemplateDashboardID) (IDReceipt[TemplateDashboardID], error) {
 	return deleteIDs(ctx, s.client, "templatedashboard.delete", "dashboardids", ids)
 }

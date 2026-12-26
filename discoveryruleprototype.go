@@ -26,12 +26,12 @@ type DiscoveryRulePrototype struct {
 	Filter              SelectedObject[DiscoveryRuleFilter] `json:"filter,omitzero"`
 	LLDMacroPaths       []DiscoveryRuleLLDMacroPath         `json:"lld_macro_paths,omitzero"`
 	Preprocessing       []DiscoveryRulePreprocessing        `json:"preprocessing,omitzero"`
-	ItemID              string                              `json:"itemid,omitempty"`
-	RuleID              string                              `json:"ruleid,omitempty"`
+	ItemID              DiscoveryRulePrototypeID            `json:"itemid,omitempty"`
+	RuleID              DiscoveryRuleID                     `json:"ruleid,omitempty"`
 	Delay               string                              `json:"delay,omitempty"`
-	HostID              string                              `json:"hostid,omitempty"`
+	HostID              HostID                              `json:"hostid,omitempty"`
 	Flags               string                              `json:"flags,omitempty"`
-	InterfaceID         string                              `json:"interfaceid,omitempty"`
+	InterfaceID         HostInterfaceID                     `json:"interfaceid,omitempty"`
 	Key                 string                              `json:"key_,omitempty"`
 	Name                string                              `json:"name,omitempty"`
 	Type                string                              `json:"type,omitempty"`
@@ -49,7 +49,7 @@ type DiscoveryRulePrototype struct {
 	LifetimeType        string                              `json:"lifetime_type,omitempty"`
 	EnabledLifetime     string                              `json:"enabled_lifetime,omitempty"`
 	EnabledLifetimeType string                              `json:"enabled_lifetime_type,omitempty"`
-	MasterItemID        string                              `json:"master_itemid,omitempty"`
+	MasterItemID        ItemID                              `json:"master_itemid,omitempty"`
 	OutputFormat        string                              `json:"output_format,omitempty"`
 	Params              string                              `json:"params,omitempty"`
 	Parameters          []ItemHTTPField                     `json:"parameters,omitzero"`
@@ -68,7 +68,7 @@ type DiscoveryRulePrototype struct {
 	State               string                              `json:"state,omitempty"`
 	Status              string                              `json:"status,omitempty"`
 	StatusCodes         string                              `json:"status_codes,omitempty"`
-	TemplateID          string                              `json:"templateid,omitempty"`
+	TemplateID          DiscoveryRulePrototypeID            `json:"templateid,omitempty"`
 	Timeout             string                              `json:"timeout,omitempty"`
 	TrapperHosts        string                              `json:"trapper_hosts,omitempty"`
 	Username            string                              `json:"username,omitempty"`
@@ -88,10 +88,10 @@ type DiscoveryRulePrototypeCreateParams struct {
 	LLDMacroPaths       []LLDMacroPathInput           `json:"lld_macro_paths,omitzero"`
 	Preprocessing       []DiscoveryPreprocessingInput `json:"preprocessing,omitzero"`
 	Overrides           []LLDOverrideInput            `json:"overrides,omitzero"`
-	RuleID              string                        `json:"ruleid"`
+	RuleID              DiscoveryRuleID               `json:"ruleid"`
 	Delay               *string                       `json:"delay,omitempty"`
-	HostID              string                        `json:"hostid"`
-	InterfaceID         *string                       `json:"interfaceid,omitempty"`
+	HostID              HostID                        `json:"hostid"`
+	InterfaceID         *HostInterfaceID              `json:"interfaceid,omitempty"`
 	Key                 string                        `json:"key_"`
 	Name                string                        `json:"name"`
 	Type                int                           `json:"type"`
@@ -108,7 +108,7 @@ type DiscoveryRulePrototypeCreateParams struct {
 	LifetimeType        *int                          `json:"lifetime_type,omitempty"`
 	EnabledLifetime     *string                       `json:"enabled_lifetime,omitempty"`
 	EnabledLifetimeType *int                          `json:"enabled_lifetime_type,omitempty"`
-	MasterItemID        *string                       `json:"master_itemid,omitempty"`
+	MasterItemID        *ItemID                       `json:"master_itemid,omitempty"`
 	OutputFormat        *int                          `json:"output_format,omitempty"`
 	Params              *string                       `json:"params,omitempty"`
 	Parameters          []ItemHTTPFieldInput          `json:"parameters,omitzero"`
@@ -145,9 +145,9 @@ type DiscoveryRulePrototypeUpdateParams struct {
 	LLDMacroPaths       []LLDMacroPathInput           `json:"lld_macro_paths,omitzero"`
 	Preprocessing       []DiscoveryPreprocessingInput `json:"preprocessing,omitzero"`
 	Overrides           []LLDOverrideInput            `json:"overrides,omitzero"`
-	ItemID              string                        `json:"itemid"`
+	ItemID              DiscoveryRulePrototypeID      `json:"itemid"`
 	Delay               *string                       `json:"delay,omitempty"`
-	InterfaceID         *string                       `json:"interfaceid,omitempty"`
+	InterfaceID         *HostInterfaceID              `json:"interfaceid,omitempty"`
 	Key                 *string                       `json:"key_,omitempty"`
 	Name                *string                       `json:"name,omitempty"`
 	Type                *int                          `json:"type,omitempty"`
@@ -164,7 +164,7 @@ type DiscoveryRulePrototypeUpdateParams struct {
 	LifetimeType        *int                          `json:"lifetime_type,omitempty"`
 	EnabledLifetime     *string                       `json:"enabled_lifetime,omitempty"`
 	EnabledLifetimeType *int                          `json:"enabled_lifetime_type,omitempty"`
-	MasterItemID        *string                       `json:"master_itemid,omitempty"`
+	MasterItemID        *ItemID                       `json:"master_itemid,omitempty"`
 	OutputFormat        *int                          `json:"output_format,omitempty"`
 	Params              *string                       `json:"params,omitempty"`
 	Parameters          []ItemHTTPFieldInput          `json:"parameters,omitzero"`
@@ -196,64 +196,44 @@ type DiscoveryRulePrototypeUpdateParams struct {
 
 // DiscoveryRulePrototypeGetParams selects records for discoveryruleprototype.get.
 type DiscoveryRulePrototypeGetParams struct {
-	ItemIDs                       []string       `json:"itemids,omitzero"`
-	GroupIDs                      []string       `json:"groupids,omitzero"`
-	HostIDs                       []string       `json:"hostids,omitzero"`
-	Inherited                     *bool          `json:"inherited,omitempty"`
-	InterfaceIDs                  []string       `json:"interfaceids,omitzero"`
-	Monitored                     *bool          `json:"monitored,omitempty"`
-	Templated                     *bool          `json:"templated,omitempty"`
-	TemplateIDs                   []string       `json:"templateids,omitzero"`
-	SelectDiscoveryRule           any            `json:"selectDiscoveryRule,omitempty"`
-	SelectDiscoveryRulePrototype  any            `json:"selectDiscoveryRulePrototype,omitempty"`
-	SelectDiscoveryRulePrototypes any            `json:"selectDiscoveryRulePrototypes,omitempty"`
-	SelectFilter                  any            `json:"selectFilter,omitempty"`
-	SelectGraphs                  any            `json:"selectGraphs,omitempty"`
-	SelectHostPrototypes          any            `json:"selectHostPrototypes,omitempty"`
-	SelectHosts                   any            `json:"selectHosts,omitempty"`
-	SelectItems                   any            `json:"selectItems,omitempty"`
-	SelectTriggers                any            `json:"selectTriggers,omitempty"`
-	SelectLLDMacroPaths           any            `json:"selectLLDMacroPaths,omitempty"`
-	SelectPreprocessing           any            `json:"selectPreprocessing,omitempty"`
-	SelectOverrides               any            `json:"selectOverrides,omitempty"`
-	Filter                        map[string]any `json:"filter,omitzero"`
-	LimitSelects                  *int           `json:"limitSelects,omitempty"`
-	SortField                     []string       `json:"sortfield,omitzero"`
-	Editable                      *bool          `json:"editable,omitempty"`
-	ExcludeSearch                 *bool          `json:"excludeSearch,omitempty"`
-	Limit                         int            `json:"limit,omitempty"`
-	Output                        any            `json:"output,omitempty"`
-	Search                        map[string]any `json:"search,omitzero"`
-	SearchByAny                   *bool          `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled        *bool          `json:"searchWildcardsEnabled,omitempty"`
-	SortOrder                     []string       `json:"sortorder,omitzero"`
-	StartSearch                   *bool          `json:"startSearch,omitempty"`
-	DiscoveryIDs                  []string       `json:"discoveryids,omitzero"`
+	ItemIDs                       []DiscoveryRulePrototypeID `json:"itemids,omitzero"`
+	GroupIDs                      []HostGroupID              `json:"groupids,omitzero"`
+	HostIDs                       []HostID                   `json:"hostids,omitzero"`
+	Inherited                     *bool                      `json:"inherited,omitempty"`
+	InterfaceIDs                  []HostInterfaceID          `json:"interfaceids,omitzero"`
+	Monitored                     *bool                      `json:"monitored,omitempty"`
+	Templated                     *bool                      `json:"templated,omitempty"`
+	TemplateIDs                   []TemplateID               `json:"templateids,omitzero"`
+	SelectDiscoveryRule           Selection                  `json:"selectDiscoveryRule,omitzero"`
+	SelectDiscoveryRulePrototype  Selection                  `json:"selectDiscoveryRulePrototype,omitzero"`
+	SelectDiscoveryRulePrototypes RelationSelection          `json:"selectDiscoveryRulePrototypes,omitempty"`
+	SelectFilter                  Selection                  `json:"selectFilter,omitzero"`
+	SelectGraphs                  RelationSelection          `json:"selectGraphs,omitempty"`
+	SelectHostPrototypes          RelationSelection          `json:"selectHostPrototypes,omitempty"`
+	SelectHosts                   Selection                  `json:"selectHosts,omitzero"`
+	SelectItems                   RelationSelection          `json:"selectItems,omitempty"`
+	SelectTriggers                RelationSelection          `json:"selectTriggers,omitempty"`
+	SelectLLDMacroPaths           Selection                  `json:"selectLLDMacroPaths,omitzero"`
+	SelectPreprocessing           Selection                  `json:"selectPreprocessing,omitzero"`
+	SelectOverrides               Selection                  `json:"selectOverrides,omitzero"`
+	Filter                        Filter                     `json:"filter,omitzero"`
+	LimitSelects                  *int                       `json:"limitSelects,omitempty"`
+	SortField                     []string                   `json:"sortfield,omitzero"`
+	Editable                      *bool                      `json:"editable,omitempty"`
+	ExcludeSearch                 *bool                      `json:"excludeSearch,omitempty"`
+	Limit                         int                        `json:"limit,omitempty"`
+	Output                        Selection                  `json:"output,omitzero"`
+	Search                        Search                     `json:"search,omitzero"`
+	SearchByAny                   *bool                      `json:"searchByAny,omitempty"`
+	SearchWildcardsEnabled        *bool                      `json:"searchWildcardsEnabled,omitempty"`
+	SortOrder                     []string                   `json:"sortorder,omitzero"`
+	StartSearch                   *bool                      `json:"startSearch,omitempty"`
+	DiscoveryIDs                  []DiscoveryRuleID          `json:"discoveryids,omitzero"`
 }
 
 // Get queries discoveryruleprototype.get.
 func (s DiscoveryRulePrototypeAPI) Get(ctx context.Context, params DiscoveryRulePrototypeGetParams) ([]DiscoveryRulePrototype, error) {
 	return getList[DiscoveryRulePrototype](ctx, s.client, "discoveryruleprototype.get", params)
-}
-
-// DiscoveryRulePrototypeCountParams selects records for discoveryruleprototype.get.
-type DiscoveryRulePrototypeCountParams struct {
-	ItemIDs                []string       `json:"itemids,omitzero"`
-	GroupIDs               []string       `json:"groupids,omitzero"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	Inherited              *bool          `json:"inherited,omitempty"`
-	InterfaceIDs           []string       `json:"interfaceids,omitzero"`
-	Monitored              *bool          `json:"monitored,omitempty"`
-	Templated              *bool          `json:"templated,omitempty"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Editable               *bool          `json:"editable,omitempty"`
-	ExcludeSearch          *bool          `json:"excludeSearch,omitempty"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            *bool          `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled *bool          `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            *bool          `json:"startSearch,omitempty"`
-	DiscoveryIDs           []string       `json:"discoveryids,omitzero"`
 }
 
 // Count queries discoveryruleprototype.get.
@@ -262,8 +242,8 @@ func (s DiscoveryRulePrototypeAPI) Count(ctx context.Context, params DiscoveryRu
 }
 
 // GetMap returns records keyed by their IDs.
-func (s DiscoveryRulePrototypeAPI) GetMap(ctx context.Context, params DiscoveryRulePrototypeGetParams) (map[string]DiscoveryRulePrototype, error) {
-	return getMap[DiscoveryRulePrototype](ctx, s.client, "discoveryruleprototype.get", params)
+func (s DiscoveryRulePrototypeAPI) GetMap(ctx context.Context, params DiscoveryRulePrototypeGetParams) (map[DiscoveryRulePrototypeID]DiscoveryRulePrototype, error) {
+	return getMap[DiscoveryRulePrototypeID, DiscoveryRulePrototype](ctx, s.client, "discoveryruleprototype.get", "itemid", params)
 }
 
 func (p DiscoveryRulePrototypeCreateParams) validate() error {
@@ -276,27 +256,59 @@ func (p DiscoveryRulePrototypeCreateParams) validate() error {
 	if err := requireWriteID(p.HostID, "hostid"); err != nil {
 		return err
 	}
-	return requireWriteID(p.RuleID, "ruleid")
+	if err := requireWriteID(p.RuleID, "ruleid"); err != nil {
+		return err
+	}
+	if err := optionalCollectionID(p.InterfaceID, "interfaceid"); err != nil {
+		return err
+	}
+	if err := optionalCollectionID(p.MasterItemID, "master_itemid"); err != nil {
+		return err
+	}
+	httpFields := agentHTTP{
+		kind: &p.Type, url: p.URL, delay: p.Delay, postType: p.PostType, posts: p.Posts,
+		method: p.RequestMethod, retrieve: p.RetrieveMode, headers: p.Headers, query: p.QueryFields, parameters: p.Parameters,
+	}
+	if err := httpFields.validate(true); err != nil {
+		return err
+	}
+	return validateLLDRule(p.Filter, p.LLDMacroPaths, p.Preprocessing, p.Overrides)
 }
 func (p DiscoveryRulePrototypeUpdateParams) validate() error {
 	if p.Discover != nil && *p.Discover != 0 && *p.Discover != 1 {
 		return ValidationError("discover must be 0 or 1")
 	}
-	return requireWriteID(p.ItemID, "itemid")
+	if err := requireWriteID(p.ItemID, "itemid"); err != nil {
+		return err
+	}
+	if err := optionalCollectionID(p.InterfaceID, "interfaceid"); err != nil {
+		return err
+	}
+	if err := optionalCollectionID(p.MasterItemID, "master_itemid"); err != nil {
+		return err
+	}
+	httpFields := agentHTTP{
+		kind: p.Type, url: p.URL, delay: p.Delay, postType: p.PostType, posts: p.Posts,
+		method: p.RequestMethod, retrieve: p.RetrieveMode, headers: p.Headers, query: p.QueryFields, parameters: p.Parameters,
+	}
+	if err := httpFields.validate(false); err != nil {
+		return err
+	}
+	return validateLLDRule(p.Filter, p.LLDMacroPaths, p.Preprocessing, p.Overrides)
 }
-func (p DiscoveryRulePrototypeUpdateParams) writeID() string { return p.ItemID }
+func (p DiscoveryRulePrototypeUpdateParams) writeID() DiscoveryRulePrototypeID { return p.ItemID }
 
 // Create invokes discoveryruleprototype.create.
-func (s DiscoveryRulePrototypeAPI) Create(ctx context.Context, params ...DiscoveryRulePrototypeCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "discoveryruleprototype.create", "itemids", params)
+func (s DiscoveryRulePrototypeAPI) Create(ctx context.Context, params ...DiscoveryRulePrototypeCreateParams) (IDReceipt[DiscoveryRulePrototypeID], error) {
+	return mutateIDs[DiscoveryRulePrototypeID](ctx, s.client, "discoveryruleprototype.create", "itemids", params)
 }
 
 // Update invokes discoveryruleprototype.update.
-func (s DiscoveryRulePrototypeAPI) Update(ctx context.Context, params ...DiscoveryRulePrototypeUpdateParams) (IDReceipt, error) {
-	return updateIDs(ctx, s.client, "discoveryruleprototype.update", "itemids", params)
+func (s DiscoveryRulePrototypeAPI) Update(ctx context.Context, params ...DiscoveryRulePrototypeUpdateParams) (IDReceipt[DiscoveryRulePrototypeID], error) {
+	return updateIDs[DiscoveryRulePrototypeID](ctx, s.client, "discoveryruleprototype.update", "itemids", params)
 }
 
 // Delete invokes discoveryruleprototype.delete.
-func (s DiscoveryRulePrototypeAPI) Delete(ctx context.Context, params ...string) (IDReceipt, error) {
+func (s DiscoveryRulePrototypeAPI) Delete(ctx context.Context, params ...DiscoveryRulePrototypeID) (IDReceipt[DiscoveryRulePrototypeID], error) {
 	return deleteIDs(ctx, s.client, "discoveryruleprototype.delete", "ruleids", params)
 }

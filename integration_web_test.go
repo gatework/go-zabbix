@@ -53,7 +53,7 @@ func TestIntegrationWebCharts(t *testing.T) {
 		}
 	})
 	for _, request := range []ChartRequest{
-		{ItemIDs: []string{itemID}, From: till.Add(-time.Hour), To: till},
+		{ItemIDs: []ItemID{itemID}, From: till.Add(-time.Hour), To: till},
 		{GraphID: graphID, From: till.Add(-time.Hour), To: till},
 	} {
 		data, err := webClient.Chart(ctx, request)
@@ -66,13 +66,13 @@ func TestIntegrationWebCharts(t *testing.T) {
 	}
 	integrationCheck(t, webClient.Logout(ctx))
 	loggedOut = true
-	_, err = webClient.Chart(ctx, ChartRequest{ItemIDs: []string{itemID}, From: till.Add(-time.Hour), To: till})
+	_, err = webClient.Chart(ctx, ChartRequest{ItemIDs: []ItemID{itemID}, From: till.Add(-time.Hour), To: till})
 	if !errors.Is(err, WebErrorAuthenticationRequired) {
 		t.Fatalf("logged-out chart = %v", err)
 	}
 }
 
-func integrationTrafficSample(t *testing.T, client *Client, ctx context.Context, hostID, itemID string, till time.Time) {
+func integrationTrafficSample(t *testing.T, client *Client, ctx context.Context, hostID HostID, itemID ItemID, till time.Time) {
 	t.Helper()
 	poll, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
@@ -81,7 +81,7 @@ func integrationTrafficSample(t *testing.T, client *Client, ctx context.Context,
 	pushed := false
 	for {
 		if !pushed {
-			rows, err := client.History().Push(poll, HistoryPushParams{ItemID: itemID, Clock: new(till.Add(-time.Minute).Unix()), Value: json.RawMessage("12345")})
+			rows, err := client.History().Push(poll, HistoryPushParams{Target: ByItemID(itemID), Clock: new(till.Add(-time.Minute).Unix()), Value: json.RawMessage("12345")})
 			integrationCheck(t, err)
 			pushed = rows[0].Error == ""
 		}

@@ -62,14 +62,14 @@ func (r DiagnosticRequest) validate() error {
 
 // RefreshProxyRequest requests configuration reloads for distinct proxies.
 type RefreshProxyRequest struct {
-	ProxyIDs []string `json:"proxyids"`
+	ProxyIDs []ProxyID `json:"proxyids"`
 }
 
 func (RefreshProxyRequest) taskRequest() {}
 
 // CheckNowRequest executes an item or discovery rule immediately.
 type CheckNowRequest struct {
-	ItemID string `json:"itemid"`
+	ItemID ItemID `json:"itemid"`
 }
 
 func (CheckNowRequest) taskRequest() {}
@@ -79,7 +79,7 @@ func (CheckNowRequest) taskRequest() {}
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/task/create
 type TaskCreateParams struct {
 	Request TaskRequest `json:"request"`
-	ProxyID *string     `json:"proxyid,omitempty"`
+	ProxyID *ProxyID    `json:"proxyid,omitempty"`
 }
 
 // MarshalJSON includes the matching Zabbix task discriminator.
@@ -91,7 +91,7 @@ func (p TaskCreateParams) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Type    int         `json:"type"`
 		Request TaskRequest `json:"request"`
-		ProxyID *string     `json:"proxyid,omitempty"`
+		ProxyID *ProxyID    `json:"proxyid,omitempty"`
 	}{kind, p.Request, p.ProxyID})
 }
 

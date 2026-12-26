@@ -17,8 +17,8 @@ type HTTPTest struct {
 	Hosts          []Host                 `json:"hosts,omitzero"`
 	Tags           []Tag                  `json:"tags,omitzero"`
 	InheritedTags  []InheritedTag         `json:"inheritedTags,omitzero"`
-	HTTPTestID     string                 `json:"httptestid,omitempty"`
-	HostID         string                 `json:"hostid,omitempty"`
+	HTTPTestID     HTTPTestID             `json:"httptestid,omitempty"`
+	HostID         HostID                 `json:"hostid,omitempty"`
 	Name           string                 `json:"name,omitempty"`
 	Agent          string                 `json:"agent,omitempty"`
 	Authentication string                 `json:"authentication,omitempty"`
@@ -32,7 +32,7 @@ type HTTPTest struct {
 	SSLKeyFile     string                 `json:"ssl_key_file,omitempty"`
 	SSLKeyPassword string                 `json:"ssl_key_password,omitempty"`
 	Status         string                 `json:"status,omitempty"`
-	TemplateID     string                 `json:"templateid,omitempty"`
+	TemplateID     TemplateID             `json:"templateid,omitempty"`
 	Variables      []ItemHTTPField        `json:"variables,omitzero"`
 	VerifyHost     string                 `json:"verify_host,omitempty"`
 	VerifyPeer     string                 `json:"verify_peer,omitempty"`
@@ -41,7 +41,7 @@ type HTTPTest struct {
 
 // HTTPTestStep describes the HTTPTestStep object.
 type HTTPTestStep struct {
-	HTTPStepID      string          `json:"httpstepid,omitempty"`
+	HTTPStepID      HTTPStepID      `json:"httpstepid,omitempty"`
 	Name            string          `json:"name,omitempty"`
 	No              string          `json:"no,omitempty"`
 	URL             string          `json:"url,omitempty"`
@@ -58,7 +58,7 @@ type HTTPTestStep struct {
 
 // HTTPTestStepInput describes the HTTPTestStepInput object.
 type HTTPTestStepInput struct {
-	HTTPStepID      *string              `json:"httpstepid,omitempty"`
+	HTTPStepID      *HTTPStepID          `json:"httpstepid,omitempty"`
 	Name            *string              `json:"name,omitempty"`
 	No              *int                 `json:"no,omitempty"`
 	URL             *string              `json:"url,omitempty"`
@@ -77,7 +77,7 @@ type HTTPTestStepInput struct {
 type HTTPTestCreateParams struct {
 	Steps          []HTTPTestStepInput  `json:"steps,omitzero"`
 	Tags           []TagInput           `json:"tags,omitzero"`
-	HostID         string               `json:"hostid"`
+	HostID         HostID               `json:"hostid"`
 	Name           string               `json:"name"`
 	Agent          *string              `json:"agent,omitempty"`
 	Authentication *int                 `json:"authentication,omitempty"`
@@ -101,7 +101,7 @@ type HTTPTestCreateParams struct {
 type HTTPTestUpdateParams struct {
 	Steps          []HTTPTestStepInput  `json:"steps,omitzero"`
 	Tags           []TagInput           `json:"tags,omitzero"`
-	HTTPTestID     string               `json:"httptestid"`
+	HTTPTestID     HTTPTestID           `json:"httptestid"`
 	Name           *string              `json:"name,omitempty"`
 	Agent          *string              `json:"agent,omitempty"`
 	Authentication *int                 `json:"authentication,omitempty"`
@@ -123,61 +123,38 @@ type HTTPTestUpdateParams struct {
 
 // HTTPTestGetParams selects records for httptest.get.
 type HTTPTestGetParams struct {
-	GroupIDs               []string       `json:"groupids,omitzero"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	HTTPTestIDs            []string       `json:"httptestids,omitzero"`
-	Inherited              *bool          `json:"inherited,omitempty"`
-	Monitored              *bool          `json:"monitored,omitempty"`
-	Templated              *bool          `json:"templated,omitempty"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-	ExpandName             *bool          `json:"expandName,omitempty"`
-	ExpandStepName         *bool          `json:"expandStepName,omitempty"`
-	EvalType               *int           `json:"evaltype,omitempty"`
-	Tags                   []TagFilter    `json:"tags,omitzero"`
-	SelectHosts            any            `json:"selectHosts,omitempty"`
-	SelectSteps            any            `json:"selectSteps,omitempty"`
-	SelectTags             any            `json:"selectTags,omitempty"`
-	SortField              []string       `json:"sortfield,omitzero"`
-	Editable               *bool          `json:"editable,omitempty"`
-	ExcludeSearch          *bool          `json:"excludeSearch,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Limit                  int            `json:"limit,omitempty"`
-	Output                 any            `json:"output,omitempty"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            *bool          `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled *bool          `json:"searchWildcardsEnabled,omitempty"`
-	SortOrder              []string       `json:"sortorder,omitzero"`
-	StartSearch            *bool          `json:"startSearch,omitempty"`
-	InheritedTags          *bool          `json:"inheritedTags,omitempty"`
-	SelectInheritedTags    any            `json:"selectInheritedTags,omitempty"`
+	GroupIDs               []HostGroupID     `json:"groupids,omitzero"`
+	HostIDs                []HostID          `json:"hostids,omitzero"`
+	HTTPTestIDs            []HTTPTestID      `json:"httptestids,omitzero"`
+	Inherited              *bool             `json:"inherited,omitempty"`
+	Monitored              *bool             `json:"monitored,omitempty"`
+	Templated              *bool             `json:"templated,omitempty"`
+	TemplateIDs            []TemplateID      `json:"templateids,omitzero"`
+	ExpandName             *bool             `json:"expandName,omitempty"`
+	ExpandStepName         *bool             `json:"expandStepName,omitempty"`
+	EvalType               *int              `json:"evaltype,omitempty"`
+	Tags                   []TagFilter       `json:"tags,omitzero"`
+	SelectHosts            Selection         `json:"selectHosts,omitzero"`
+	SelectSteps            RelationSelection `json:"selectSteps,omitempty"`
+	SelectTags             Selection         `json:"selectTags,omitzero"`
+	SortField              []string          `json:"sortfield,omitzero"`
+	Editable               *bool             `json:"editable,omitempty"`
+	ExcludeSearch          *bool             `json:"excludeSearch,omitempty"`
+	Filter                 Filter            `json:"filter,omitzero"`
+	Limit                  int               `json:"limit,omitempty"`
+	Output                 Selection         `json:"output,omitzero"`
+	Search                 Search            `json:"search,omitzero"`
+	SearchByAny            *bool             `json:"searchByAny,omitempty"`
+	SearchWildcardsEnabled *bool             `json:"searchWildcardsEnabled,omitempty"`
+	SortOrder              []string          `json:"sortorder,omitzero"`
+	StartSearch            *bool             `json:"startSearch,omitempty"`
+	InheritedTags          *bool             `json:"inheritedTags,omitempty"`
+	SelectInheritedTags    Selection         `json:"selectInheritedTags,omitzero"`
 }
 
 // Get queries httptest.get.
 func (s HTTPTestAPI) Get(ctx context.Context, params HTTPTestGetParams) ([]HTTPTest, error) {
 	return getList[HTTPTest](ctx, s.client, "httptest.get", params)
-}
-
-// HTTPTestCountParams selects records for httptest.get.
-type HTTPTestCountParams struct {
-	GroupIDs               []string       `json:"groupids,omitzero"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	HTTPTestIDs            []string       `json:"httptestids,omitzero"`
-	Inherited              *bool          `json:"inherited,omitempty"`
-	Monitored              *bool          `json:"monitored,omitempty"`
-	Templated              *bool          `json:"templated,omitempty"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-	ExpandName             *bool          `json:"expandName,omitempty"`
-	ExpandStepName         *bool          `json:"expandStepName,omitempty"`
-	EvalType               *int           `json:"evaltype,omitempty"`
-	Tags                   []TagFilter    `json:"tags,omitzero"`
-	Editable               *bool          `json:"editable,omitempty"`
-	ExcludeSearch          *bool          `json:"excludeSearch,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            *bool          `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled *bool          `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            *bool          `json:"startSearch,omitempty"`
-	InheritedTags          *bool          `json:"inheritedTags,omitempty"`
 }
 
 // Count queries httptest.get.
@@ -186,30 +163,38 @@ func (s HTTPTestAPI) Count(ctx context.Context, params HTTPTestCountParams) (uin
 }
 
 // GetMap returns records keyed by their IDs.
-func (s HTTPTestAPI) GetMap(ctx context.Context, params HTTPTestGetParams) (map[string]HTTPTest, error) {
-	return getMap[HTTPTest](ctx, s.client, "httptest.get", params)
+func (s HTTPTestAPI) GetMap(ctx context.Context, params HTTPTestGetParams) (map[HTTPTestID]HTTPTest, error) {
+	return getMap[HTTPTestID, HTTPTest](ctx, s.client, "httptest.get", "httptestid", params)
 }
 
 func (p HTTPTestCreateParams) validate() error {
 	if p.Name == "" || len(p.Steps) == 0 {
 		return ValidationError("scenario name and steps are required")
 	}
-	return requireWriteID(p.HostID, "hostid")
+	if err := requireWriteID(p.HostID, "hostid"); err != nil {
+		return err
+	}
+	return validateScenario(p.Steps, p.Tags, p.Headers, p.Variables, true)
 }
-func (p HTTPTestUpdateParams) validate() error { return requireWriteID(p.HTTPTestID, "httptestid") }
-func (p HTTPTestUpdateParams) writeID() string { return p.HTTPTestID }
+func (p HTTPTestUpdateParams) validate() error {
+	if err := requireWriteID(p.HTTPTestID, "httptestid"); err != nil {
+		return err
+	}
+	return validateScenario(p.Steps, p.Tags, p.Headers, p.Variables, false)
+}
+func (p HTTPTestUpdateParams) writeID() HTTPTestID { return p.HTTPTestID }
 
 // Create invokes httptest.create.
-func (s HTTPTestAPI) Create(ctx context.Context, params ...HTTPTestCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "httptest.create", "httptestids", params)
+func (s HTTPTestAPI) Create(ctx context.Context, params ...HTTPTestCreateParams) (IDReceipt[HTTPTestID], error) {
+	return mutateIDs[HTTPTestID](ctx, s.client, "httptest.create", "httptestids", params)
 }
 
 // Update invokes httptest.update.
-func (s HTTPTestAPI) Update(ctx context.Context, params ...HTTPTestUpdateParams) (IDReceipt, error) {
-	return updateIDs(ctx, s.client, "httptest.update", "httptestids", params)
+func (s HTTPTestAPI) Update(ctx context.Context, params ...HTTPTestUpdateParams) (IDReceipt[HTTPTestID], error) {
+	return updateIDs[HTTPTestID](ctx, s.client, "httptest.update", "httptestids", params)
 }
 
 // Delete invokes httptest.delete.
-func (s HTTPTestAPI) Delete(ctx context.Context, params ...string) (IDReceipt, error) {
+func (s HTTPTestAPI) Delete(ctx context.Context, params ...HTTPTestID) (IDReceipt[HTTPTestID], error) {
 	return deleteIDs(ctx, s.client, "httptest.delete", "httptestids", params)
 }

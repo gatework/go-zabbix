@@ -11,39 +11,38 @@ func checkLinks[T writeParams](items []T) error {
 	return nil
 }
 
-func checkLinkIDs(groups ...[]string) error {
-	for _, ids := range groups {
-		if len(ids) != 0 {
-			if err := checkIDs(ids); err != nil {
-				return err
-			}
-		}
+func checkLinkIDs[I ~string](ids []I) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	if err := checkIDs(ids); err != nil {
+		return ValidationError("invalid linked object id")
 	}
 	return nil
 }
 
 // Mass operations return the targeted hosts, templates or groups. Their
 // cardinality is unrelated to the number of changed links.
-func massIDs(ctx context.Context, client *Client, method, key string, p any, expected []string, checks ...error) (IDReceipt, error) {
+func massIDs[I ~string](ctx context.Context, client *Client, method, key string, p any, expected []I, checks ...error) (IDReceipt[I], error) {
 	for _, err := range checks {
 		if err != nil {
-			return IDReceipt{}, requestError(method, ErrorKindInvalidParams, err)
+			return IDReceipt[I]{}, requestError(method, ErrorKindInvalidParams, err)
 		}
 	}
 	if err := checkIDs(expected); err != nil {
-		return IDReceipt{}, requestError(method, ErrorKindInvalidParams, err)
+		return IDReceipt[I]{}, requestError(method, ErrorKindInvalidParams, err)
 	}
 	if err := uniqueIDs(expected); err != nil {
-		return IDReceipt{}, requestError(method, ErrorKindInvalidParams, err)
+		return IDReceipt[I]{}, requestError(method, ErrorKindInvalidParams, err)
 	}
 	ids, err := mutationIDs(ctx, client, method, key, p, false)
 	if err != nil {
-		return IDReceipt{}, err
+		return IDReceipt[I]{}, err
 	}
 	if err := correspondingIDs(ids, expected); err != nil {
-		return IDReceipt{}, requestError(method, ErrorKindProtocol, err)
+		return IDReceipt[I]{}, requestError(method, ErrorKindProtocol, err)
 	}
-	return IDReceipt{ids}, nil
+	return IDReceipt[I]{ids}, nil
 }
 
 // HostMassAddParams specifies the targets and links for host.massadd.
@@ -56,8 +55,8 @@ type HostMassAddParams struct {
 }
 
 // MassAdd invokes host.massadd.
-func (s HostAPI) MassAdd(ctx context.Context, p HostMassAddParams) (IDReceipt, error) {
-	ids := make([]string, len(p.Hosts))
+func (s HostAPI) MassAdd(ctx context.Context, p HostMassAddParams) (IDReceipt[HostID], error) {
+	ids := make([]HostID, len(p.Hosts))
 	for i, ref := range p.Hosts {
 		ids[i] = ref.HostID
 	}
@@ -67,19 +66,19 @@ func (s HostAPI) MassAdd(ctx context.Context, p HostMassAddParams) (IDReceipt, e
 
 // HostMassRemoveParams specifies the targets and links for host.massremove.
 type HostMassRemoveParams struct {
-	HostIDs          []string                  `json:"hostids"`
-	GroupIDs         []string                  `json:"groupids,omitzero"`
+	HostIDs          []HostID                  `json:"hostids"`
+	GroupIDs         []HostGroupID             `json:"groupids,omitzero"`
 	Interfaces       []HostInterfaceMatchInput `json:"interfaces,omitzero"`
 	Macros           []string                  `json:"macros,omitzero"`
-	TemplateIDs      []string                  `json:"templateids,omitzero"`
-	TemplateIDsClear []string                  `json:"templateids_clear,omitzero"`
+	TemplateIDs      []TemplateID              `json:"templateids,omitzero"`
+	TemplateIDsClear []TemplateID              `json:"templateids_clear,omitzero"`
 }
 
 // MassRemove invokes host.massremove.
-func (s HostAPI) MassRemove(ctx context.Context, p HostMassRemoveParams) (IDReceipt, error) {
+func (s HostAPI) MassRemove(ctx context.Context, p HostMassRemoveParams) (IDReceipt[HostID], error) {
 	ids := p.HostIDs
 	return massIDs(ctx, s.client, "host.massremove", "hostids", p, ids,
-		checkLinks(p.Interfaces), checkLinkIDs(p.GroupIDs, p.TemplateIDs, p.TemplateIDsClear))
+		checkLinks(p.Interfaces), checkLinkIDs(p.GroupIDs), checkLinkIDs(p.TemplateIDs), checkLinkIDs(p.TemplateIDsClear))
 }
 
 // HostMassUpdateParams specifies the targets and links for host.massupdate.
@@ -89,9 +88,7 @@ type HostMassUpdateParams struct {
 	Description    *string              `json:"description,omitempty"`
 	Status         *int                 `json:"status,omitempty"`
 	InventoryMode  *int                 `json:"inventory_mode,omitempty"`
-	MonitoredBy    *MonitoredBy         `json:"monitored_by,omitempty"`
-	ProxyID        *string              `json:"proxyid,omitempty"`
-	ProxyGroupID   *string              `json:"proxy_groupid,omitempty"`
+	Monitoring     HostMonitoringInput  `json:"-"`
 	TLSConnect     *int                 `json:"tls_connect,omitempty"`
 	TLSAccept      *int                 `json:"tls_accept,omitempty"`
 	TLSIssuer      *string              `json:"tls_issuer,omitempty"`
@@ -112,12 +109,12 @@ type HostMassUpdateParams struct {
 }
 
 // MassUpdate invokes host.massupdate (7.4 only).
-func (s HostAPI) MassUpdate(ctx context.Context, p HostMassUpdateParams) (IDReceipt, error) {
-	ids := make([]string, len(p.Hosts))
+func (s HostAPI) MassUpdate(ctx context.Context, p HostMassUpdateParams) (IDReceipt[HostID], error) {
+	ids := make([]HostID, len(p.Hosts))
 	for i, ref := range p.Hosts {
 		ids[i] = ref.HostID
 	}
-	return massIDs(ctx, s.client, "host.massupdate", "hostids", p, ids,
+	return massIDs(ctx, s.client, "host.massupdate", "hostids", p, ids, p.Monitoring.validate(false),
 		checkLinks(p.Groups), checkLinks(p.Interfaces), checkLinks(p.Macros), checkLinks(p.Templates), checkLinks(p.TemplatesClear))
 }
 
@@ -128,8 +125,8 @@ type HostGroupMassAddParams struct {
 }
 
 // MassAdd invokes hostgroup.massadd.
-func (s HostGroupAPI) MassAdd(ctx context.Context, p HostGroupMassAddParams) (IDReceipt, error) {
-	ids := make([]string, len(p.Groups))
+func (s HostGroupAPI) MassAdd(ctx context.Context, p HostGroupMassAddParams) (IDReceipt[HostGroupID], error) {
+	ids := make([]HostGroupID, len(p.Groups))
 	for i, ref := range p.Groups {
 		ids[i] = ref.GroupID
 	}
@@ -139,12 +136,12 @@ func (s HostGroupAPI) MassAdd(ctx context.Context, p HostGroupMassAddParams) (ID
 
 // HostGroupMassRemoveParams specifies the targets and links for hostgroup.massremove.
 type HostGroupMassRemoveParams struct {
-	GroupIDs []string `json:"groupids"`
-	HostIDs  []string `json:"hostids,omitzero"`
+	GroupIDs []HostGroupID `json:"groupids"`
+	HostIDs  []HostID      `json:"hostids,omitzero"`
 }
 
 // MassRemove invokes hostgroup.massremove.
-func (s HostGroupAPI) MassRemove(ctx context.Context, p HostGroupMassRemoveParams) (IDReceipt, error) {
+func (s HostGroupAPI) MassRemove(ctx context.Context, p HostGroupMassRemoveParams) (IDReceipt[HostGroupID], error) {
 	ids := p.GroupIDs
 	return massIDs(ctx, s.client, "hostgroup.massremove", "groupids", p, ids,
 		checkLinkIDs(p.HostIDs))
@@ -157,8 +154,8 @@ type HostGroupMassUpdateParams struct {
 }
 
 // MassUpdate invokes hostgroup.massupdate (7.4 only).
-func (s HostGroupAPI) MassUpdate(ctx context.Context, p HostGroupMassUpdateParams) (IDReceipt, error) {
-	ids := make([]string, len(p.Groups))
+func (s HostGroupAPI) MassUpdate(ctx context.Context, p HostGroupMassUpdateParams) (IDReceipt[HostGroupID], error) {
+	ids := make([]HostGroupID, len(p.Groups))
 	for i, ref := range p.Groups {
 		ids[i] = ref.GroupID
 	}
@@ -174,8 +171,8 @@ type HostGroupPropagateParams struct {
 }
 
 // Propagate invokes hostgroup.propagate.
-func (s HostGroupAPI) Propagate(ctx context.Context, p HostGroupPropagateParams) (IDReceipt, error) {
-	ids := make([]string, len(p.Groups))
+func (s HostGroupAPI) Propagate(ctx context.Context, p HostGroupPropagateParams) (IDReceipt[HostGroupID], error) {
+	ids := make([]HostGroupID, len(p.Groups))
 	for i, ref := range p.Groups {
 		ids[i] = ref.GroupID
 	}
@@ -191,8 +188,8 @@ type TemplateMassAddParams struct {
 }
 
 // MassAdd invokes template.massadd.
-func (s TemplateAPI) MassAdd(ctx context.Context, p TemplateMassAddParams) (IDReceipt, error) {
-	ids := make([]string, len(p.Templates))
+func (s TemplateAPI) MassAdd(ctx context.Context, p TemplateMassAddParams) (IDReceipt[TemplateID], error) {
+	ids := make([]TemplateID, len(p.Templates))
 	for i, ref := range p.Templates {
 		ids[i] = ref.TemplateID
 	}
@@ -202,18 +199,18 @@ func (s TemplateAPI) MassAdd(ctx context.Context, p TemplateMassAddParams) (IDRe
 
 // TemplateMassRemoveParams specifies the targets and links for template.massremove.
 type TemplateMassRemoveParams struct {
-	TemplateIDs      []string `json:"templateids"`
-	GroupIDs         []string `json:"groupids,omitzero"`
-	Macros           []string `json:"macros,omitzero"`
-	TemplateIDsClear []string `json:"templateids_clear,omitzero"`
-	TemplateIDsLink  []string `json:"templateids_link,omitzero"`
+	TemplateIDs      []TemplateID      `json:"templateids"`
+	GroupIDs         []TemplateGroupID `json:"groupids,omitzero"`
+	Macros           []string          `json:"macros,omitzero"`
+	TemplateIDsClear []TemplateID      `json:"templateids_clear,omitzero"`
+	TemplateIDsLink  []TemplateID      `json:"templateids_link,omitzero"`
 }
 
 // MassRemove invokes template.massremove.
-func (s TemplateAPI) MassRemove(ctx context.Context, p TemplateMassRemoveParams) (IDReceipt, error) {
+func (s TemplateAPI) MassRemove(ctx context.Context, p TemplateMassRemoveParams) (IDReceipt[TemplateID], error) {
 	ids := p.TemplateIDs
 	return massIDs(ctx, s.client, "template.massremove", "templateids", p, ids,
-		checkLinkIDs(p.GroupIDs, p.TemplateIDsClear, p.TemplateIDsLink))
+		checkLinkIDs(p.GroupIDs), checkLinkIDs(p.TemplateIDsClear), checkLinkIDs(p.TemplateIDsLink))
 }
 
 // TemplateMassUpdateParams specifies the targets and links for template.massupdate.
@@ -226,8 +223,8 @@ type TemplateMassUpdateParams struct {
 }
 
 // MassUpdate invokes template.massupdate (7.4 only).
-func (s TemplateAPI) MassUpdate(ctx context.Context, p TemplateMassUpdateParams) (IDReceipt, error) {
-	ids := make([]string, len(p.Templates))
+func (s TemplateAPI) MassUpdate(ctx context.Context, p TemplateMassUpdateParams) (IDReceipt[TemplateID], error) {
+	ids := make([]TemplateID, len(p.Templates))
 	for i, ref := range p.Templates {
 		ids[i] = ref.TemplateID
 	}
@@ -242,8 +239,8 @@ type TemplateGroupMassAddParams struct {
 }
 
 // MassAdd invokes templategroup.massadd.
-func (s TemplateGroupAPI) MassAdd(ctx context.Context, p TemplateGroupMassAddParams) (IDReceipt, error) {
-	ids := make([]string, len(p.Groups))
+func (s TemplateGroupAPI) MassAdd(ctx context.Context, p TemplateGroupMassAddParams) (IDReceipt[TemplateGroupID], error) {
+	ids := make([]TemplateGroupID, len(p.Groups))
 	for i, ref := range p.Groups {
 		ids[i] = ref.GroupID
 	}
@@ -253,12 +250,12 @@ func (s TemplateGroupAPI) MassAdd(ctx context.Context, p TemplateGroupMassAddPar
 
 // TemplateGroupMassRemoveParams specifies the targets and links for templategroup.massremove.
 type TemplateGroupMassRemoveParams struct {
-	GroupIDs    []string `json:"groupids"`
-	TemplateIDs []string `json:"templateids,omitzero"`
+	GroupIDs    []TemplateGroupID `json:"groupids"`
+	TemplateIDs []TemplateID      `json:"templateids,omitzero"`
 }
 
 // MassRemove invokes templategroup.massremove.
-func (s TemplateGroupAPI) MassRemove(ctx context.Context, p TemplateGroupMassRemoveParams) (IDReceipt, error) {
+func (s TemplateGroupAPI) MassRemove(ctx context.Context, p TemplateGroupMassRemoveParams) (IDReceipt[TemplateGroupID], error) {
 	ids := p.GroupIDs
 	return massIDs(ctx, s.client, "templategroup.massremove", "groupids", p, ids,
 		checkLinkIDs(p.TemplateIDs))
@@ -271,8 +268,8 @@ type TemplateGroupMassUpdateParams struct {
 }
 
 // MassUpdate invokes templategroup.massupdate (7.4 only).
-func (s TemplateGroupAPI) MassUpdate(ctx context.Context, p TemplateGroupMassUpdateParams) (IDReceipt, error) {
-	ids := make([]string, len(p.Groups))
+func (s TemplateGroupAPI) MassUpdate(ctx context.Context, p TemplateGroupMassUpdateParams) (IDReceipt[TemplateGroupID], error) {
+	ids := make([]TemplateGroupID, len(p.Groups))
 	for i, ref := range p.Groups {
 		ids[i] = ref.GroupID
 	}
@@ -287,8 +284,8 @@ type TemplateGroupPropagateParams struct {
 }
 
 // Propagate invokes templategroup.propagate.
-func (s TemplateGroupAPI) Propagate(ctx context.Context, p TemplateGroupPropagateParams) (IDReceipt, error) {
-	ids := make([]string, len(p.Groups))
+func (s TemplateGroupAPI) Propagate(ctx context.Context, p TemplateGroupPropagateParams) (IDReceipt[TemplateGroupID], error) {
+	ids := make([]TemplateGroupID, len(p.Groups))
 	for i, ref := range p.Groups {
 		ids[i] = ref.GroupID
 	}

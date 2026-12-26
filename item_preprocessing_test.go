@@ -12,13 +12,13 @@ func TestItemPreprocessingRejectsIncompleteSteps(t *testing.T) {
 	}{
 		{"unknown type", ItemPreprocessingInput{Type: 31}},
 		{"missing type", ItemPreprocessingInput{}},
-		{"JSONPath without params", ItemPreprocessingInput{Type: 12, ErrorHandler: new(0)}},
+		{"JSONPath without params", ItemPreprocessingInput{Type: 12, OnFailure: PreprocessingServerError()}},
 		{"JSONPath without error handler", ItemPreprocessingInput{Type: 12, Params: new("$.value")}},
-		{"invalid handler", ItemPreprocessingInput{Type: 6, ErrorHandler: new(4)}},
-		{"unsupported check with default handler", ItemPreprocessingInput{Type: 26, Params: new("-1"), ErrorHandler: new(0)}},
-		{"set value without value", ItemPreprocessingInput{Type: 6, ErrorHandler: new(2)}},
-		{"set error without message", ItemPreprocessingInput{Type: 6, ErrorHandler: new(3)}},
-		{"set empty error", ItemPreprocessingInput{Type: 6, ErrorHandler: new(3), ErrorHandlerParams: new("")}},
+		{"invalid handler", ItemPreprocessingInput{Type: 6, OnFailure: PreprocessingFailureInput{action: new(4)}}},
+		{"unsupported check with default handler", ItemPreprocessingInput{Type: 26, Params: new("-1"), OnFailure: PreprocessingServerError()}},
+		{"set value without value", ItemPreprocessingInput{Type: 6, OnFailure: PreprocessingFailureInput{action: new(2)}}},
+		{"set error without message", ItemPreprocessingInput{Type: 6, OnFailure: PreprocessingFailureInput{action: new(3)}}},
+		{"set empty error", ItemPreprocessingInput{Type: 6, OnFailure: PreprocessingError("")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := responseServer(t, func(req rpcRequest) string {
@@ -37,7 +37,7 @@ func TestItemPreprocessingPreservesEmptyFallbackAndMacros(t *testing.T) {
 		`{"itemids":["42"]}`)
 	_, err := c.Item().Update(t.Context(), ItemUpdateParams{
 		ItemID: "42", Preprocessing: []ItemPreprocessingInput{
-			{Type: 12, Params: new("{$JSONPATH}"), ErrorHandler: new(2), ErrorHandlerParams: new("")},
+			{Type: 12, Params: new("{$JSONPATH}"), OnFailure: PreprocessingFallback("")},
 			{Type: 21, Params: new("return value;")},
 			{Type: 19},
 		},

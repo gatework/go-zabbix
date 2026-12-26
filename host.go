@@ -16,7 +16,7 @@ func (c *Client) Host() HostAPI { return HostAPI{c} }
 // Host object (Zabbix 7.x).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/object
 type Host struct {
-	AssignedProxyID string                        `json:"assigned_proxyid,omitempty"`
+	AssignedProxyID ProxyID                       `json:"assigned_proxyid,omitempty"`
 	DiscoveryData   SelectedObject[DiscoveryData] `json:"discoveryData,omitzero"`
 	DiscoveryRule   SelectedObject[DiscoveryRule] `json:"discoveryRule,omitzero"`
 	DiscoveryRules  Relation[DiscoveryRule]       `json:"discoveryRules,omitzero"`
@@ -28,37 +28,37 @@ type Host struct {
 	Discoveries     Relation[DiscoveryRule]       `json:"discoveries,omitzero"`
 	HostDiscovery   SelectedObject[DiscoveryData] `json:"hostDiscovery,omitzero"`
 
-	HostID            string `json:"hostid,omitempty"`
-	Host              string `json:"host,omitempty"`
-	Name              string `json:"name,omitempty"`
-	Description       string `json:"description,omitempty"`
-	Status            string `json:"status,omitempty"`
-	Flags             string `json:"flags,omitempty"`
-	InventoryMode     string `json:"inventory_mode,omitempty"`
-	MonitoredBy       string `json:"monitored_by,omitempty"` // 0 server, 1 proxy, 2 proxy group (7.0+)
-	ProxyID           string `json:"proxyid,omitempty"`
-	ProxyGroupID      string `json:"proxy_groupid,omitempty"`
-	MaintenanceStatus string `json:"maintenance_status,omitempty"`
-	MaintenanceID     string `json:"maintenanceid,omitempty"`
-	MaintenanceType   string `json:"maintenance_type,omitempty"`
-	MaintenanceFrom   string `json:"maintenance_from,omitempty"`
-	ActiveAvailable   string `json:"active_available,omitempty"`
-	TLSConnect        string `json:"tls_connect,omitempty"`
-	TLSAccept         string `json:"tls_accept,omitempty"`
-	TLSIssuer         string `json:"tls_issuer,omitempty"`
-	TLSSubject        string `json:"tls_subject,omitempty"`
-	IPMIAuthType      string `json:"ipmi_authtype,omitempty"`
-	IPMIPrivilege     string `json:"ipmi_privilege,omitempty"`
-	IPMIUsername      string `json:"ipmi_username,omitempty"`
-	IPMIPassword      string `json:"ipmi_password,omitempty"`
+	HostID            HostID        `json:"hostid,omitempty"`
+	Host              string        `json:"host,omitempty"`
+	Name              string        `json:"name,omitempty"`
+	Description       string        `json:"description,omitempty"`
+	Status            string        `json:"status,omitempty"`
+	Flags             string        `json:"flags,omitempty"`
+	InventoryMode     string        `json:"inventory_mode,omitempty"`
+	MonitoredBy       string        `json:"monitored_by,omitempty"` // 0 server, 1 proxy, 2 proxy group (7.0+)
+	ProxyID           ProxyID       `json:"proxyid,omitempty"`
+	ProxyGroupID      ProxyGroupID  `json:"proxy_groupid,omitempty"`
+	MaintenanceStatus string        `json:"maintenance_status,omitempty"`
+	MaintenanceID     MaintenanceID `json:"maintenanceid,omitempty"`
+	MaintenanceType   string        `json:"maintenance_type,omitempty"`
+	MaintenanceFrom   string        `json:"maintenance_from,omitempty"`
+	ActiveAvailable   string        `json:"active_available,omitempty"`
+	TLSConnect        string        `json:"tls_connect,omitempty"`
+	TLSAccept         string        `json:"tls_accept,omitempty"`
+	TLSIssuer         string        `json:"tls_issuer,omitempty"`
+	TLSSubject        string        `json:"tls_subject,omitempty"`
+	IPMIAuthType      string        `json:"ipmi_authtype,omitempty"`
+	IPMIPrivilege     string        `json:"ipmi_privilege,omitempty"`
+	IPMIUsername      string        `json:"ipmi_username,omitempty"`
+	IPMIPassword      string        `json:"ipmi_password,omitempty"`
 
 	// Related objects are populated by the corresponding selectors.
 	Interfaces Relation[HostInterface] `json:"interfaces,omitzero"`
-	Tags       []Tag                   `json:"tags,omitempty"`
-	Macros     []UserMacro             `json:"macros,omitempty"`
+	Tags       []Tag                   `json:"tags,omitzero"`
+	Macros     []UserMacro             `json:"macros,omitzero"`
 
 	// Populated by selectHostGroups and selectParentTemplates.
-	HostGroups      []HostGroup        `json:"hostgroups,omitempty"`
+	HostGroups      []HostGroup        `json:"hostgroups,omitzero"`
 	ParentTemplates Relation[Template] `json:"parentTemplates,omitzero"`
 	Items           Relation[Item]     `json:"items,omitzero"`
 	Triggers        Relation[Trigger]  `json:"triggers,omitzero"`
@@ -72,8 +72,8 @@ type HostInterface struct {
 	Error        string `json:"error,omitempty"`
 	ErrorsFrom   string `json:"errors_from,omitempty"`
 
-	InterfaceID string           `json:"interfaceid,omitempty"`
-	HostID      string           `json:"hostid,omitempty"`
+	InterfaceID HostInterfaceID  `json:"interfaceid,omitempty"`
+	HostID      HostID           `json:"hostid,omitempty"`
 	Main        string           `json:"main,omitempty"`
 	Type        string           `json:"type,omitempty"`
 	UseIP       string           `json:"useip,omitempty"`
@@ -83,7 +83,7 @@ type HostInterface struct {
 	Available   string           `json:"available,omitempty"`
 	Details     *InterfaceDetail `json:"details,omitempty"`
 	Items       Relation[Item]   `json:"items,omitzero"`
-	Hosts       []Host           `json:"hosts,omitempty"`
+	Hosts       []Host           `json:"hosts,omitzero"`
 }
 
 // UnmarshalJSON handles Zabbix returning the "details" field as an empty array
@@ -182,80 +182,80 @@ type UserMacro struct {
 	Templategroups []TemplateGroup `json:"templategroups,omitzero"`
 	Templates      []Template      `json:"templates,omitzero"`
 
-	HostMacroID string `json:"hostmacroid,omitempty"`
-	Macro       string `json:"macro,omitempty"`
-	Value       string `json:"value,omitempty"`
-	Type        string `json:"type,omitempty"`
-	Description string `json:"description,omitempty"`
-	HostID      string `json:"hostid,omitempty"`
+	HostMacroID HostMacroID `json:"hostmacroid,omitempty"`
+	Macro       string      `json:"macro,omitempty"`
+	Value       string      `json:"value,omitempty"`
+	Type        string      `json:"type,omitempty"`
+	Description string      `json:"description,omitempty"`
+	HostID      HostID      `json:"hostid,omitempty"`
 }
 
 // HostGetParams are the parameters for host.get.
 // HostGetParams queries the list form of host.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
+// Use Fields or Extend for projections. RelationSelection also supports Count.
 type HostGetParams struct {
-	DServiceIDs                   []string       `json:"dserviceids,omitzero"`
-	GraphIDs                      []string       `json:"graphids,omitzero"`
-	HTTPTestIDs                   []string       `json:"httptestids,omitzero"`
-	InterfaceIDs                  []string       `json:"interfaceids,omitzero"`
-	ProxyGroupIDs                 []string       `json:"proxy_groupids,omitzero"`
-	TemplatedHosts                *bool          `json:"templated_hosts,omitempty"`
-	WithItemPrototypes            *bool          `json:"with_item_prototypes,omitempty"`
-	WithSimpleGraphItemPrototypes *bool          `json:"with_simple_graph_item_prototypes,omitempty"`
-	WithGraphs                    *bool          `json:"with_graphs,omitempty"`
-	WithGraphPrototypes           *bool          `json:"with_graph_prototypes,omitempty"`
-	WithHttptests                 *bool          `json:"with_httptests,omitempty"`
-	WithMonitoredHttptests        *bool          `json:"with_monitored_httptests,omitempty"`
-	WithMonitoredItems            *bool          `json:"with_monitored_items,omitempty"`
-	WithMonitoredTriggers         *bool          `json:"with_monitored_triggers,omitempty"`
-	WithSimpleGraphItems          *bool          `json:"with_simple_graph_items,omitempty"`
-	WithProblemsSuppressed        *bool          `json:"withProblemsSuppressed,omitempty"`
-	Severities                    []Severity     `json:"severities,omitzero"`
-	InheritedTags                 *bool          `json:"inheritedTags,omitempty"`
-	SelectDiscoveryData           any            `json:"selectDiscoveryData,omitempty"`
-	SelectDiscoveryRule           any            `json:"selectDiscoveryRule,omitempty"`
-	SelectDiscoveryRules          any            `json:"selectDiscoveryRules,omitempty"`
-	SelectGraphs                  any            `json:"selectGraphs,omitempty"`
-	SelectHTTPTests               any            `json:"selectHttpTests,omitempty"`
-	SelectDashboards              any            `json:"selectDashboards,omitempty"`
-	SelectInheritedTags           any            `json:"selectInheritedTags,omitempty"`
-	SelectValueMaps               any            `json:"selectValueMaps,omitempty"`
-	LimitSelects                  int            `json:"limitSelects,omitempty"`
-	SearchInventory               map[string]any `json:"searchInventory,omitzero"`
-	SelectDiscoveries             any            `json:"selectDiscoveries,omitempty"`
-	SelectHostDiscovery           any            `json:"selectHostDiscovery,omitempty"`
+	DServiceIDs                   []DServiceID      `json:"dserviceids,omitzero"`
+	GraphIDs                      []GraphID         `json:"graphids,omitzero"`
+	HTTPTestIDs                   []HTTPTestID      `json:"httptestids,omitzero"`
+	InterfaceIDs                  []HostInterfaceID `json:"interfaceids,omitzero"`
+	ProxyGroupIDs                 []ProxyGroupID    `json:"proxy_groupids,omitzero"`
+	TemplatedHosts                *bool             `json:"templated_hosts,omitempty"`
+	WithItemPrototypes            *bool             `json:"with_item_prototypes,omitempty"`
+	WithSimpleGraphItemPrototypes *bool             `json:"with_simple_graph_item_prototypes,omitempty"`
+	WithGraphs                    *bool             `json:"with_graphs,omitempty"`
+	WithGraphPrototypes           *bool             `json:"with_graph_prototypes,omitempty"`
+	WithHttptests                 *bool             `json:"with_httptests,omitempty"`
+	WithMonitoredHttptests        *bool             `json:"with_monitored_httptests,omitempty"`
+	WithMonitoredItems            *bool             `json:"with_monitored_items,omitempty"`
+	WithMonitoredTriggers         *bool             `json:"with_monitored_triggers,omitempty"`
+	WithSimpleGraphItems          *bool             `json:"with_simple_graph_items,omitempty"`
+	WithProblemsSuppressed        *bool             `json:"withProblemsSuppressed,omitempty"`
+	Severities                    []Severity        `json:"severities,omitzero"`
+	InheritedTags                 *bool             `json:"inheritedTags,omitempty"`
+	SelectDiscoveryData           Selection         `json:"selectDiscoveryData,omitzero"`
+	SelectDiscoveryRule           Selection         `json:"selectDiscoveryRule,omitzero"`
+	SelectDiscoveryRules          RelationSelection `json:"selectDiscoveryRules,omitempty"`
+	SelectGraphs                  RelationSelection `json:"selectGraphs,omitempty"`
+	SelectHTTPTests               RelationSelection `json:"selectHttpTests,omitempty"`
+	SelectDashboards              RelationSelection `json:"selectDashboards,omitempty"`
+	SelectInheritedTags           Selection         `json:"selectInheritedTags,omitzero"`
+	SelectValueMaps               Selection         `json:"selectValueMaps,omitzero"`
+	LimitSelects                  int               `json:"limitSelects,omitempty"`
+	SearchInventory               Search            `json:"searchInventory,omitzero"`
+	SelectDiscoveries             RelationSelection `json:"selectDiscoveries,omitempty"`
+	SelectHostDiscovery           Selection         `json:"selectHostDiscovery,omitzero"`
 
-	Output                 any            `json:"output,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	SortField              []string       `json:"sortfield,omitzero"`
-	SortOrder              []string       `json:"sortorder,omitzero"`
-	Limit                  int            `json:"limit,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	GroupIDs               []string       `json:"groupids,omitzero"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-	ItemIDs                []string       `json:"itemids,omitzero"`
-	TriggerIDs             []string       `json:"triggerids,omitzero"`
-	MaintenanceIDs         []string       `json:"maintenanceids,omitzero"`
-	ProxyIDs               []string       `json:"proxyids,omitzero"`
-	Tags                   []TagFilter    `json:"tags,omitzero"`
-	EvalType               int            `json:"evaltype,omitempty"`
-	WithItems              bool           `json:"with_items,omitempty"`
-	WithTriggers           bool           `json:"with_triggers,omitempty"`
-	MonitoredHosts         bool           `json:"monitored_hosts,omitempty"`
-	SelectHostGroups       any            `json:"selectHostGroups,omitempty"`
-	SelectInterfaces       any            `json:"selectInterfaces,omitempty"`
-	SelectItems            any            `json:"selectItems,omitempty"`
-	SelectTriggers         any            `json:"selectTriggers,omitempty"`
-	SelectParentTemplates  any            `json:"selectParentTemplates,omitempty"`
-	SelectTags             any            `json:"selectTags,omitempty"`
-	SelectMacros           any            `json:"selectMacros,omitempty"`
-	SelectInventory        any            `json:"selectInventory,omitempty"`
+	Output                 Selection         `json:"output,omitzero"`
+	Filter                 Filter            `json:"filter,omitzero"`
+	Search                 Search            `json:"search,omitzero"`
+	SearchByAny            bool              `json:"searchByAny,omitempty"`
+	SearchWildcardsEnabled bool              `json:"searchWildcardsEnabled,omitempty"`
+	StartSearch            bool              `json:"startSearch,omitempty"`
+	ExcludeSearch          bool              `json:"excludeSearch,omitempty"`
+	SortField              []string          `json:"sortfield,omitzero"`
+	SortOrder              []string          `json:"sortorder,omitzero"`
+	Limit                  int               `json:"limit,omitempty"`
+	Editable               bool              `json:"editable,omitempty"`
+	HostIDs                []HostID          `json:"hostids,omitzero"`
+	GroupIDs               []HostGroupID     `json:"groupids,omitzero"`
+	TemplateIDs            []TemplateID      `json:"templateids,omitzero"`
+	ItemIDs                []ItemID          `json:"itemids,omitzero"`
+	TriggerIDs             []TriggerID       `json:"triggerids,omitzero"`
+	MaintenanceIDs         []MaintenanceID   `json:"maintenanceids,omitzero"`
+	ProxyIDs               []ProxyID         `json:"proxyids,omitzero"`
+	Tags                   []TagFilter       `json:"tags,omitzero"`
+	EvalType               int               `json:"evaltype,omitempty"`
+	WithItems              bool              `json:"with_items,omitempty"`
+	WithTriggers           bool              `json:"with_triggers,omitempty"`
+	MonitoredHosts         bool              `json:"monitored_hosts,omitempty"`
+	SelectHostGroups       Selection         `json:"selectHostGroups,omitzero"`
+	SelectInterfaces       RelationSelection `json:"selectInterfaces,omitempty"`
+	SelectItems            RelationSelection `json:"selectItems,omitempty"`
+	SelectTriggers         RelationSelection `json:"selectTriggers,omitempty"`
+	SelectParentTemplates  RelationSelection `json:"selectParentTemplates,omitempty"`
+	SelectTags             Selection         `json:"selectTags,omitzero"`
+	SelectMacros           Selection         `json:"selectMacros,omitzero"`
+	SelectInventory        Selection         `json:"selectInventory,omitzero"`
 }
 
 // Get retrieves hosts matching params.
@@ -264,73 +264,30 @@ func (s HostAPI) Get(ctx context.Context, params HostGetParams) ([]Host, error) 
 	return getList[Host](ctx, s.client, "host.get", params)
 }
 
-// HostCountParams contains the filters for host.get counts.
-type HostCountParams struct {
-	DServiceIDs                   []string       `json:"dserviceids,omitzero"`
-	GraphIDs                      []string       `json:"graphids,omitzero"`
-	HTTPTestIDs                   []string       `json:"httptestids,omitzero"`
-	InterfaceIDs                  []string       `json:"interfaceids,omitzero"`
-	ProxyGroupIDs                 []string       `json:"proxy_groupids,omitzero"`
-	TemplatedHosts                *bool          `json:"templated_hosts,omitempty"`
-	WithItemPrototypes            *bool          `json:"with_item_prototypes,omitempty"`
-	WithSimpleGraphItemPrototypes *bool          `json:"with_simple_graph_item_prototypes,omitempty"`
-	WithGraphs                    *bool          `json:"with_graphs,omitempty"`
-	WithGraphPrototypes           *bool          `json:"with_graph_prototypes,omitempty"`
-	WithHttptests                 *bool          `json:"with_httptests,omitempty"`
-	WithMonitoredHttptests        *bool          `json:"with_monitored_httptests,omitempty"`
-	WithMonitoredItems            *bool          `json:"with_monitored_items,omitempty"`
-	WithMonitoredTriggers         *bool          `json:"with_monitored_triggers,omitempty"`
-	WithSimpleGraphItems          *bool          `json:"with_simple_graph_items,omitempty"`
-	WithProblemsSuppressed        *bool          `json:"withProblemsSuppressed,omitempty"`
-	Severities                    []Severity     `json:"severities,omitzero"`
-	InheritedTags                 *bool          `json:"inheritedTags,omitempty"`
-	SearchInventory               map[string]any `json:"searchInventory,omitzero"`
-
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	GroupIDs               []string       `json:"groupids,omitzero"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-	ItemIDs                []string       `json:"itemids,omitzero"`
-	TriggerIDs             []string       `json:"triggerids,omitzero"`
-	MaintenanceIDs         []string       `json:"maintenanceids,omitzero"`
-	ProxyIDs               []string       `json:"proxyids,omitzero"`
-	Tags                   []TagFilter    `json:"tags,omitzero"`
-	EvalType               int            `json:"evaltype,omitempty"`
-	WithItems              bool           `json:"with_items,omitempty"`
-	WithTriggers           bool           `json:"with_triggers,omitempty"`
-	MonitoredHosts         bool           `json:"monitored_hosts,omitempty"`
-}
-
 // Count returns the number of objects matching params.
 func (s HostAPI) Count(ctx context.Context, params HostCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "host.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s HostAPI) GetMap(ctx context.Context, params HostGetParams) (map[string]Host, error) {
-	return getMap[Host](ctx, s.client, "host.get", params)
+func (s HostAPI) GetMap(ctx context.Context, params HostGetParams) (map[HostID]Host, error) {
+	return getMap[HostID, Host](ctx, s.client, "host.get", "hostid", params)
 }
 
 // Create creates hosts and returns the new host ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/create
-func (s HostAPI) Create(ctx context.Context, hosts ...HostCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "host.create", "hostids", hosts)
+func (s HostAPI) Create(ctx context.Context, hosts ...HostCreateParams) (IDReceipt[HostID], error) {
+	return mutateIDs[HostID](ctx, s.client, "host.create", "hostids", hosts)
 }
 
 // Update updates hosts and returns the affected host ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/update
-func (s HostAPI) Update(ctx context.Context, hosts ...HostUpdateParams) (IDReceipt, error) {
-	return updateIDs(ctx, s.client, "host.update", "hostids", hosts)
+func (s HostAPI) Update(ctx context.Context, hosts ...HostUpdateParams) (IDReceipt[HostID], error) {
+	return updateIDs[HostID](ctx, s.client, "host.update", "hostids", hosts)
 }
 
 // Delete deletes hosts by id and returns the deleted host ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/delete
-func (s HostAPI) Delete(ctx context.Context, hostIDs ...string) (IDReceipt, error) {
+func (s HostAPI) Delete(ctx context.Context, hostIDs ...HostID) (IDReceipt[HostID], error) {
 	return deleteIDs(ctx, s.client, "host.delete", "hostids", hostIDs)
 }

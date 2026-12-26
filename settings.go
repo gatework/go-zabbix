@@ -13,7 +13,7 @@ func (c *Client) Settings() SettingsAPI { return SettingsAPI{c} }
 // the full parameter list.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/settings/object
 type Settings struct {
-	ServerID                   string       `json:"serverid,omitempty"` // Zabbix 8.0
+	ServerID                   ServerID     `json:"serverid,omitempty"` // Zabbix 8.0
 	MaxOverviewTableSize       string       `json:"max_overview_table_size,omitempty"`
 	MaxInTable                 string       `json:"max_in_table,omitempty"`
 	ServerCheckInterval        string       `json:"server_check_interval,omitempty"`
@@ -34,8 +34,8 @@ type Settings struct {
 	OkUnackStyle               string       `json:"ok_unack_style,omitempty"`
 	OkAckStyle                 string       `json:"ok_ack_style,omitempty"`
 	URL                        string       `json:"url,omitempty"`
-	DiscoveryGroupID           string       `json:"discovery_groupid,omitempty"`
-	AlertUserGroupID           string       `json:"alert_usrgrpid,omitempty"`
+	DiscoveryGroupID           HostGroupID  `json:"discovery_groupid,omitempty"`
+	AlertUserGroupID           UserGroupID  `json:"alert_usrgrpid,omitempty"`
 	LoginAttempts              string       `json:"login_attempts,omitempty"`
 	LoginBlock                 string       `json:"login_block,omitempty"`
 	ValidateURISchemes         string       `json:"validate_uri_schemes,omitempty"`
@@ -95,11 +95,11 @@ type Settings struct {
 // Get retrieves the global settings.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/settings/get
 func (s SettingsAPI) Get(ctx context.Context) (*Settings, error) {
-	return s.GetFields(ctx, "extend")
+	return s.GetFields(ctx, Extend())
 }
 
-// GetFields retrieves selected singleton properties using "extend" or []string.
-func (s SettingsAPI) GetFields(ctx context.Context, output any) (*Settings, error) {
+// GetFields retrieves selected singleton properties using Fields or Extend.
+func (s SettingsAPI) GetFields(ctx context.Context, output Selection) (*Settings, error) {
 	return getSingleton[Settings](ctx, s.client, "settings.get", output)
 }
 

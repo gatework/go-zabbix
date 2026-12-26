@@ -204,7 +204,7 @@ func (c *Client) doWithToken(ctx context.Context, method string, params, out any
 	if out != nil {
 		decoded := reflect.New(destination.Type().Elem())
 		if err := json.Unmarshal(result, decoded.Interface()); err != nil {
-			return requestError(method, ErrorKindDecode, err)
+			return resultError(method, err)
 		}
 		destination.Elem().Set(decoded.Elem())
 	}

@@ -17,12 +17,12 @@ func TestTypedDomainInputs(t *testing.T) {
 		t.Fatal("invalid domain value accepted")
 	}
 	for _, p := range []writeParams{
-		HostCreateParams{Host: "a", Groups: []HostGroupRef{{GroupID: "1"}}, MonitoredBy: new(MonitoredByProxy), ProxyID: new("0")},
-		HostCreateParams{Host: "a", Groups: []HostGroupRef{{GroupID: "1"}}, MonitoredBy: new(MonitoredByProxyGroup), ProxyGroupID: new("-2")},
-		HostUpdateParams{HostID: "1", ProxyID: new("invalid")}, HostUpdateParams{HostID: "1", MonitoredBy: new(MonitoredBy(9))},
+		HostCreateParams{Host: "a", Groups: []HostGroupRef{{GroupID: "1"}}, Monitoring: MonitorByProxy("0")},
+		HostCreateParams{Host: "a", Groups: []HostGroupRef{{GroupID: "1"}}, Monitoring: MonitorByProxyGroup("-2")},
+		HostUpdateParams{HostID: "1", Monitoring: RetargetProxy("invalid")}, HostUpdateParams{HostID: "1", Monitoring: KeepCollector(MonitoredBy(9))},
 		ItemCreateParams{HostID: "1", Name: "a", Key: "demo", Type: 2, ValueType: 7},
 		ItemPrototypeUpdateParams{ItemID: "1", ValueType: new(ItemValueType(-1))}, TriggerUpdateParams{TriggerID: "1", Priority: new(Severity(6))},
-		HostInterfaceUpdateParams{InterfaceID: "1", UseIP: new(3)}, HostInterfaceUpdateInput{InterfaceID: new("7"), Main: new(7)},
+		HostInterfaceUpdateParams{InterfaceID: "1", UseIP: new(3)}, HostInterfaceUpdateInput{InterfaceID: new(HostInterfaceID("7")), Main: new(7)},
 		ModuleUpdateParams{ModuleID: "1", Config: json.RawMessage("null")},
 	} {
 		if _, ok := errors.AsType[ValidationError](p.validate()); !ok {
@@ -77,17 +77,17 @@ func TestTaskRequests(t *testing.T) {
 	t.Parallel()
 	c := queryFixtureClient(t, "task.create", `[{"type":1,"proxyid":"17","request":{"valuecache":{"stats":[],"top":{"request.values":0}}}},{"type":2,"request":{"proxyids":["12"]}},{"type":6,"request":{"itemid":"9007199254740993"}}]`, `{"taskids":["8","9","9"]}`)
 	receipt, err := c.Task().Create(t.Context(),
-		TaskCreateParams{ProxyID: new("17"), Request: DiagnosticRequest{ValueCache: &DiagnosticSection{Stats: []string{}, Top: map[string]int32{"request.values": 0}}}},
-		TaskCreateParams{Request: &RefreshProxyRequest{ProxyIDs: []string{"12"}}},
+		TaskCreateParams{ProxyID: new(ProxyID("17")), Request: DiagnosticRequest{ValueCache: &DiagnosticSection{Stats: []string{}, Top: map[string]int32{"request.values": 0}}}},
+		TaskCreateParams{Request: &RefreshProxyRequest{ProxyIDs: []ProxyID{"12"}}},
 		TaskCreateParams{Request: CheckNowRequest{ItemID: "9007199254740993"}},
 	)
-	if err != nil || !slices.Equal(receipt.IDs(), []string{"8", "9", "9"}) {
+	if err != nil || !slices.Equal(receipt.IDs(), []TaskID{"8", "9", "9"}) {
 		t.Fatal(receipt, err)
 	}
 	for _, p := range []TaskCreateParams{
 		{}, {Request: (*DiagnosticRequest)(nil)}, {Request: (*CheckNowRequest)(nil)}, {Request: (*RefreshProxyRequest)(nil)},
-		{Request: CheckNowRequest{}}, {Request: &CheckNowRequest{ItemID: "42"}, ProxyID: new("1")},
-		{Request: RefreshProxyRequest{ProxyIDs: []string{"1", "01"}}}, {Request: RefreshProxyRequest{}},
+		{Request: CheckNowRequest{}}, {Request: &CheckNowRequest{ItemID: "42"}, ProxyID: new(ProxyID("1"))},
+		{Request: RefreshProxyRequest{ProxyIDs: []ProxyID{"1", "01"}}}, {Request: RefreshProxyRequest{}},
 		{Request: DiagnosticRequest{Alerting: &DiagnosticSection{Stats: []string{"items"}}}},
 		{Request: DiagnosticRequest{Preprocessing: &DiagnosticSection{Top: map[string]int32{"unknown": 1}}}},
 	} {

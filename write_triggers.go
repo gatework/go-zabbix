@@ -1,22 +1,5 @@
 package zabbix
 
-// MaintenancePeriodInput contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/object
-type MaintenancePeriodInput struct {
-	TimeperiodType *int   `json:"timeperiod_type,omitempty"`
-	Every          *int   `json:"every,omitempty"`
-	Month          *int   `json:"month,omitempty"`
-	DayOfWeek      *int   `json:"dayofweek,omitempty"`
-	Day            *int   `json:"day,omitempty"`
-	StartTime      *int   `json:"start_time,omitempty"`
-	Period         *int   `json:"period,omitempty"`
-	StartDate      *int64 `json:"start_date,omitempty"`
-}
-
-func (p MaintenancePeriodInput) validate() error {
-	return nil
-}
-
 // MaintenanceTagInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/object
 type MaintenanceTagInput struct {
@@ -26,6 +9,9 @@ type MaintenanceTagInput struct {
 }
 
 func (p MaintenanceTagInput) validate() error {
+	if p.Operator != nil && (*p.Operator < 0 || *p.Operator > 3) {
+		return ValidationError("invalid maintenance tag operator")
+	}
 	if p.Tag == "" {
 		return ValidationError("maintenancetaginput.tag is required")
 	}
@@ -58,6 +44,9 @@ type TriggerPrototypeCreateParams struct {
 }
 
 func (p TriggerPrototypeCreateParams) validate() error {
+	if err := checkLinks(p.Dependencies); err != nil {
+		return err
+	}
 	if p.Priority != nil {
 		if err := p.Priority.validate(); err != nil {
 			return err
@@ -82,28 +71,31 @@ func (p TriggerPrototypeCreateParams) validate() error {
 type TriggerPrototypeUpdateParams struct {
 	Dependencies []TriggerRef `json:"dependencies,omitzero"`
 
-	TriggerID          string     `json:"triggerid"`
-	Description        *string    `json:"description,omitempty"`
-	Expression         *string    `json:"expression,omitempty"`
-	EventName          *string    `json:"event_name,omitempty"`
-	OpData             *string    `json:"opdata,omitempty"`
-	Comments           *string    `json:"comments,omitempty"`
-	Priority           *Severity  `json:"priority,omitempty"`
-	Status             *int       `json:"status,omitempty"`
-	Type               *int       `json:"type,omitempty"`
-	RecoveryMode       *int       `json:"recovery_mode,omitempty"`
-	RecoveryExpression *string    `json:"recovery_expression,omitempty"`
-	CorrelationMode    *int       `json:"correlation_mode,omitempty"`
-	CorrelationTag     *string    `json:"correlation_tag,omitempty"`
-	ManualClose        *int       `json:"manual_close,omitempty"`
-	URL                *string    `json:"url,omitempty"`
-	URLName            *string    `json:"url_name,omitempty"`
-	UUID               *string    `json:"uuid,omitempty"`
-	Discover           *int       `json:"discover,omitempty"`
-	Tags               []TagInput `json:"tags,omitzero"`
+	TriggerID          TriggerPrototypeID `json:"triggerid"`
+	Description        *string            `json:"description,omitempty"`
+	Expression         *string            `json:"expression,omitempty"`
+	EventName          *string            `json:"event_name,omitempty"`
+	OpData             *string            `json:"opdata,omitempty"`
+	Comments           *string            `json:"comments,omitempty"`
+	Priority           *Severity          `json:"priority,omitempty"`
+	Status             *int               `json:"status,omitempty"`
+	Type               *int               `json:"type,omitempty"`
+	RecoveryMode       *int               `json:"recovery_mode,omitempty"`
+	RecoveryExpression *string            `json:"recovery_expression,omitempty"`
+	CorrelationMode    *int               `json:"correlation_mode,omitempty"`
+	CorrelationTag     *string            `json:"correlation_tag,omitempty"`
+	ManualClose        *int               `json:"manual_close,omitempty"`
+	URL                *string            `json:"url,omitempty"`
+	URLName            *string            `json:"url_name,omitempty"`
+	UUID               *string            `json:"uuid,omitempty"`
+	Discover           *int               `json:"discover,omitempty"`
+	Tags               []TagInput         `json:"tags,omitzero"`
 }
 
 func (p TriggerPrototypeUpdateParams) validate() error {
+	if err := checkLinks(p.Dependencies); err != nil {
+		return err
+	}
 	if p.Priority != nil {
 		if err := p.Priority.validate(); err != nil {
 			return err
@@ -120,7 +112,30 @@ func (p TriggerPrototypeUpdateParams) validate() error {
 	return nil
 }
 
-func (p TriggerPrototypeUpdateParams) writeID() string { return p.TriggerID }
+func (p TriggerPrototypeUpdateParams) writeID() TriggerPrototypeID { return p.TriggerID }
+
+func validateMaintenanceTargets(kind *int, triggers []TriggerRef, names []MaintenanceEventNameInput, tags []MaintenanceTagInput) error {
+	if kind != nil {
+		if *kind != 0 && *kind != 1 {
+			return ValidationError("invalid maintenance type")
+		}
+		if *kind == 1 && len(triggers)+len(names)+len(tags) > 0 {
+			return ValidationError("event filters and triggers require data collection")
+		}
+	}
+	if err := checkLinks(triggers); err != nil {
+		return err
+	}
+	for _, name := range names {
+		if name.Value == nil || *name.Value == "" {
+			return ValidationError("maintenance event name requires a value")
+		}
+		if name.Operator != nil && *name.Operator != 2 && *name.Operator != 3 {
+			return ValidationError("invalid maintenance event name operator")
+		}
+	}
+	return nil
+}
 
 // MaintenanceCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/maintenance/object
@@ -144,31 +159,29 @@ func (p MaintenanceCreateParams) validate() error {
 	if p.Name == "" {
 		return ValidationError("maintenancecreateparams.name is required")
 	}
+	if p.ActiveSince < 0 || p.ActiveTill <= p.ActiveSince {
+		return ValidationError("invalid maintenance bounds")
+	}
 	if len(p.Timeperiods) == 0 {
 		return ValidationError("maintenancecreateparams.timeperiods must not be empty")
 	}
-	for _, value := range p.Timeperiods {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateMaintenanceTargets(p.MaintenanceType, p.Triggers, p.EventNames, p.Tags); err != nil {
+		return err
 	}
-	for _, value := range p.Tags {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := checkLinks(p.Timeperiods); err != nil {
+		return err
 	}
-	for _, value := range p.Groups {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := checkLinks(p.Tags); err != nil {
+		return err
 	}
-	for _, value := range p.Hosts {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := checkLinks(p.Groups); err != nil {
+		return err
 	}
-	if len(p.Groups) == 0 && len(p.Hosts) == 0 {
-		return ValidationError("maintenance requires a host or host group")
+	if err := checkLinks(p.Hosts); err != nil {
+		return err
+	}
+	if len(p.Groups) == 0 && len(p.Hosts) == 0 && len(p.Triggers) == 0 {
+		return ValidationError("maintenance requires a host, host group or trigger")
 	}
 	return nil
 }
@@ -179,7 +192,7 @@ type MaintenanceUpdateParams struct {
 	Triggers   []TriggerRef                `json:"triggers,omitzero"`
 	EventNames []MaintenanceEventNameInput `json:"event_names,omitzero"`
 
-	MaintenanceID   string                   `json:"maintenanceid"`
+	MaintenanceID   MaintenanceID            `json:"maintenanceid"`
 	Name            *string                  `json:"name,omitempty"`
 	ActiveSince     *int64                   `json:"active_since,omitempty"`
 	ActiveTill      *int64                   `json:"active_till,omitempty"`
@@ -196,30 +209,31 @@ func (p MaintenanceUpdateParams) validate() error {
 	if err := requireWriteID(p.MaintenanceID, "MaintenanceUpdateParams.MaintenanceID"); err != nil {
 		return err
 	}
-	for _, value := range p.Timeperiods {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if p.Timeperiods != nil && len(p.Timeperiods) == 0 {
+		return ValidationError("maintenance requires a non-empty schedule")
 	}
-	for _, value := range p.Tags {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if p.ActiveSince != nil && *p.ActiveSince < 0 || p.ActiveTill != nil && *p.ActiveTill < 0 || p.ActiveSince != nil && p.ActiveTill != nil && *p.ActiveTill <= *p.ActiveSince {
+		return ValidationError("invalid maintenance bounds")
 	}
-	for _, value := range p.Groups {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateMaintenanceTargets(p.MaintenanceType, p.Triggers, p.EventNames, p.Tags); err != nil {
+		return err
 	}
-	for _, value := range p.Hosts {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := checkLinks(p.Timeperiods); err != nil {
+		return err
+	}
+	if err := checkLinks(p.Tags); err != nil {
+		return err
+	}
+	if err := checkLinks(p.Groups); err != nil {
+		return err
+	}
+	if err := checkLinks(p.Hosts); err != nil {
+		return err
 	}
 	return nil
 }
 
-func (p MaintenanceUpdateParams) writeID() string { return p.MaintenanceID }
+func (p MaintenanceUpdateParams) writeID() MaintenanceID { return p.MaintenanceID }
 
 // TriggerCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trigger/object
@@ -246,6 +260,9 @@ type TriggerCreateParams struct {
 }
 
 func (p TriggerCreateParams) validate() error {
+	if err := checkLinks(p.Dependencies); err != nil {
+		return err
+	}
 	if p.Priority != nil {
 		if err := p.Priority.validate(); err != nil {
 			return err
@@ -270,7 +287,7 @@ func (p TriggerCreateParams) validate() error {
 type TriggerUpdateParams struct {
 	Dependencies []TriggerRef `json:"dependencies,omitzero"`
 
-	TriggerID          string     `json:"triggerid"`
+	TriggerID          TriggerID  `json:"triggerid"`
 	Description        *string    `json:"description,omitempty"`
 	Expression         *string    `json:"expression,omitempty"`
 	EventName          *string    `json:"event_name,omitempty"`
@@ -291,6 +308,9 @@ type TriggerUpdateParams struct {
 }
 
 func (p TriggerUpdateParams) validate() error {
+	if err := checkLinks(p.Dependencies); err != nil {
+		return err
+	}
 	if p.Priority != nil {
 		if err := p.Priority.validate(); err != nil {
 			return err
@@ -307,4 +327,4 @@ func (p TriggerUpdateParams) validate() error {
 	return nil
 }
 
-func (p TriggerUpdateParams) writeID() string { return p.TriggerID }
+func (p TriggerUpdateParams) writeID() TriggerID { return p.TriggerID }

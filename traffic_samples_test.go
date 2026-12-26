@@ -57,7 +57,7 @@ func TestMetrics_TrafficBatchUsesIndependentProbes(t *testing.T) {
 func TestReadTraffic_InvalidRatesAndWeightedTrends(t *testing.T) {
 	t.Parallel()
 	source := &trafficFixture{
-		item: zabbix.MonitoredItem{ID: "10", HostID: "1", Status: "0", ValueType: "0", Units: "Bps"},
+		item: zabbix.MonitoredItem{ID: "10", HostID: "1", Status: "0", State: "0", ValueType: "0", Units: "Bps"},
 		samples: []zabbix.MetricSample{
 			{Clock: 2, Value: "NaN"}, {Clock: 1, Value: "0"}, {Clock: 3, Value: "Inf"},
 			{Clock: 4, Value: "-1"}, {Clock: 5, Value: "1e308"}, {Clock: 7, Value: "50"},
@@ -96,17 +96,66 @@ func TestReadTraffic_InvalidRatesAndWeightedTrends(t *testing.T) {
 
 func TestReadTraffic_TiedSecondsKeepMean(t *testing.T) {
 	t.Parallel()
-	// Reversing an otherwise descending response also reverses ties and
-	// changes the rounded mean for these samples.
+	// Thirteen rows exercise the sort's partitioning path. Reversing
+	// the tied samples changes the rounded mean.
 	source := &trafficFixture{
-		item: zabbix.MonitoredItem{ID: "10", HostID: "1", Status: "0", ValueType: "0", Units: "bps"},
-		samples: []zabbix.MetricSample{
-			{Clock: 2, Value: "0"}, {Clock: 1, Value: "5.2"}, {Clock: 1, Value: "25.1"},
+		item: zabbix.MonitoredItem{ID: "10", HostID: "1", Status: "0", State: "0", ValueType: "0", Units: "bps"},
+	}
+	for clock := int64(12); clock > 1; clock-- {
+		source.samples = append(source.samples, zabbix.MetricSample{Clock: clock, Value: "0"})
+	}
+	source.samples = append(source.samples, zabbix.MetricSample{Clock: 1, Value: "5.2"}, zabbix.MetricSample{Clock: 1, Value: "25.1"})
+	got, err := zabbix.ReadTraffic(t.Context(), source, zabbix.TrafficQuery{HostID: "1", ItemID: "10", Till: 12})
+	if err != nil || len(got.Points) != 12 || got.Points[0].BPS == nil || *got.Points[0].BPS != 15.150000000000002 {
+		t.Fatalf("changed tied sample mean: %+v, %v", got, err)
+	}
+}
+
+func TestReadTraffic_TrendHours(t *testing.T) {
+	t.Parallel()
+	source := &trafficFixture{
+		item: zabbix.MonitoredItem{ID: "10", HostID: "1", Status: "0", State: "0", ValueType: "0", Units: "bps"},
+		trends: []zabbix.MetricTrend{
+			{Clock: 1, Avg: "999", Max: "999", Count: 1},
+			{Clock: 3600, Avg: "10", Max: "20", Count: 1},
+			{Clock: 3600, Avg: "30", Max: "40", Count: 3},
+			{Clock: 3601, Avg: "999", Max: "999", Count: 1},
 		},
 	}
-	got, err := zabbix.ReadTraffic(t.Context(), source, zabbix.TrafficQuery{HostID: "1", ItemID: "10", Till: 2})
-	if err != nil || len(got.Points) != 2 || got.Points[0].BPS == nil || *got.Points[0].BPS != 15.150000000000002 {
-		t.Fatalf("changed tied sample mean: %+v, %v", got, err)
+	query := zabbix.TrafficQuery{HostID: "1", ItemID: "10", From: 1, Till: 2, UseTrends: true}
+	got, err := zabbix.ReadTraffic(t.Context(), source, query)
+	if err != nil || got.SampleCount != 0 || got.PeakBPS != nil || len(got.Points) != 0 {
+		t.Errorf("off-hour sample counted: %+v, err=%v", got, err)
+	}
+	for _, till := range []int64{3601, 1000 * 3600} {
+		query.Till = till
+		got, err = zabbix.ReadTraffic(t.Context(), source, query)
+		if err != nil || len(got.Points) == 0 || got.Points[0].BPS == nil || *got.Points[0].BPS != 25 ||
+			got.SampleCount != 2 || got.PeakBPS == nil || *got.PeakBPS != 40 {
+			t.Errorf("unexpected hourly statistics before %d: count=%d peak=%v err=%v", till, got.SampleCount, got.PeakBPS, err)
+		}
+		slices.Reverse(source.trends)
+	}
+}
+
+func TestReadTraffic_RequiresRepresentableDecimalRates(t *testing.T) {
+	t.Parallel()
+	source := &trafficFixture{
+		item: zabbix.MonitoredItem{ID: "10", HostID: "1", Status: "0", State: "0", ValueType: "0", Units: "bps", LastClock: 4, LastValue: "0x1p3"},
+		samples: []zabbix.MetricSample{
+			{Clock: 1, Value: "1_000"}, {Clock: 2, Value: "0x1p3"}, {Clock: 3, Value: "-1e-999"},
+			{Clock: 4, Value: "1e-999"}, {Clock: 5, Value: "0.0e-99"}, {Clock: 6, Value: "1.5E+2"},
+		},
+	}
+	got, err := zabbix.ReadTraffic(t.Context(), source, zabbix.TrafficQuery{HostID: "1", ItemID: "10", Till: 6})
+	if err != nil || len(got.Points) != 6 || got.SampleCount != 2 || got.PeakBPS == nil || *got.PeakBPS != 150 ||
+		got.CurrentBPS != nil || got.Points[4].BPS == nil || *got.Points[4].BPS != 0 {
+		t.Fatalf("decimal rates = %+v, err=%v", got, err)
+	}
+	for _, point := range got.Points[:4] {
+		if point.BPS != nil {
+			t.Errorf("invalid sample at %d counted as %g", point.Clock, *point.BPS)
+		}
 	}
 }
 
@@ -123,7 +172,7 @@ func FuzzTrafficPoints(f *testing.F) {
 			until = -until
 		}
 		source := &trafficFixture{item: zabbix.MonitoredItem{
-			ID: "10", HostID: "1", Status: "0", ValueType: "0", Units: "Bps",
+			ID: "10", HostID: "1", Status: "0", State: "0", ValueType: "0", Units: "Bps",
 		}}
 		var count, peak int
 		for i := 1; i < len(data); i += 2 {

@@ -73,7 +73,7 @@ func TestHostQueryPreservesEmptyFiltersAndDecodesSelections(t *testing.T) {
 	c := queryFixtureClient(t, "host.get", `{"hostids":[],"output":["hostid"],"selectInterfaces":"count","selectItems":["itemid"],"selectInventory":"extend"}`,
 		`[{"hostid":"101","interfaces":"0","items":[{"itemid":"12"}],"inventory":[]}]`)
 	hosts, err := c.Host().Get(context.Background(), HostGetParams{
-		HostIDs: []string{}, Output: []string{"hostid"}, SelectInterfaces: "count", SelectItems: []string{"itemid"}, SelectInventory: "extend",
+		HostIDs: []HostID{}, Output: Fields("hostid"), SelectInterfaces: Count(), SelectItems: Fields("itemid"), SelectInventory: Extend(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -93,14 +93,14 @@ func TestCountAndMapContracts(t *testing.T) {
 	ctx := context.Background()
 	t.Run("count keeps exact uint64", func(t *testing.T) {
 		c := queryFixtureClient(t, "host.get", `{"hostids":["101"],"countOutput":true}`, `"18446744073709551615"`)
-		got, err := c.Host().Count(ctx, HostCountParams{HostIDs: []string{"101"}})
+		got, err := c.Host().Count(ctx, HostCountParams{HostIDs: []HostID{"101"}})
 		if err != nil || got != math.MaxUint64 {
 			t.Fatalf("count = %d, %v", got, err)
 		}
 	})
 	t.Run("map retains keys", func(t *testing.T) {
 		c := queryFixtureClient(t, "host.get", `{"output":["host"],"preservekeys":true}`, `{"101":{"host":"server"}}`)
-		got, err := c.Host().GetMap(ctx, HostGetParams{Output: []string{"host"}})
+		got, err := c.Host().GetMap(ctx, HostGetParams{Output: Fields("host")})
 		if err != nil || got["101"].Host != "server" {
 			t.Fatalf("map = %#v, %v", got, err)
 		}
@@ -158,12 +158,7 @@ func TestSelectionValidationPrecedesRequest(t *testing.T) {
 		name   string
 		params HostGetParams
 	}{
-		{"output count", HostGetParams{Output: "count"}},
-		{"unavailable relation count", HostGetParams{SelectTags: "count"}},
-		{"integer selector", HostGetParams{SelectInterfaces: 2}},
-		{"object selector", HostGetParams{SelectItems: map[string]string{"output": "extend"}}},
-		{"null selector", HostGetParams{SelectItems: []string(nil)}},
-		{"empty field", HostGetParams{SelectItems: []string{""}}},
+		{"empty field", HostGetParams{SelectItems: Fields("")}},
 		{"negative limit", HostGetParams{Limit: -1}},
 	}
 	for _, tt := range tests {
@@ -183,21 +178,21 @@ func TestNamespaceSpecificQueryArguments(t *testing.T) {
 	floating := ItemValueTypeFloat
 	t.Run("history zero timestamps and value type", func(t *testing.T) {
 		c := queryFixtureClient(t, "history.get", `{"history":0,"hostids":[],"time_from":0,"time_till":0}`, `[{"itemid":"4","value":"0.25","ns":"7"}]`)
-		got, err := c.History().Get(context.Background(), HistoryGetParams{History: &floating, HostIDs: []string{}, TimeFrom: &zero, TimeTill: &zero})
+		got, err := c.History().Get(context.Background(), HistoryGetParams{History: &floating, HostIDs: []HostID{}, TimeFrom: &zero, TimeTill: &zero})
 		if err != nil || len(got) != 1 || got[0].Value != "0.25" || got[0].NS != "7" {
 			t.Fatalf("history = %#v, %v", got, err)
 		}
 	})
 	t.Run("HA status is a filter", func(t *testing.T) {
 		c := queryFixtureClient(t, "hanode.get", `{"filter":{"status":0}}`, `[{"ha_nodeid":"abc","status":"0"}]`)
-		got, err := c.HANode().Get(context.Background(), HANodeGetParams{Filter: map[string]any{"status": 0}})
+		got, err := c.HANode().Get(context.Background(), HANodeGetParams{Filter: Filter{"status": Scalar(0)}})
 		if err != nil || len(got) != 1 || got[0].Status != "0" {
 			t.Fatalf("nodes = %#v, %v", got, err)
 		}
 	})
 	t.Run("global entity is selected by method", func(t *testing.T) {
 		c := queryFixtureClient(t, "usermacro.get", `{"globalmacro":true,"globalmacroids":["7"]}`, `[{"globalmacroid":"7","macro":"{$GLOBAL}","value":"v"}]`)
-		got, err := c.UserMacro().GetGlobal(context.Background(), GlobalMacroGetParams{GlobalMacroIDs: []string{"7"}})
+		got, err := c.UserMacro().GetGlobal(context.Background(), GlobalMacroGetParams{GlobalMacroIDs: []GlobalMacroID{"7"}})
 		if err != nil || len(got) != 1 || got[0].GlobalMacroID != "7" {
 			t.Fatalf("macros = %#v, %v", got, err)
 		}
@@ -225,8 +220,8 @@ func TestUserGroupQueryDecodesSplitRights(t *testing.T) {
 		`{"usrgrpids":["18"],"output":["usrgrpid"],"selectHostGroupRights":"extend","selectTemplateGroupRights":"extend"}`,
 		`[{"usrgrpid":"18","hostgroup_rights":[{"id":"42","permission":"2"}],"templategroup_rights":[{"id":"43","permission":"2"}]}]`)
 	groups, err := c.UserGroup().Get(context.Background(), UserGroupGetParams{
-		UsrGrpIDs: []string{"18"}, Output: []string{"usrgrpid"},
-		SelectHostGroupRights: "extend", SelectTemplateGroupRights: "extend",
+		UsrGrpIDs: []UserGroupID{"18"}, Output: Fields("usrgrpid"),
+		SelectHostGroupRights: Extend(), SelectTemplateGroupRights: Extend(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -234,8 +229,8 @@ func TestUserGroupQueryDecodesSplitRights(t *testing.T) {
 	if len(groups) != 1 || len(groups[0].HostGroupRights) != 1 || len(groups[0].TemplateGroupRights) != 1 {
 		t.Fatalf("split rights = %+v", groups)
 	}
-	if groups[0].HostGroupRights[0] != (UserGroupRight{ID: "42", Permission: "2"}) ||
-		groups[0].TemplateGroupRights[0] != (UserGroupRight{ID: "43", Permission: "2"}) {
+	if groups[0].HostGroupRights[0] != (UserGroupRight[HostGroupID]{ID: "42", Permission: "2"}) ||
+		groups[0].TemplateGroupRights[0] != (UserGroupRight[TemplateGroupID]{ID: "43", Permission: "2"}) {
 		t.Fatalf("split rights values = %+v", groups[0])
 	}
 }

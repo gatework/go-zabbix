@@ -21,7 +21,7 @@ func (p HostInterfaceMatchInput) validate() error {
 // A non-nil empty Interfaces slice removes every interface, when Zabbix permits.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/replacehostinterfaces
 type HostInterfaceReplaceParams struct {
-	HostID     string                     `json:"hostid"`
+	HostID     HostID                     `json:"hostid"`
 	Interfaces []HostInterfaceUpdateInput `json:"interfaces"`
 }
 

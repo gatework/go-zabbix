@@ -48,7 +48,7 @@ func ExampleWebClient_Chart() {
 	}()
 	till := time.Now().UTC().Truncate(time.Second)
 	data, err := webClient.Chart(ctx, zabbix.ChartRequest{
-		ItemIDs: []string{"42001", "42002"}, From: till.Add(-time.Hour), To: till,
+		ItemIDs: []zabbix.ItemID{"42001", "42002"}, From: till.Add(-time.Hour), To: till,
 	})
 	if err != nil {
 		panic(err)

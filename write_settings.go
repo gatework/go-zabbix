@@ -3,6 +3,7 @@ package zabbix
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 )
 
 // AutoregistrationUpdateParams contains writable Zabbix fields.
@@ -14,6 +15,15 @@ type AutoregistrationUpdateParams struct {
 }
 
 func (p AutoregistrationUpdateParams) validate() error {
+	if outsideWriteRange(p.TLSAccept, 1, 3) {
+		return ValidationError("unsupported autoregistration connection type")
+	}
+	if p.TLSPSK != nil && *p.TLSPSK != "" {
+		text := *p.TLSPSK
+		if len(text) < 32 || len(text)%2 != 0 || strings.Trim(text, "0123456789abcdefABCDEF") != "" {
+			return ValidationError("invalid autoregistration PSK")
+		}
+	}
 	return nil
 }
 
@@ -40,8 +50,8 @@ type SettingsUpdateParams struct {
 	OkUnackStyle               *int              `json:"ok_unack_style,omitempty"`
 	OkAckStyle                 *int              `json:"ok_ack_style,omitempty"`
 	URL                        *string           `json:"url,omitempty"`
-	DiscoveryGroupID           *string           `json:"discovery_groupid,omitempty"`
-	AlertUserGroupID           *string           `json:"alert_usrgrpid,omitempty"`
+	DiscoveryGroupID           *HostGroupID      `json:"discovery_groupid,omitempty"`
+	AlertUserGroupID           *UserGroupID      `json:"alert_usrgrpid,omitempty"`
 	LoginAttempts              *int              `json:"login_attempts,omitempty"`
 	LoginBlock                 *string           `json:"login_block,omitempty"`
 	ValidateURISchemes         *int              `json:"validate_uri_schemes,omitempty"`
@@ -98,7 +108,19 @@ type SettingsUpdateParams struct {
 }
 
 func (p SettingsUpdateParams) validate() error {
-	return nil
+	if !validWriteFlags(p.CustomColor, p.AuditlogEnabled, p.AuditlogMode, p.ValidateURISchemes, p.IframeSandboxingEnabled, p.ShowTechnicalErrors, p.SNMPTrapLogging) {
+		return ValidationError("invalid settings switch")
+	}
+	if p.SearchLimit != nil && *p.SearchLimit <= 0 {
+		return ValidationError("search_limit must be positive")
+	}
+	if err := validateOptionalRef(p.DiscoveryGroupID, "discovery_groupid"); err != nil {
+		return err
+	}
+	if db := p.APMGlobalDB; db != nil && !validWriteFlags(db.Status, db.SSLVerifyHost, db.SSLVerifyPeer) {
+		return ValidationError("invalid APM database switch")
+	}
+	return validateDefaultRef(p.AlertUserGroupID, "alert_usrgrpid")
 }
 
 // AuthenticationUpdateParams contains writable Zabbix fields.
@@ -108,25 +130,37 @@ type AuthenticationUpdateParams struct {
 	LDAPJITStatus     *int `json:"ldap_jit_status,omitempty"`
 	SAMLJITStatus     *int `json:"saml_jit_status,omitempty"`
 
-	AuthenticationType   *int    `json:"authentication_type,omitempty"`
-	HTTPAuthEnabled      *int    `json:"http_auth_enabled,omitempty"`
-	HTTPLoginForm        *int    `json:"http_login_form,omitempty"`
-	HTTPStripDomains     *string `json:"http_strip_domains,omitempty"`
-	HTTPCaseSensitive    *int    `json:"http_case_sensitive,omitempty"`
-	LDAPAuthEnabled      *int    `json:"ldap_auth_enabled,omitempty"`
-	LDAPUserDirectoryID  *string `json:"ldap_userdirectoryid,omitempty"`
-	LDAPCaseSensitive    *int    `json:"ldap_case_sensitive,omitempty"`
-	SAMLAuthEnabled      *int    `json:"saml_auth_enabled,omitempty"`
-	PasswdMinLength      *int    `json:"passwd_min_length,omitempty"`
-	PasswdCheckRules     *int    `json:"passwd_check_rules,omitempty"`
-	JITProvisionInterval *string `json:"jit_provision_interval,omitempty"`
-	DisabledUsrGrpID     *string `json:"disabled_usrgrpid,omitempty"`
-	MFAStatus            *int    `json:"mfa_status,omitempty"`
-	MFAID                *string `json:"mfaid,omitempty"`
+	AuthenticationType   *int             `json:"authentication_type,omitempty"`
+	HTTPAuthEnabled      *int             `json:"http_auth_enabled,omitempty"`
+	HTTPLoginForm        *int             `json:"http_login_form,omitempty"`
+	HTTPStripDomains     *string          `json:"http_strip_domains,omitempty"`
+	HTTPCaseSensitive    *int             `json:"http_case_sensitive,omitempty"`
+	LDAPAuthEnabled      *int             `json:"ldap_auth_enabled,omitempty"`
+	LDAPUserDirectoryID  *UserDirectoryID `json:"ldap_userdirectoryid,omitempty"`
+	LDAPCaseSensitive    *int             `json:"ldap_case_sensitive,omitempty"`
+	SAMLAuthEnabled      *int             `json:"saml_auth_enabled,omitempty"`
+	PasswdMinLength      *int             `json:"passwd_min_length,omitempty"`
+	PasswdCheckRules     *int             `json:"passwd_check_rules,omitempty"`
+	JITProvisionInterval *string          `json:"jit_provision_interval,omitempty"`
+	DisabledUsrGrpID     *UserGroupID     `json:"disabled_usrgrpid,omitempty"`
+	MFAStatus            *int             `json:"mfa_status,omitempty"`
+	MFAID                *MFAID           `json:"mfaid,omitempty"`
 }
 
 func (p AuthenticationUpdateParams) validate() error {
-	return nil
+	if !validWriteFlags(p.SAMLCaseSensitive, p.LDAPJITStatus, p.SAMLJITStatus, p.AuthenticationType, p.HTTPAuthEnabled, p.HTTPLoginForm, p.HTTPCaseSensitive, p.LDAPAuthEnabled, p.LDAPCaseSensitive, p.SAMLAuthEnabled, p.MFAStatus) {
+		return ValidationError("invalid authentication switch")
+	}
+	if outsideWriteRange(p.PasswdMinLength, 1, 70) {
+		return ValidationError("password minimum length must be in 1..70")
+	}
+	if err := validateDefaultRef(p.LDAPUserDirectoryID, "ldap_userdirectoryid"); err != nil {
+		return err
+	}
+	if err := validateDefaultRef(p.DisabledUsrGrpID, "disabled_usrgrpid"); err != nil {
+		return err
+	}
+	return validateDefaultRef(p.MFAID, "mfaid")
 }
 
 // HousekeepingUpdateParams contains writable Zabbix fields.
@@ -156,6 +190,9 @@ type HousekeepingUpdateParams struct {
 }
 
 func (p HousekeepingUpdateParams) validate() error {
+	if !validWriteFlags(p.HKEventsMode, p.HKServicesMode, p.HKAuditMode, p.HKSessionsMode, p.HKHistoryMode, p.HKHistoryGlobal, p.HKTrendsMode, p.HKTrendsGlobal, p.CompressionStatus) {
+		return ValidationError("invalid housekeeping switch")
+	}
 	return nil
 }
 
@@ -175,13 +212,16 @@ func (p ModuleCreateParams) validate() error {
 	if p.RelativePath == "" {
 		return ValidationError("modulecreateparams.relativepath is required")
 	}
+	if !validWriteFlags(p.Status) {
+		return ValidationError("invalid module status")
+	}
 	return validateModuleConfig(p.Config)
 }
 
 // ModuleUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/module/object
 type ModuleUpdateParams struct {
-	ModuleID     string          `json:"moduleid"`
+	ModuleID     ModuleID        `json:"moduleid"`
 	ID           *string         `json:"id,omitempty"`
 	RelativePath *string         `json:"relative_path,omitempty"`
 	Status       *int            `json:"status,omitempty"`
@@ -192,10 +232,13 @@ func (p ModuleUpdateParams) validate() error {
 	if err := requireWriteID(p.ModuleID, "ModuleUpdateParams.ModuleID"); err != nil {
 		return err
 	}
+	if !validWriteFlags(p.Status) {
+		return ValidationError("invalid module status")
+	}
 	return validateModuleConfig(p.Config)
 }
 
-func (p ModuleUpdateParams) writeID() string { return p.ModuleID }
+func (p ModuleUpdateParams) writeID() ModuleID { return p.ModuleID }
 
 func validateModuleConfig(raw json.RawMessage) error {
 	if raw == nil {

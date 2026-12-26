@@ -9,15 +9,30 @@ import (
 // Zabbix returns credentials alongside the readable settings in details.
 // Decode only the allowlisted fields. Missing names are distinct from "".
 type snmpReadback struct {
-	Version        string  `json:"version"`
-	Bulk           string  `json:"bulk"`
-	MaxRepetitions string  `json:"max_repetitions"`
-	Retries        string  `json:"retries"`
-	SecurityName   *string `json:"securityname"`
-	ContextName    *string `json:"contextname"`
-	SecurityLevel  string  `json:"securitylevel"`
-	AuthProtocol   string  `json:"authprotocol"`
-	PrivProtocol   string  `json:"privprotocol"`
+	Version        string
+	Bulk           string
+	MaxRepetitions string
+	Retries        string
+	SecurityName   *string
+	ContextName    *string
+	SecurityLevel  string
+	AuthProtocol   string
+	PrivProtocol   string
+}
+
+func (r *snmpReadback) UnmarshalJSON(data []byte) error {
+	var next snmpReadback
+	if err := decodeProtocolObject(data, map[string]any{
+		"version": &next.Version, "bulk": &next.Bulk,
+		"max_repetitions": &next.MaxRepetitions, "retries": &next.Retries,
+		"securityname": &next.SecurityName, "contextname": &next.ContextName,
+		"securitylevel": &next.SecurityLevel, "authprotocol": &next.AuthProtocol,
+		"privprotocol": &next.PrivProtocol,
+	}); err != nil {
+		return err
+	}
+	*r = next
+	return nil
 }
 
 func (r *snmpReadback) valid(version Version) bool {
@@ -31,10 +46,14 @@ func (r *snmpReadback) valid(version Version) bool {
 		return r.MaxRepetitions != ""
 	case "3":
 		return r.MaxRepetitions != "" && r.SecurityName != nil && r.ContextName != nil &&
-			r.SecurityLevel != "" && r.AuthProtocol != "" && r.PrivProtocol != ""
+			validSNMPCode(r.SecurityLevel, 2) && validSNMPCode(r.AuthProtocol, 5) && validSNMPCode(r.PrivProtocol, 5)
 	default:
 		return false
 	}
+}
+
+func validSNMPCode(code string, limit byte) bool {
+	return len(code) == 1 && code[0] >= '0' && code[0] <= '0'+limit
 }
 
 // The comparable form contains no credentials, identity or pointer fields.
@@ -97,12 +116,16 @@ func (c *snmpConfig) apply(p *SNMPInterfaceUpdateInput, version Version) error {
 	c.securityLevel = snmpNumber(p.SecurityLevel, c.securityLevel, "0")
 	c.authProtocol = snmpNumber(p.AuthProtocol, c.authProtocol, "0")
 	c.privProtocol = snmpNumber(p.PrivProtocol, c.privProtocol, "0")
-	return nil
+	level, err := strconv.Atoi(c.securityLevel)
+	if err != nil {
+		return ValidationError("invalid SNMP security level")
+	}
+	return p.validateLevel(SNMPSecurityLevel(level))
 }
 
-func snmpNumber(value *int, current, fallback string) string {
+func snmpNumber[T ~int](value *T, current, fallback string) string {
 	if value != nil {
-		return strconv.Itoa(*value)
+		return strconv.Itoa(int(*value))
 	}
 	return cmp.Or(current, fallback)
 }

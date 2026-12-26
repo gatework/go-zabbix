@@ -173,3 +173,111 @@ func TestPreCanceledAuthenticationDoesNotSupersedeLogin(t *testing.T) {
 		t.Fatal("in-flight session was lost")
 	}
 }
+
+func TestLoginCleanupPreservesInstalledCredential(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, initial, next string
+		malformed           bool
+	}{
+		{"active session", "original", "returned", false},
+		{"previous session", "returned", "next", false},
+		{"current session with malformed data", "returned", "", true},
+		{"new session with malformed data", "original", "returned", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			started, signal := authLatch(t)
+			release, unblock := authLatch(t)
+			var cleanups atomic.Int32
+			c := responseServer(t, func(req rpcRequest) string {
+				if req.Method == "user.logout" {
+					cleanups.Add(1)
+					return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":true}`, req.ID)
+				}
+				signal()
+				<-release
+				if tc.malformed {
+					return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"sessionid":"returned","auth_type":"invalid"}}`, req.ID)
+				}
+				return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":"returned"}`, req.ID)
+			}, WithSessionToken(tc.initial))
+			t.Cleanup(unblock)
+			done := make(chan error, 1)
+			go func() {
+				if tc.malformed {
+					_, err := c.LoginWithUserData(t.Context(), "fixture", "secret")
+					done <- err
+					return
+				}
+				done <- c.Login(t.Context(), "fixture", "secret")
+			}()
+			awaitRequestStart(t, started, done)
+			wantToken := tc.initial
+			if tc.next != "" {
+				if err := c.SetSessionToken(tc.next); err != nil {
+					t.Fatal(err)
+				}
+				wantToken = tc.next
+			}
+			unblock()
+			err := awaitAuthResult(t, done)
+			want := ErrorKindAuthentication
+			if tc.malformed {
+				want = ErrorKindDecode
+			}
+			req, ok := errors.AsType[*RequestError](err)
+			state, _ := c.authSnapshot()
+			if !ok || req.Kind != want || state.kind != credentialSession || state.token != wantToken || cleanups.Load() != 0 {
+				t.Fatalf("login error=%v, attempted logouts of existing credentials=%d", err, cleanups.Load())
+			}
+		})
+	}
+}
+
+func TestLoginRejectsInvalidUserIdentity(t *testing.T) {
+	t.Parallel()
+	for name, conflict := range map[string]string{
+		"missing user":   `"username":"fixture"`,
+		"null user":      `"userid":null`,
+		"zero user":      `"userid":"0"`,
+		"malformed user": `"userid":"bad"`,
+		"duplicate user": `"userid":"8","userid":"7"`,
+		"mfa":            `"userid":"7","mfaid":0,"MFAID":1`,
+		"secret":         `"userid":"7","secret":"first","secret":"second"`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var cleanups atomic.Int32
+			c := responseServer(t, func(req rpcRequest) string {
+				if req.Method == "user.logout" {
+					cleanups.Add(1)
+					return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":true}`, req.ID)
+				}
+				return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"sessionid":"private",%s}}`, req.ID, conflict)
+			}, WithSessionToken("current"))
+			s, err := c.LoginWithUserData(t.Context(), "fixture", "secret")
+			req, ok := errors.AsType[*RequestError](err)
+			if s != nil || !ok || req.Kind != ErrorKindProtocol || req.Method != "user.login" || strings.Contains(err.Error(), "private") {
+				t.Fatalf("unexpected login outcome: %v", err)
+			}
+			// A distinct, unambiguous session ID still authorizes cleanup.
+			state, _ := c.authSnapshot()
+			if cleanups.Load() != 1 || state.token != "current" {
+				t.Fatal("failed to clean up the new session or preserve the original")
+			}
+		})
+	}
+}
+
+func TestCheckAuthenticationAmbiguousUserIdentity(t *testing.T) {
+	t.Parallel()
+	c := responseServer(t, func(r rpcRequest) string {
+		return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"userid":"9","userid":"1"}}`, r.ID)
+	})
+	session, err := c.User().CheckAuthentication(t.Context(), UserCheckAuthenticationParams{SessionID: "fixture"})
+	req, ok := errors.AsType[*RequestError](err)
+	if session != nil || !ok || req.Kind != ErrorKindProtocol || req.Method != "user.checkauthentication" {
+		t.Fatalf("expected an authentication protocol error, got %v", err)
+	}
+}

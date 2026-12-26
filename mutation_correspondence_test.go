@@ -24,7 +24,7 @@ func TestMutationResponseCorrespondsToRequest(t *testing.T) {
 				c := responseServer(t, func(req rpcRequest) string {
 					return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"groupids":%s}}`, req.ID, tc.result)
 				})
-				var ids IDReceipt
+				var ids IDReceipt[HostGroupID]
 				var err error
 				switch operation {
 				case "create":
@@ -62,19 +62,19 @@ func TestMutationPreservesLegitimateRepeatedIDs(t *testing.T) {
 			c := responseServer(t, func(req rpcRequest) string {
 				return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"%s":["001","1"]}}`, req.ID, key)
 			})
-			var ids IDReceipt
+			var ids IDReceipt[string]
 			var err error
 			switch method {
 			case "task.create":
 				p := TaskCreateParams{Request: CheckNowRequest{ItemID: "42"}}
-				ids, err = c.Task().Create(t.Context(), p, p)
+				ids, err = untypedReceipt(c.Task().Create(t.Context(), p, p))
 			case "hostinterface.update":
 				p := HostInterfaceUpdateParams{InterfaceID: "1"}
-				ids, err = c.HostInterface().Update(t.Context(), p, p)
+				ids, err = untypedReceipt(c.HostInterface().Update(t.Context(), p, p))
 			case "hostinterface.delete":
-				ids, err = c.HostInterface().Delete(t.Context(), "1", "1")
+				ids, err = untypedReceipt(c.HostInterface().Delete(t.Context(), "1", "1"))
 			case "event.acknowledge":
-				ids, err = c.Event().Acknowledge(t.Context(), EventAcknowledgeParams{EventIDs: []string{"001", "1", "1"}})
+				ids, err = untypedReceipt(c.Event().Acknowledge(t.Context(), EventAcknowledgeParams{EventIDs: []EventID{"001", "1", "1"}}))
 			}
 			if err != nil || !slices.Equal(ids.IDs(), []string{"001", "1"}) {
 				t.Fatalf("legitimate repeated IDs = %v, error = %v", ids, err)
@@ -94,14 +94,14 @@ func TestNumericMutationIDContracts(t *testing.T) {
 				c := responseServer(t, func(req rpcRequest) string {
 					return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"%s":%s}}`, req.ID, key, result)
 				})
-				var ids IDReceipt
+				var ids IDReceipt[string]
 				var err error
 				if method == "mfa.delete" {
-					ids, err = c.MFA().Delete(t.Context(), "9007199254740993")
+					ids, err = untypedReceipt(c.MFA().Delete(t.Context(), "9007199254740993"))
 				} else {
-					ids, err = c.HostInterface().MassRemove(t.Context(), HostInterfaceMassRemoveParams{
-						HostIDs: []string{"1"}, Interfaces: []HostInterfaceMatchInput{{IP: "192.0.2.1", Port: "10050"}},
-					})
+					ids, err = untypedReceipt(c.HostInterface().MassRemove(t.Context(), HostInterfaceMassRemoveParams{
+						HostIDs: []HostID{"1"}, Interfaces: []HostInterfaceMatchInput{{IP: "192.0.2.1", Port: "10050"}},
+					}))
 				}
 				valid := result == `[9007199254740993]` || result == `["9007199254740993"]`
 				if valid && (err != nil || !slices.Equal(ids.IDs(), []string{"9007199254740993"})) {
@@ -169,7 +169,7 @@ func TestAutoregistrationUpdateRejectsInvalidReceipt(t *testing.T) {
 func TestSpecialMutationResponseCorrespondence(t *testing.T) {
 	for _, tc := range []struct {
 		name, key, result string
-		call              func(*Client) (IDReceipt, error)
+		call              func(*Client) (IDReceipt[string], error)
 		valid             bool
 	}{
 		{"massadd product", "interfaceids", `["10","11","12","13"]`, addFixtureInterfaces, true},
@@ -206,35 +206,40 @@ func TestSpecialMutationResponseCorrespondence(t *testing.T) {
 	}
 }
 
-func addFixtureInterfaces(c *Client) (IDReceipt, error) {
+func addFixtureInterfaces(c *Client) (IDReceipt[string], error) {
 	item := HostInterfaceInput{Type: 1, Main: 0, UseIP: 1, IP: "192.0.2.1", Port: "10050"}
-	return c.HostInterface().MassAdd(context.Background(), HostInterfaceMassAddParams{
+	return untypedReceipt(c.HostInterface().MassAdd(context.Background(), HostInterfaceMassAddParams{
 		Hosts: []HostRef{{HostID: "1"}, {HostID: "2"}}, Interfaces: []HostInterfaceInput{item, item},
-	})
+	}))
 }
 
-func removeFixtureInterfaces(c *Client) (IDReceipt, error) {
-	return c.HostInterface().MassRemove(context.Background(), HostInterfaceMassRemoveParams{
-		HostIDs: []string{"1"}, Interfaces: []HostInterfaceMatchInput{{IP: "192.0.2.1", Port: "10050"}},
-	})
+func removeFixtureInterfaces(c *Client) (IDReceipt[string], error) {
+	return untypedReceipt(c.HostInterface().MassRemove(context.Background(), HostInterfaceMassRemoveParams{
+		HostIDs: []HostID{"1"}, Interfaces: []HostInterfaceMatchInput{{IP: "192.0.2.1", Port: "10050"}},
+	}))
 }
 
-func replaceFixtureInterfaces(c *Client) (IDReceipt, error) {
-	return c.HostInterface().ReplaceHostInterfaces(context.Background(), HostInterfaceReplaceParams{
+func replaceFixtureInterfaces(c *Client) (IDReceipt[string], error) {
+	return untypedReceipt(c.HostInterface().ReplaceHostInterfaces(context.Background(), HostInterfaceReplaceParams{
 		HostID: "1", Interfaces: []HostInterfaceUpdateInput{
-			{InterfaceID: new("41")},
+			{InterfaceID: new(HostInterfaceID("41"))},
 			{Type: new(InterfaceTypeAgent), Main: new(0), UseIP: new(1), IP: new("192.0.2.1"), DNS: new(""), Port: new("10050")},
-			{InterfaceID: new("41")},
+			{InterfaceID: new(HostInterfaceID("41"))},
 			{Type: new(InterfaceTypeAgent), Main: new(0), UseIP: new(1), IP: new("192.0.2.2"), DNS: new(""), Port: new("10050")},
 		},
-	})
+	}))
 }
 
-func createFixtureTasks(c *Client) (IDReceipt, error) {
+func createFixtureTasks(c *Client) (IDReceipt[string], error) {
 	p := TaskCreateParams{Request: CheckNowRequest{ItemID: "42"}}
-	return c.Task().Create(context.Background(), p, p)
+	return untypedReceipt(c.Task().Create(context.Background(), p, p))
 }
 
-func acknowledgeFixtureEvents(c *Client) (IDReceipt, error) {
-	return c.Event().Acknowledge(context.Background(), EventAcknowledgeParams{EventIDs: []string{"42", "43", "42"}})
+func acknowledgeFixtureEvents(c *Client) (IDReceipt[string], error) {
+	return untypedReceipt(c.Event().Acknowledge(context.Background(), EventAcknowledgeParams{EventIDs: []EventID{"42", "43", "42"}}))
+}
+
+// Adapt heterogeneous methods for the shared wire correspondence table.
+func untypedReceipt[I ~string](r IDReceipt[I], err error) (IDReceipt[string], error) {
+	return IDReceipt[string](r), err
 }

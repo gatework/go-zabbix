@@ -15,12 +15,12 @@ func (c *Client) Task() TaskAPI { return TaskAPI{c} }
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/task/object
 type Task struct {
 	Request json.RawMessage `json:"request,omitempty"`
-	TaskID  string          `json:"taskid,omitempty"`
+	TaskID  TaskID          `json:"taskid,omitempty"`
 	Type    string          `json:"type,omitempty"`
 	Status  string          `json:"status,omitempty"`
 	Clock   string          `json:"clock,omitempty"`
 	TTL     string          `json:"ttl,omitempty"`
-	ProxyID string          `json:"proxyid,omitempty"`
+	ProxyID ProxyID         `json:"proxyid,omitempty"`
 	Result  json.RawMessage `json:"result,omitempty"`
 }
 
@@ -28,16 +28,16 @@ type Task struct {
 // does NOT accept the common query options (limit, sort, filter, search), so it
 // exposes only its supported parameters.
 // TaskGetParams queries the list form of task.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
+// Use Fields or Extend for projections. RelationSelection also supports Count.
 type TaskGetParams struct {
-	Output  any      `json:"output,omitempty"`
-	TaskIDs []string `json:"taskids,omitzero"`
+	Output  Selection `json:"output,omitzero"`
+	TaskIDs []TaskID  `json:"taskids,omitzero"`
 }
 
 // Create creates tasks and returns the new task ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/task/create
-func (s TaskAPI) Create(ctx context.Context, tasks ...TaskCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "task.create", "taskids", tasks)
+func (s TaskAPI) Create(ctx context.Context, tasks ...TaskCreateParams) (IDReceipt[TaskID], error) {
+	return mutateIDs[TaskID](ctx, s.client, "task.create", "taskids", tasks)
 }
 
 // Get retrieves tasks matching params.
@@ -47,6 +47,6 @@ func (s TaskAPI) Get(ctx context.Context, params TaskGetParams) ([]Task, error) 
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s TaskAPI) GetMap(ctx context.Context, params TaskGetParams) (map[string]Task, error) {
-	return getMap[Task](ctx, s.client, "task.get", params)
+func (s TaskAPI) GetMap(ctx context.Context, params TaskGetParams) (map[TaskID]Task, error) {
+	return getMap[TaskID, Task](ctx, s.client, "task.get", "taskid", params)
 }

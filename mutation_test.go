@@ -136,8 +136,7 @@ func TestEventAcknowledgePreservesZeroSeverityAndIndefiniteSuppression(t *testin
 		return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"eventids":["42"]}}`, req.ID)
 	})
 	ids, err := c.Event().Acknowledge(context.Background(), EventAcknowledgeParams{
-		EventIDs: []string{"42"}, Action: AckActionChangeSeverity | AckActionSuppress,
-		Severity: new(SeverityNotClassified), SuppressUntil: new(int64(0)),
+		EventIDs: []EventID{"42"}, Severity: new(SeverityNotClassified), SuppressUntil: new(int64(0)),
 	})
 	if err != nil || ids.Len() != 1 || ids.IDs()[0] != "42" {
 		t.Fatalf("acknowledged IDs = %v, error = %v", ids, err)
@@ -147,17 +146,17 @@ func TestEventAcknowledgePreservesZeroSeverityAndIndefiniteSuppression(t *testin
 func TestEventAcknowledgeNormalizesNumericIDsWithoutLosingPrecision(t *testing.T) {
 	for _, tc := range []struct {
 		result string
-		want   []string
+		want   []EventID
 	}{
-		{`[42]`, []string{"42"}},
-		{`["42"]`, []string{"42"}},
-		{`[9007199254740993,"18446744073709551615"]`, []string{"9007199254740993", "18446744073709551615"}},
+		{`[42]`, []EventID{"42"}},
+		{`["42"]`, []EventID{"42"}},
+		{`[9007199254740993,"18446744073709551615"]`, []EventID{"9007199254740993", "18446744073709551615"}},
 	} {
 		t.Run(tc.result, func(t *testing.T) {
 			c := responseServer(t, func(req rpcRequest) string {
 				return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"eventids":%s}}`, req.ID, tc.result)
 			})
-			ids, err := c.Event().Acknowledge(context.Background(), EventAcknowledgeParams{EventIDs: tc.want, Action: AckActionAcknowledge})
+			ids, err := c.Event().Acknowledge(context.Background(), EventAcknowledgeParams{EventIDs: tc.want, Acknowledged: new(true)})
 			if err != nil || !slices.Equal(ids.IDs(), tc.want) {
 				t.Fatalf("acknowledged IDs = %v, want %v, error = %v", ids, tc.want, err)
 			}
@@ -171,7 +170,7 @@ func TestEventAcknowledgeRejectsMalformedNumericIDs(t *testing.T) {
 			c := responseServer(t, func(req rpcRequest) string {
 				return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"eventids":%s}}`, req.ID, result)
 			})
-			ids, err := c.Event().Acknowledge(context.Background(), EventAcknowledgeParams{EventIDs: []string{"42"}, Action: AckActionAcknowledge})
+			ids, err := c.Event().Acknowledge(context.Background(), EventAcknowledgeParams{EventIDs: []EventID{"42"}, Acknowledged: new(true)})
 			var requestErr *RequestError
 			if err == nil || ids.IDs() != nil || !errors.As(err, &requestErr) || requestErr.Method != "event.acknowledge" {
 				t.Fatalf("malformed acknowledged IDs = %v, error = %v", ids, err)
@@ -197,22 +196,17 @@ func TestEventAcknowledgeRejectsIncompleteOrConflictingActions(t *testing.T) {
 		return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"eventids":["42"]}}`, req.ID)
 	})
 	for name, params := range map[string]EventAcknowledgeParams{
-		"missing severity":            {Action: AckActionChangeSeverity},
-		"missing suppression":         {Action: AckActionSuppress},
-		"missing cause":               {Action: AckActionChangeToSymptom},
-		"missing message":             {Action: AckActionAddMessage},
-		"empty message":               {Action: AckActionAddMessage, Message: new("")},
-		"invalid severity":            {Action: AckActionChangeSeverity, Severity: new(Severity(6))},
-		"invalid cause":               {Action: AckActionChangeToSymptom, CauseEventID: new("0")},
-		"unexpected cause":            {Action: AckActionAcknowledge, CauseEventID: new("43")},
-		"conflicting acknowledgement": {Action: AckActionAcknowledge | AckActionUnacknowledge},
-		"conflicting suppression":     {Action: AckActionSuppress | AckActionUnsuppress},
-		"closing while suppressing":   {Action: AckActionClose | AckActionSuppress},
-		"conflicting rank":            {Action: AckActionChangeToCause | AckActionChangeToSymptom},
-		"unsupported action":          {Action: 1 << 9},
+		"empty message":               {Message: new("")},
+		"invalid severity":            {Severity: new(Severity(6))},
+		"invalid cause":               {CauseEventID: new(EventID("0"))},
+		"negative suppression time":   {SuppressUntil: new(int64(-1))},
+		"conflicting suppression":     {SuppressUntil: new(int64(0)), Unsuppress: true},
+		"closing while suppressing":   {Close: true, SuppressUntil: new(int64(0))},
+		"closing while unsuppressing": {Close: true, Unsuppress: true},
+		"conflicting rank":            {MakeCause: true, CauseEventID: new(EventID("43"))},
 	} {
 		t.Run(name, func(t *testing.T) {
-			params.EventIDs = []string{"42"}
+			params.EventIDs = []EventID{"42"}
 			_, err := c.Event().Acknowledge(context.Background(), params)
 			var requestErr *RequestError
 			if !errors.As(err, &requestErr) || requestErr.Kind != ErrorKindInvalidParams || requestErr.Method != "event.acknowledge" {
@@ -232,7 +226,7 @@ func TestHostInterfaceEmptyResultsAreOnlyAllowedForRemovalAndReplacement(t *test
 					}
 					return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":%s}`, req.ID, result)
 				})
-				var ids IDReceipt
+				var ids IDReceipt[HostInterfaceID]
 				var err error
 				switch operation {
 				case "massadd":
@@ -241,7 +235,7 @@ func TestHostInterfaceEmptyResultsAreOnlyAllowedForRemovalAndReplacement(t *test
 					})
 				case "massremove":
 					ids, err = c.HostInterface().MassRemove(context.Background(), HostInterfaceMassRemoveParams{
-						HostIDs: []string{"1"}, Interfaces: []HostInterfaceMatchInput{{IP: "192.0.2.1", Port: "10050"}},
+						HostIDs: []HostID{"1"}, Interfaces: []HostInterfaceMatchInput{{IP: "192.0.2.1", Port: "10050"}},
 					})
 				case "replacehostinterfaces":
 					ids, err = c.HostInterface().ReplaceHostInterfaces(context.Background(), HostInterfaceReplaceParams{HostID: "1", Interfaces: []HostInterfaceUpdateInput{}})

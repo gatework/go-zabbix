@@ -1,0 +1,71 @@
+# Domain design review for v0.8.0
+
+The SDK already had useful boundaries. The client owns HTTP, credentials
+and atomic output decoding. Namespaces own the Zabbix operations. The review
+found three places where callers still had to reconstruct the rules themselves.
+
+1. **Identity and outcome.** A host and an item could be passed to the same
+   string parameter. Ordinary JSON decoding could also silently replace a
+   duplicate result key or an earlier per-sample failure. Distinct ID types
+   now protect Go calls. The protocol decoder checks ambiguous responses
+   before publishing results.
+2. **Business choices.** Several writes exposed independent fields that
+   described a single choice. For example, a caller could select one collector
+   mode and supply another collector's ID. Host monitoring, history targets,
+   event effects, schedules and map references now encode those choices.
+3. **Operations spanning several reads.** A caller could accidentally look up
+   all prototypes after a host search returned no results, or sample a rate
+   from another host. The SDK now handles scope, identity and credential
+   continuity for the three common read sequences.
+
+## Work by module
+
+The rows below cover the [68 namespaces](../testdata/contracts/methods.tsv)
+and the shared SDK code. Each links a rule to a regression or a contract
+check. The [verification record](verification.md) separates offline coverage
+from round trips against disposable servers.
+
+| Task | Scope | Rule and evidence |
+| --- | --- | --- |
+| T00 | All namespaces | [Method checks](../contract_matrix_test.go) verify both API lines, Go signatures, result keys and count selectors. [The generator](../scripts/contractgen.go) derives repetitive declarations. The test expectations for signatures and query capabilities are kept separately. |
+| T01 | Client, credentials, keyed results and receipts | [Identity tests](../protocol_identity_test.go) reject duplicate keys, conflicting row IDs, token identities and ambiguous push results. A projected row may omit its ID. The whole result is discarded on ambiguity. |
+| T02 | All list, count and write methods | [Compile checks](../testdata/compilefail/contract.go) reject interchanged resources, unsupported counts and invalid filter values. [Wire checks](../public_types_test.go) exercise explicit empty lists, zero, precision and ownership. |
+| T03 | apiinfo, authentication, autoregistration, configuration, housekeeping, module, serverinfo, settings | [Local checks](../public_types_test.go) guard settings, switches and partial updates. Global settings and object writes keep distinct receipts. [Version checks](../version_operations_test.go) exercise anonymous server information and extensions. |
+| T04 | host, hostgroup, hostinterface, hostprototype, proxy, proxygroup, template, templategroup, usermacro | [Collector and SNMP tests](../collection_variants_test.go) exercise assignment changes and credential combinations. [Verified replacement](../hostinterface_verified_test.go) checks readable fields and records unverified secret names. Host and global macros have different keys. |
+| T05 | dcheck, dhost, discoveryrule, discoveryruleprototype, drule, dservice, httptest, item, itemprototype, regexp, valuemap | [Collection tests](../host_collection_test.go) check nested inputs before I/O. HTTP fields retain order and repetitions. Discovery preprocessing has its own supported steps. Item and prototype identities stay distinct. |
+| T06 | history, trend, apmlog, apmmetric, apmspan, apmtrace, Metrics | [Push tests](../public_types_test.go) exercise the two destination forms. [Metric tests](../metrics_wire_test.go) preserve timestamps and observations. A supported unit and correct owner establish eligibility. Sampling additionally requires normal state. |
+| T07 | action, alert, ceprule, correlation, event, maintenance, problem, service, sla, task, trigger, triggerprototype | [Event tests](../event_validation_test.go) cover effects, calendars, actions, service status, SLA periods and CEP stages. [Correlation tests](../correlation_contract_test.go) cover host group readback, custom formula IDs and replacement operations. |
+| T08 | auditlog, connector, device, hanode, mediatype, mfa, report, role, script, token, user, userdirectory, usergroup | [Access tests](../write_access_test.go) separate host and template group rights, sharing and login settings. [Delivery tests](../write_notifications_test.go) check media-specific fields and scheduling. Audit and HA identifiers keep opaque keys. |
+| T09 | dashboard, graph, graphitem, graphprototype, hostdashboard, iconmap, image, map, templatedashboard | [Map tests](../map_target_test.go) cover targets and link endpoints. [Presentation tests](../write_dashboards_test.go) check widget data, graph identities and bounds. |
+| T10 | ItemPrototype.GetByHostGroups, Metrics.ResolveRateBindings, Event.TriggerItems | [Workflow tests](../workflows_test.go) check visible resources, original order, repeated pairs, wrong owners, cancellation and credential changes. [Scope tests](../example_versions_test.go) guard empty group and empty host results. |
+| T11 | WebClient, examples, migration and development checks | [Frontend checks](../web_chart_test.go) retain chart bounds and cancellation. Charts take item IDs or a graph ID and use the web session. [Migration examples](../example_migration_test.go) exercise the typed application interfaces. |
+
+## Release review
+
+| Failure reproduced | Invariant after the fix | Regression |
+| --- | --- | --- |
+| A late or malformed login returned a session ID that the application already held. Cleanup logged it out. | Only clean up a session that the login can identify as new. Check user identity before installing credentials. | [API sessions](../auth_binding_test.go), [web sessions](../web_session_test.go) |
+| A chart response expired a working session or a graph used a different path's cookie. | Send the verified cookies for the actual chart path. Isolate response cookies from the installed session. | [Chart reads](../web_chart_test.go) |
+| Conflicting fields let a scoped lookup continue with the wrong owner or let a stale interface snapshot authorize replacement. | Stop at the ambiguous response. Check the full snapshot again after a write. | [Scoped reads](../workflows_test.go), [interface replacement](../hostinterface_verified_test.go) |
+| A later key hid an earlier script or import result. An SLA column referred to a different service. | Reject ambiguous outcomes, match grouped scripts to filters and preserve the server's validated SLA column order. | [Special outcomes](../outcome_test.go), [script groups](../sdk_regression_test.go) |
+| A sample past the truncation probe belonged to another item. Duplicate fields or invalid rates distorted the series. | Check ownership before publishing any sample. Preserve observed zero and weight repeated trend hours by count. | [Wire values](../metrics_wire_test.go), [observations](../traffic_samples_test.go) |
+
+Two checks cover the shared boundaries. [Concurrent requests](../client_envelope_test.go)
+mix successful and failed calls on a single client, checking request IDs,
+atomic output and error redaction. [The consumer build](../scripts/check-examples.sh)
+compiles the current documentation outside the SDK module during `make check`.
+
+## What the caller still decides
+
+- Resolve application permissions before choosing circuit endpoints or
+  delivering an alert. A trigger may reference many items. The SDK returns
+  the set and cannot infer the intended direction.
+- Use a fixed time range for related reads. Credential continuity cannot
+  guarantee that the server's data remains unchanged between requests.
+- Reconcile an ambiguous write before retrying. A transport failure can
+  happen after the server applied a change. A successful receipt alone
+  does not prove that the stored configuration matches the intended one.
+- Keep explicit version selection, raw extension calls and application policy
+  separate. The server still evaluates expressions, permissions and rules
+  that depend on stored configuration. See the [migration guide](../MIGRATION.md)
+  and the [API contract maintenance steps](api-contracts.md#reading-and-maintaining-the-matrices).

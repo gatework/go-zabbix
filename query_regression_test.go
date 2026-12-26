@@ -27,8 +27,8 @@ func TestLLDOverridesOnWire(t *testing.T) {
 	for _, v := range []Version{Version74, Version80} {
 		t.Run(string(v), func(t *testing.T) {
 			t.Parallel()
-			q := DiscoveryRuleGetParams{SelectOverrides: "extend"}
-			p := DiscoveryRulePrototypeGetParams{SelectOverrides: "extend"}
+			q := DiscoveryRuleGetParams{SelectOverrides: Extend()}
+			p := DiscoveryRulePrototypeGetParams{SelectOverrides: Extend()}
 			c := versionedQueryFixture(t, v, "discoveryrule.get", query, "["+row+`,{"itemid":"102","overrides":[]},{"itemid":"103"}]`)
 			rows, err := c.DiscoveryRule().Get(t.Context(), q)
 			if err != nil || len(rows) != 3 || rows[1].LLDRuleOverrides == nil || rows[2].LLDRuleOverrides != nil {
@@ -61,7 +61,7 @@ func TestEmptyAPMProjection(t *testing.T) {
 	t.Parallel()
 	from, till := new(int64(10)), new(int64(20))
 	ctx := t.Context()
-	output := []string{}
+	output := Fields()
 	queries := map[string]func(*Client) (int, error){
 		"apmlog.get": func(c *Client) (int, error) {
 			r, e := c.APMLog().Get(ctx, APMLogGetParams{TimeFrom: from, TimeTill: till, Output: output})
@@ -103,24 +103,24 @@ func TestEmptySingletonProjection(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	for _, v := range []Version{Version74, Version80} {
-		for method, get := range map[string]func(*Client, any) (any, error){
-			"settings.get":         func(c *Client, o any) (any, error) { return c.Settings().GetFields(ctx, o) },
-			"authentication.get":   func(c *Client, o any) (any, error) { return c.Authentication().GetFields(ctx, o) },
-			"autoregistration.get": func(c *Client, o any) (any, error) { return c.Autoregistration().GetFields(ctx, o) },
-			"housekeeping.get":     func(c *Client, o any) (any, error) { return c.Housekeeping().GetFields(ctx, o) },
+		for method, get := range map[string]func(*Client, Selection) (any, error){
+			"settings.get":         func(c *Client, o Selection) (any, error) { return c.Settings().GetFields(ctx, o) },
+			"authentication.get":   func(c *Client, o Selection) (any, error) { return c.Authentication().GetFields(ctx, o) },
+			"autoregistration.get": func(c *Client, o Selection) (any, error) { return c.Autoregistration().GetFields(ctx, o) },
+			"housekeeping.get":     func(c *Client, o Selection) (any, error) { return c.Housekeeping().GetFields(ctx, o) },
 		} {
 			c := versionedQueryFixture(t, v, method, `{"output":[]}`, "[]")
-			got, err := get(c, []string{})
+			got, err := get(c, Fields())
 			if err != nil || got == nil {
 				t.Errorf("%s empty projection: %v", method, err)
 			}
 			c = versionedQueryFixture(t, v, method, `{"output":"extend"}`, "[]")
-			_, err = get(c, "extend")
+			_, err = get(c, Extend())
 			assertQueryError(t, err, method, ErrorKindDecode)
 		}
 	}
 	c := versionedQueryFixture(t, Version80, "serverinfo.get", `{"serverid":"demo","output":[]}`, "[]")
-	info, err := c.ServerInfo().Get(ctx, ServerInfoGetParams{ServerID: "demo", Output: []string{}})
+	info, err := c.ServerInfo().Get(ctx, ServerInfoGetParams{ServerID: "demo", Output: Fields()})
 	if err != nil || info == nil {
 		t.Errorf("empty heartbeat: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestServerInfoProjectionIdentity(t *testing.T) {
 			t.Error("unverified server identity returned")
 		}
 	}
-	params.Output = []string{"lastaccess"}
+	params.Output = Fields("lastaccess")
 	c := versionedQueryFixture(t, Version80, method, `{"serverid":"demo","output":["lastaccess"]}`, `{"lastaccess":1}`)
 	if got, err := c.ServerInfo().Get(t.Context(), params); err != nil || got.LastAccess != 1 {
 		t.Fatalf("heartbeat without projected ID: %v", err)
@@ -157,7 +157,7 @@ func TestHistoryPushVerifiesFailedRows(t *testing.T) {
 		{`{"itemid":9,"error":"disabled"}`, false}, {`{"itemid":"0","error":"bad"}`, false}, {`{}`, false},
 	} {
 		c := queryFixtureClient(t, "history.push", `[{"itemid":"8","value":1}]`, `{"response":"success","data":[`+r.body+"]}")
-		rows, err := c.History().Push(t.Context(), HistoryPushParams{ItemID: "8", Value: json.RawMessage("1")})
+		rows, err := c.History().Push(t.Context(), HistoryPushParams{Target: ByItemID("8"), Value: json.RawMessage("1")})
 		if r.valid {
 			if err != nil || len(rows) != 1 || rows[0].Error == "" {
 				t.Errorf("lost sample failure: %v", err)
@@ -182,10 +182,8 @@ func TestGuardedQueryForms(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = c.Event().GetMap(ctx, EventGetParams{GroupBy: []string{"objectid"}})
+		_, err = c.Event().GroupByObject(ctx, EventCountParams{Severities: []Severity{6}})
 		assertQueryError(t, err, "event.get", ErrorKindInvalidParams)
-		_, err = c.UserGroup().Get(ctx, UserGroupGetParams{LimitSelects: 1})
-		assertQueryError(t, err, "usergroup.get", ErrorKindInvalidParams)
 		if v == Version74 {
 			guard := func(err error) {
 				t.Helper()
@@ -193,8 +191,8 @@ func TestGuardedQueryForms(t *testing.T) {
 					t.Errorf("missing guard: %v", err)
 				}
 			}
-			for _, val := range []any{64, "65", []any{"1", 66}, []string{"63", "64"}} {
-				_, err = c.Connector().Count(ctx, ConnectorCountParams{Filter: map[string]any{"item_value_type": val}})
+			for _, val := range []FilterValue{Scalar(64), Scalar("65"), Values(1, 66), Values("63", "64")} {
+				_, err = c.Connector().Count(ctx, ConnectorCountParams{Filter: Filter{"item_value_type": val}})
 				guard(err)
 			}
 			for _, theme := range []string{"blue-classic-theme", "dark-classic-theme", "dark-blue-theme"} {
@@ -203,13 +201,13 @@ func TestGuardedQueryForms(t *testing.T) {
 				_, err = c.User().Update(ctx, UserUpdateParams{UserID: "9", Theme: &theme})
 				guard(err)
 			}
-			_, err = c.Event().Get(ctx, EventGetParams{Output: []string{"cep_ruleid"}})
+			_, err = c.Event().Get(ctx, EventGetParams{Output: Fields("cep_ruleid")})
 			guard(err)
-			_, err = c.Problem().Get(ctx, ProblemGetParams{SelectAcknowledges: []string{"details"}})
+			_, err = c.Problem().Get(ctx, ProblemGetParams{SelectAcknowledges: Fields("details")})
 			guard(err)
-			_, err = c.Event().Get(ctx, EventGetParams{SelectSuppressionData: []string{"cep_ruleid"}})
+			_, err = c.Event().Get(ctx, EventGetParams{SelectSuppressionData: Fields("cep_ruleid")})
 			guard(err)
-			_, err = c.Settings().GetFields(ctx, []string{"serverid"})
+			_, err = c.Settings().GetFields(ctx, Fields("serverid"))
 			guard(err)
 		}
 		c.CloseIdleConnections()

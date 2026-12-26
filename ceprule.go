@@ -1,6 +1,10 @@
 package zabbix
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+	"errors"
+)
 
 // CEPRuleAPI provides the ceprule methods.
 type CEPRuleAPI struct{ client *Client }
@@ -79,7 +83,7 @@ type CEPRule struct {
 	Filter      *CEPFilter     `json:"filter,omitempty"`
 	Window      *CEPWindow     `json:"window,omitempty"`
 	Operations  []CEPOperation `json:"operations,omitzero"`
-	CEPRuleID   string         `json:"cep_ruleid,omitempty"`
+	CEPRuleID   CEPRuleID      `json:"cep_ruleid,omitempty"`
 	Name        string         `json:"name,omitempty"`
 	WindowType  string         `json:"window_type,omitempty"`
 	Stop        string         `json:"stop,omitempty"`
@@ -98,16 +102,16 @@ type CEPFilterInput struct {
 
 // CEPConditionInput describes the CEPConditionInput object.
 type CEPConditionInput struct {
-	Type          *int    `json:"type,omitempty"`
-	Operator      *int    `json:"operator,omitempty"`
-	EventName     *string `json:"event_name,omitempty"`
-	Severity      *int    `json:"severity,omitempty"`
-	TimePeriod    *string `json:"time_period,omitempty"`
-	Tag           *string `json:"tag,omitempty"`
-	TagValue      *string `json:"tag_value,omitempty"`
-	HostName      *string `json:"host_name,omitempty"`
-	HostGroupName *string `json:"host_group_name,omitempty"`
-	FormulaID     *string `json:"formulaid,omitempty"`
+	Type          *int      `json:"type,omitempty"`
+	Operator      *int      `json:"operator,omitempty"`
+	EventName     *string   `json:"event_name,omitempty"`
+	Severity      *Severity `json:"severity,omitempty"`
+	TimePeriod    *string   `json:"time_period,omitempty"`
+	Tag           *string   `json:"tag,omitempty"`
+	TagValue      *string   `json:"tag_value,omitempty"`
+	HostName      *string   `json:"host_name,omitempty"`
+	HostGroupName *string   `json:"host_group_name,omitempty"`
+	FormulaID     *string   `json:"formulaid,omitempty"`
 }
 
 // CEPWindowInput describes the CEPWindowInput object.
@@ -125,16 +129,16 @@ type CEPWindowInput struct {
 // CEPOperationInput describes the CEPOperationInput object.
 type CEPOperationInput struct {
 	SortOrder        *int                     `json:"sortorder,omitempty"`
-	ExecuteWhen      *int                     `json:"execute_when,omitempty"`
+	ExecuteWhen      *CEPWhen                 `json:"execute_when,omitempty"`
 	Scope            *int                     `json:"scope,omitempty"`
 	Filter           *CEPOperationFilterInput `json:"filter,omitempty"`
 	ScopeFilter      *CEPOperationFilterInput `json:"scope_filter,omitempty"`
-	Type             *int                     `json:"type,omitempty"`
+	Type             *CEPEffectType           `json:"type,omitempty"`
 	EventName        *string                  `json:"event_name,omitempty"`
 	Tag              *string                  `json:"tag,omitempty"`
 	NewTag           *string                  `json:"new_tag,omitempty"`
 	TagValue         *string                  `json:"tag_value,omitempty"`
-	Severity         *int                     `json:"severity,omitempty"`
+	Severity         *Severity                `json:"severity,omitempty"`
 	SuppressDuration *string                  `json:"suppress_duration,omitempty"`
 }
 
@@ -147,10 +151,11 @@ type CEPOperationFilterInput struct {
 
 // CEPOperationConditionInput describes the CEPOperationConditionInput object.
 type CEPOperationConditionInput struct {
-	Type     *int    `json:"type,omitempty"`
-	Operator *int    `json:"operator,omitempty"`
-	Tag      *string `json:"tag,omitempty"`
-	TagValue *string `json:"tag_value,omitempty"`
+	FormulaID *string `json:"formulaid,omitempty"`
+	Type      *int    `json:"type,omitempty"`
+	Operator  *int    `json:"operator,omitempty"`
+	Tag       *string `json:"tag,omitempty"`
+	TagValue  *string `json:"tag_value,omitempty"`
 }
 
 // CEPRuleCreateParams describes the CEPRuleCreateParams object.
@@ -159,7 +164,7 @@ type CEPRuleCreateParams struct {
 	Window      *CEPWindowInput     `json:"window,omitempty"`
 	Operations  []CEPOperationInput `json:"operations,omitzero"`
 	Name        string              `json:"name"`
-	WindowType  *int                `json:"window_type,omitempty"`
+	WindowType  *CEPWindowType      `json:"window_type,omitempty"`
 	Stop        *int                `json:"stop,omitempty"`
 	SortOrder   *int                `json:"sortorder,omitempty"`
 	Description *string             `json:"description,omitempty"`
@@ -171,9 +176,9 @@ type CEPRuleUpdateParams struct {
 	Filter      *CEPFilterInput     `json:"filter,omitempty"`
 	Window      *CEPWindowInput     `json:"window,omitempty"`
 	Operations  []CEPOperationInput `json:"operations,omitzero"`
-	CEPRuleID   string              `json:"cep_ruleid"`
+	CEPRuleID   CEPRuleID           `json:"cep_ruleid"`
 	Name        *string             `json:"name,omitempty"`
-	WindowType  *int                `json:"window_type,omitempty"`
+	WindowType  *CEPWindowType      `json:"window_type,omitempty"`
 	Stop        *int                `json:"stop,omitempty"`
 	SortOrder   *int                `json:"sortorder,omitempty"`
 	Description *string             `json:"description,omitempty"`
@@ -181,55 +186,46 @@ type CEPRuleUpdateParams struct {
 }
 
 // ResetTimeWindows clears the accumulated state of one rule.
-func (s CEPRuleAPI) ResetTimeWindows(ctx context.Context, id string) (IDReceipt, error) {
+func (s CEPRuleAPI) ResetTimeWindows(ctx context.Context, id CEPRuleID) (IDReceipt[CEPRuleID], error) {
 	const method = "ceprule.resettimewindows"
 	if err := requireWriteID(id, "cep_ruleid"); err != nil {
-		return IDReceipt{}, requestError(method, ErrorKindInvalidParams, err)
+		return IDReceipt[CEPRuleID]{}, requestError(method, ErrorKindInvalidParams, err)
 	}
-	var result struct {
-		ID string `json:"cep_ruleid"`
+	var result json.RawMessage
+	if err := s.client.call(ctx, method, map[string]CEPRuleID{"cep_ruleid": id}, &result); err != nil {
+		return IDReceipt[CEPRuleID]{}, err
 	}
-	if err := s.client.call(ctx, method, map[string]string{"cep_ruleid": id}, &result); err != nil {
-		return IDReceipt{}, err
+	var reported CEPRuleID
+	if err := decodeProtocolObject(result, map[string]any{"cep_ruleid": &reported}); err != nil {
+		return IDReceipt[CEPRuleID]{}, resultError(method, err)
 	}
-	if canonicalID(result.ID) != canonicalID(id) {
-		return IDReceipt{}, requestError(method, ErrorKindProtocol, ValidationError("unexpected rule id"))
+	if canonicalID(reported) != canonicalID(id) {
+		return IDReceipt[CEPRuleID]{}, requestError(method, ErrorKindProtocol, errors.New("unexpected rule id"))
 	}
-	return IDReceipt{[]string{result.ID}}, nil
+	return IDReceipt[CEPRuleID]{[]string{string(reported)}}, nil
 }
 
 // CEPRuleGetParams selects records for ceprule.get.
 type CEPRuleGetParams struct {
-	CEPRuleIDs             []string       `json:"cep_ruleids,omitzero"`
-	SelectFilter           any            `json:"selectFilter,omitempty"`
-	SelectOperations       any            `json:"selectOperations,omitempty"`
-	SelectWindow           any            `json:"selectWindow,omitempty"`
-	SortField              []string       `json:"sortfield,omitzero"`
-	ExcludeSearch          *bool          `json:"excludeSearch,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Limit                  int            `json:"limit,omitempty"`
-	Output                 any            `json:"output,omitempty"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            *bool          `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled *bool          `json:"searchWildcardsEnabled,omitempty"`
-	SortOrder              []string       `json:"sortorder,omitzero"`
-	StartSearch            *bool          `json:"startSearch,omitempty"`
+	CEPRuleIDs             []CEPRuleID `json:"cep_ruleids,omitzero"`
+	SelectFilter           Selection   `json:"selectFilter,omitzero"`
+	SelectOperations       Selection   `json:"selectOperations,omitzero"`
+	SelectWindow           Selection   `json:"selectWindow,omitzero"`
+	SortField              []string    `json:"sortfield,omitzero"`
+	ExcludeSearch          *bool       `json:"excludeSearch,omitempty"`
+	Filter                 Filter      `json:"filter,omitzero"`
+	Limit                  int         `json:"limit,omitempty"`
+	Output                 Selection   `json:"output,omitzero"`
+	Search                 Search      `json:"search,omitzero"`
+	SearchByAny            *bool       `json:"searchByAny,omitempty"`
+	SearchWildcardsEnabled *bool       `json:"searchWildcardsEnabled,omitempty"`
+	SortOrder              []string    `json:"sortorder,omitzero"`
+	StartSearch            *bool       `json:"startSearch,omitempty"`
 }
 
 // Get queries ceprule.get.
 func (s CEPRuleAPI) Get(ctx context.Context, params CEPRuleGetParams) ([]CEPRule, error) {
 	return getList[CEPRule](ctx, s.client, "ceprule.get", params)
-}
-
-// CEPRuleCountParams selects records for ceprule.get.
-type CEPRuleCountParams struct {
-	CEPRuleIDs             []string       `json:"cep_ruleids,omitzero"`
-	ExcludeSearch          *bool          `json:"excludeSearch,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            *bool          `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled *bool          `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            *bool          `json:"startSearch,omitempty"`
 }
 
 // Count queries ceprule.get.
@@ -238,30 +234,55 @@ func (s CEPRuleAPI) Count(ctx context.Context, params CEPRuleCountParams) (uint6
 }
 
 // GetMap returns records keyed by their IDs.
-func (s CEPRuleAPI) GetMap(ctx context.Context, params CEPRuleGetParams) (map[string]CEPRule, error) {
-	return getMap[CEPRule](ctx, s.client, "ceprule.get", params)
+func (s CEPRuleAPI) GetMap(ctx context.Context, params CEPRuleGetParams) (map[CEPRuleID]CEPRule, error) {
+	return getMap[CEPRuleID, CEPRule](ctx, s.client, "ceprule.get", "cep_ruleid", params)
 }
 
 func (p CEPRuleCreateParams) validate() error {
-	if p.Name == "" {
-		return ValidationError("rule name is required")
+	if p.Name == "" || p.SortOrder == nil {
+		return ValidationError("CEP rule name and sort order are required")
 	}
-	return nil
+	if p.WindowType == nil {
+		p.WindowType = new(CEPWindowTypeNone)
+	}
+	if err := checkCEPSettings(p.SortOrder, p.Status, p.Stop, p.Filter); err != nil {
+		return err
+	}
+	if err := checkCEPWindow(p.WindowType, p.Window, true); err != nil {
+		return err
+	}
+	return checkCEPOperations(p.WindowType, p.Operations, true)
 }
-func (p CEPRuleUpdateParams) validate() error { return requireWriteID(p.CEPRuleID, "cep_ruleid") }
-func (p CEPRuleUpdateParams) writeID() string { return p.CEPRuleID }
+
+func (p CEPRuleUpdateParams) validate() error {
+	if err := requireWriteID(p.CEPRuleID, "cep_ruleid"); err != nil {
+		return err
+	}
+	if p.Name != nil && *p.Name == "" {
+		return ValidationError("CEP rule name is empty")
+	}
+	if err := checkCEPSettings(p.SortOrder, p.Status, p.Stop, p.Filter); err != nil {
+		return err
+	}
+	if err := checkCEPWindow(p.WindowType, p.Window, false); err != nil {
+		return err
+	}
+	return checkCEPOperations(p.WindowType, p.Operations, false)
+}
+
+func (p CEPRuleUpdateParams) writeID() CEPRuleID { return p.CEPRuleID }
 
 // Create invokes ceprule.create.
-func (s CEPRuleAPI) Create(ctx context.Context, params ...CEPRuleCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "ceprule.create", "cep_ruleids", params)
+func (s CEPRuleAPI) Create(ctx context.Context, params ...CEPRuleCreateParams) (IDReceipt[CEPRuleID], error) {
+	return mutateIDs[CEPRuleID](ctx, s.client, "ceprule.create", "cep_ruleids", params)
 }
 
 // Update invokes ceprule.update.
-func (s CEPRuleAPI) Update(ctx context.Context, params ...CEPRuleUpdateParams) (IDReceipt, error) {
-	return updateIDs(ctx, s.client, "ceprule.update", "cep_ruleids", params)
+func (s CEPRuleAPI) Update(ctx context.Context, params ...CEPRuleUpdateParams) (IDReceipt[CEPRuleID], error) {
+	return updateIDs[CEPRuleID](ctx, s.client, "ceprule.update", "cep_ruleids", params)
 }
 
 // Delete invokes ceprule.delete.
-func (s CEPRuleAPI) Delete(ctx context.Context, params ...string) (IDReceipt, error) {
+func (s CEPRuleAPI) Delete(ctx context.Context, params ...CEPRuleID) (IDReceipt[CEPRuleID], error) {
 	return deleteIDs(ctx, s.client, "ceprule.delete", "cep_ruleids", params)
 }

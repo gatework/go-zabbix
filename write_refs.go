@@ -4,21 +4,21 @@ import "strings"
 
 // HostRef identifies an existing object in a write operation.
 type HostRef struct {
-	HostID string `json:"hostid"`
+	HostID HostID `json:"hostid"`
 }
 
 func (p HostRef) validate() error { return requireWriteID(p.HostID, "HostRef.HostID") }
 
 // HostGroupRef identifies an existing object in a write operation.
 type HostGroupRef struct {
-	GroupID string `json:"groupid"`
+	GroupID HostGroupID `json:"groupid"`
 }
 
 func (p HostGroupRef) validate() error { return requireWriteID(p.GroupID, "HostGroupRef.GroupID") }
 
 // TemplateGroupRef identifies an existing object in a write operation.
 type TemplateGroupRef struct {
-	GroupID string `json:"groupid"`
+	GroupID TemplateGroupID `json:"groupid"`
 }
 
 func (p TemplateGroupRef) validate() error {
@@ -27,42 +27,42 @@ func (p TemplateGroupRef) validate() error {
 
 // TemplateRef identifies an existing object in a write operation.
 type TemplateRef struct {
-	TemplateID string `json:"templateid"`
+	TemplateID TemplateID `json:"templateid"`
 }
 
 func (p TemplateRef) validate() error { return requireWriteID(p.TemplateID, "TemplateRef.TemplateID") }
 
 // UserRef identifies an existing object in a write operation.
 type UserRef struct {
-	UserID string `json:"userid"`
+	UserID UserID `json:"userid"`
 }
 
 func (p UserRef) validate() error { return requireWriteID(p.UserID, "UserRef.UserID") }
 
 // UserGroupRef identifies an existing object in a write operation.
 type UserGroupRef struct {
-	UsrGrpID string `json:"usrgrpid"`
+	UsrGrpID UserGroupID `json:"usrgrpid"`
 }
 
 func (p UserGroupRef) validate() error { return requireWriteID(p.UsrGrpID, "UserGroupRef.UsrGrpID") }
 
 // ServiceRef identifies an existing object in a write operation.
 type ServiceRef struct {
-	ServiceID string `json:"serviceid"`
+	ServiceID ServiceID `json:"serviceid"`
 }
 
 func (p ServiceRef) validate() error { return requireWriteID(p.ServiceID, "ServiceRef.ServiceID") }
 
 // TriggerRef identifies an existing object in a write operation.
 type TriggerRef struct {
-	TriggerID string `json:"triggerid"`
+	TriggerID TriggerID `json:"triggerid"`
 }
 
 func (p TriggerRef) validate() error { return requireWriteID(p.TriggerID, "TriggerRef.TriggerID") }
 
 // ScriptRef identifies an existing object in a write operation.
 type ScriptRef struct {
-	ScriptID string `json:"scriptid"`
+	ScriptID ScriptID `json:"scriptid"`
 }
 
 func (p ScriptRef) validate() error { return requireWriteID(p.ScriptID, "ScriptRef.ScriptID") }
@@ -82,7 +82,7 @@ func (p TagInput) validate() error {
 }
 
 // requireWriteID accepts decimal wire IDs without converting through a machine integer.
-func requireWriteID(id, field string) error {
+func requireWriteID[I ~string](id I, field string) error {
 	if !positiveDecimalID(id) {
 		return ValidationError(strings.ToLower(field) + " must be a positive decimal id")
 	}
@@ -91,7 +91,7 @@ func requireWriteID(id, field string) error {
 
 // positiveDecimalID is shared by request and response validation. The caller
 // decides whether a bad ID is a local mistake or a protocol violation.
-func positiveDecimalID(id string) bool {
+func positiveDecimalID[I ~string](id I) bool {
 	nonzero := false
 	for i := range len(id) {
 		if id[i] < '0' || id[i] > '9' {

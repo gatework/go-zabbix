@@ -149,3 +149,6 @@ type APIError struct {
 }
 
 func (e *APIError) Error() string { return fmt.Sprintf("zabbix: api error %d", e.Code) }
+
+// ErrTriggerUnavailable means the requested event has no visible source trigger.
+var ErrTriggerUnavailable = errors.New("zabbix: source trigger unavailable")

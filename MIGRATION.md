@@ -1,3 +1,290 @@
+# Migrating from v0.7.0
+
+Version v0.8.0 breaks Go source compatibility. Keep the import path, Go 1.26
+minimum and existing `New` or `Dial` setup. Start with resource IDs in your
+interfaces and test doubles, then migrate reads and finally rebuild mutation
+inputs. See the [method signatures](testdata/contracts/signatures.tsv) and
+[version matrix](docs/api-contracts.md) for the affected APIs.
+
+The Go blocks in this section form one file. The [earlier migrations](#earlier-migrations)
+describe the APIs of past releases.
+
+## IDs, maps and receipts
+
+Keep decimal IDs as strings at the storage boundary. Convert each incoming
+value to the ID type of its resource, including elements of slices. A type
+conversion preserves digits and performs no validation. Convert back with
+`string(host.HostID)` where your application needs plain text.
+
+```go
+package migration
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/gatework/go-zabbix"
+)
+
+func hosts(ctx context.Context, client *zabbix.Client, raw []string) (map[zabbix.HostID]zabbix.Host, error) {
+	if len(raw) == 0 {
+		return map[zabbix.HostID]zabbix.Host{}, nil
+	}
+	ids := make([]zabbix.HostID, len(raw))
+	for i, id := range raw {
+		ids[i] = zabbix.HostID(id)
+	}
+	return client.Host().GetMap(ctx, zabbix.HostGetParams{
+		HostIDs:          ids,
+		Output:           zabbix.Fields("hostid", "host", "name"),
+		SelectInterfaces: zabbix.Count(),
+		Filter:           zabbix.Filter{"status": zabbix.Scalar(0)},
+		Search:           zabbix.Search{"name": zabbix.Text("edge")},
+	})
+}
+```
+
+- Use `HostGroupID` and `TemplateGroupID` for the respective groups. Separate
+  `ItemID` from `ItemPrototypeID` and `HostMacroID` from `GlobalMacroID`.
+  For optional fields take the address of the typed value, e.g. `new(zabbix.EventID("42"))`.
+  Keep `TraceID`, `SpanID` and `DeviceUUID` in their original formats.
+- Update map keys too. Script lookups by host or event return `map[HostID][]Script`
+  or `map[EventID][]Script`. `UserMacro().GetGlobalMap` uses `GlobalMacroID`.
+- Replace a bare `IDReceipt` with the method's result type, e.g. `IDReceipt[HostID]`.
+  `SingleID()` returns `(HostID, bool)` in this case. `IDs()` copies the IDs in
+  server order. Settings updates that return `FieldReceipt` keep that type.
+
+## Projections, filters and grouped results
+
+| v0.7.0 input | v0.8.0 input |
+| --- | --- |
+| `Output: []string{"name"}` or a field list in `GetFields` | `zabbix.Fields("name")` |
+| `"extend"` | `zabbix.Extend()` |
+| Omitted or explicitly empty field list | Omit the selector field to use the server default. Use `zabbix.Fields()` for an empty list. Guard `Fields(names...)` with `names != nil` when converting optional slices. |
+| `SelectInterfaces: "count"` | `zabbix.Count()` works only on `RelationSelection` fields. `Selection` accepts `Fields` and `Extend`. |
+| Exact filter values in `map[string]any` | `zabbix.Filter{"host": zabbix.Values("r1", "r2")}` or `Scalar` for a single value. Use one element type per list. |
+| Search patterns | `zabbix.Search{"name": zabbix.Texts("edge", "core")}` or `Text` for one pattern. |
+| `UserGetParams.GetAccess` | Use `new(false)` for explicit false or nil to omit. Remove `UserGroupGetParams.LimitSelects`. |
+| `EventGetParams.GroupBy` | Pass `EventCountParams` to `Event().GroupByObject` for object IDs or `CountByObject` for per-object counts. Grouped rows have no event ID. |
+
+A zero count has a non-nil `Relation.Count`. An empty selection of records has
+a non-nil, empty `Items` slice. An omitted relation has both fields nil.
+`Event.RelatedObject` is now a `SelectedObject[map[string]json.RawMessage]`.
+Check `Present` and then `Value != nil` before dereferencing. Decode each
+requested field into its expected type to preserve large numbers.
+
+## Hosts and SNMP
+
+Replace `MonitoredBy`, `ProxyID` and `ProxyGroupID` on host writes with one
+`Monitoring` value. The zero value omits the assignment. Use `MonitorByServer()`
+for the explicit server mode, `MonitorByProxy(id)` or `MonitorByProxyGroup(id)`.
+On updates `KeepCollector(zabbix.MonitoredByProxy)` relies on the stored ID.
+`RetargetProxy(id)` and `RetargetProxyGroup(id)` send only the corresponding
+ID, with `"0"` as an explicit clear.
+
+```go
+func assign(ctx context.Context, client *zabbix.Client, host zabbix.HostID, proxy zabbix.ProxyID) (zabbix.IDReceipt[zabbix.HostID], error) {
+	return client.Host().Update(ctx, zabbix.HostUpdateParams{
+		HostID: host, Monitoring: zabbix.MonitorByProxy(proxy),
+	})
+}
+
+func snmp(name, auth, privacy string) *zabbix.SNMPInterfaceInput {
+	return zabbix.SNMPv3(name, zabbix.SNMPAuthPriv(
+		zabbix.SNMPAuthProtocolSHA256, auth, zabbix.SNMPPrivProtocolAES128, privacy,
+	))
+}
+```
+
+Other profiles use `SNMPv1(community)`, `SNMPv2c(community)` or `SNMPv3`
+with `SNMPNoAuth()` or `SNMPAuth(protocol, passphrase)`. Use `details.Update()`
+to copy complete settings into an update. A partial `SNMPInterfaceUpdateInput`
+can omit unchanged fields.
+
+## Interface replacement on 8.0
+
+Pass the **complete reviewed set** of `[]zabbix.HostInterfaceID` to
+`client.HostInterface().ReplaceVerified(ctx, replacement, expectedIDs)`.
+Include IDs you intend to remove. A nil expectation is invalid. An empty
+expectation requires zero existing interfaces. An empty replacement asks
+to remove every interface. Another writer can intervene between RPCs.
+
+| `InterfaceReplaceError.Stage` | Recovery |
+| --- | --- |
+| `InterfaceReplaceStagePreflight` | Refresh and review the inventory. The SDK has sent no write. |
+| `InterfaceReplaceStageWrite` | Check live state before retrying. The outcome may be unknown. |
+| `InterfaceReplaceStageReadback` | Preserve the acknowledgement and reconcile the live interfaces before any retry. |
+
+The result holds `HostReceipt` on 8.0 and `InterfaceReceipt` on 7.4. Use
+`ObservedIDs()` after verification. Its order does not pair IDs with inputs.
+`UnverifiedFields()` names supplied SNMP secrets that the SDK cannot compare.
+
+## Item prototypes by host group
+
+The 7.4.16 and 8.0.1 services ignore `groupids` on `itemprototype.get`.
+Replace the manual two-step lookup with
+`client.ItemPrototype().GetByHostGroups(ctx, []zabbix.HostGroupID{"31", "32"})`.
+The helper stops on empty input or no visible hosts. For custom projections
+or counts, resolve hosts first, intersect with any existing host filter and
+stop if the result is empty. Pass `[]zabbix.HostID` to `Get`, `GetMap` or `Count`.
+
+## Role service access and HTTP items
+
+Keep using `&zabbix.ServiceAccessTagInput{Tag: ""}` to clear a role's service
+tag condition. A nil pointer preserves it. HTTP headers and query fields
+preserve order, repeated names and empty values. Supply nonempty names.
+Use `SelectPreprocessing: zabbix.Extend()` to inspect the existing steps.
+
+```go
+var extract = zabbix.ItemPreprocessingInput{
+	Type: zabbix.PreprocessingTypeJSONPath, Params: new("$.value"),
+	OnFailure: zabbix.PreprocessingDiscard(),
+}
+
+func sample(id zabbix.ItemID) zabbix.HistoryPushParams {
+	return zabbix.HistoryPushParams{Target: zabbix.ByItemID(id), Value: json.RawMessage("42")}
+}
+```
+
+- Replace `ErrorHandler` and `ErrorHandlerParams` with `OnFailure` where the step
+  supports it. Other choices are `PreprocessingServerError()`, `PreprocessingFallback("")`
+  and `PreprocessingError("invalid input")`. A supplied list replaces every step.
+  Discovery rules use `DiscoveryPreprocessingInput` with a narrower set of types.
+- For `History().Push` choose `ByItemID` or `ByHostKey(technicalHost, key)`
+  as the target. Supply `Clock` in Unix seconds when using `NS`. Check the
+  batch error and every returned row's `Error`. Keep rejection text out of logs.
+
+## Events, actions and service levels
+
+```go
+func acknowledge(id zabbix.EventID) zabbix.EventAcknowledgeParams {
+	return zabbix.EventAcknowledgeParams{
+		EventIDs: []zabbix.EventID{id}, Acknowledged: new(true), Message: new("Investigating"),
+	}
+}
+
+func notify(id zabbix.UserID) zabbix.ActionOperationInput {
+	return zabbix.ActionOperationInput{
+		Operation: zabbix.SendMessage{Users: []zabbix.UserRef{{UserID: id}}},
+	}
+}
+
+var maintenance = zabbix.MaintenancePeriodInput{
+	Schedule: zabbix.WeeklyMaintenance{
+		Days: zabbix.WeekdaysMonday | zabbix.WeekdaysWednesday, StartTime: new(0),
+	},
+	Period: new(3600),
+}
+```
+
+- Remove the `Action` bit mask. `Action()` derives it from the requested effects.
+  `Acknowledged: new(false)` revokes acknowledgement. `SuppressUntil: new(int64(0))`
+  suppresses indefinitely. Use `Unsuppress` to lift suppression. `CauseEventID`
+  makes the event a symptom and `MakeCause` promotes it.
+- Choose one `Operation` per action step. Alternatives include `RunScript`,
+  `ChangeHostGroups`, `ChangeTemplates`, `ChangeHostTags` and `HostOperationAdd`.
+  Use `ActionRecoveryOperationInput` or `ActionUpdateOperationInput` for those
+  phases, including `Operation: zabbix.NotifyParticipants{}`.
+- Choose `OneTimeMaintenance`, `DailyMaintenance`, `WeeklyMaintenance`,
+  `MonthlyMaintenanceByDay` or `MonthlyMaintenanceByWeekday` as the schedule.
+  `StartDate` is Unix seconds. `StartTime` counts seconds from server midnight.
+- In correlation writes use `CorrelationConditionType` and
+  `CorrelationOperationType`. For `CorrelationNewEventHostGroup` supply
+  `GroupID`. Custom formulas require a distinct uppercase `FormulaID` on
+  every condition. Omit `Operations` on an update to keep the stored list.
+  A replacement must contain at least one operation and can close each side
+  of the pair once. Read group references from `CorrelationCondition.GroupID`.
+- Use `ServiceAlgorithm` for service status calculation and `Severity` for a
+  rule's `NewStatus`. Provide `SLAPeriod` and an explicit `EffectiveDate` on SLA
+  creation. Schedule offsets are seconds within a week. Excluded downtimes
+  use Unix timestamps.
+- On 8.0 give a CEP rule a name and sort order. Match the `CEPWindowType` to
+  its operations. Give each operation a distinct sort order, a `CEPWhen` in
+  `ExecuteWhen` and a `CEPEffectType` in `Type` with the corresponding payload.
+
+## Access, delivery and visualization
+
+| Area | How to migrate |
+| --- | --- |
+| User groups | Use `UserGroupRightInput[HostGroupID]` or `UserGroupRightInput[TemplateGroupID]`. `PermissionDeny` applies to group rights. Map and dashboard sharing accept `PermissionRead` or `PermissionReadWrite`. |
+| Media and reports | Set `MediaTypeCreateParams.Type` to a channel such as `MediaChannelEmail`. Set `MediaMessageTemplateInput.EventSource` to a source such as `EventSourceTrigger`. Set `Cycle: new(zabbix.ReportCycleWeekly)` together with a nonzero weekday mask. |
+| Maps | Replace `ElementType` and `Elements` with `Target: zabbix.HostRef{HostID: id}`, `HostGroupRef`, `MapRef`, `MapTriggers` or `MapImage{}`. Supply `IconIDOff`. Use the same `MapElementID` for a new element and its link endpoints. |
+| Widgets and graphs | Match a `WidgetFieldType` to its JSON value. For a new graph item supply `ItemID` and color. Identify an existing row by `GItemID` of type `*GraphItemID`. |
+| Configuration and charts | Use resource-specific slices in export options. A `ChartRequest` takes `[]ItemID` or a `GraphID`. Continue to authenticate the web session separately. |
+
+Keep read models separate from mutation inputs. For example, to grant access
+to one group and place a host on a map, build the following inputs. A supplied
+rights list replaces the existing list, so include every right to retain.
+
+```go
+func readGroup(id zabbix.HostGroupID) zabbix.UserGroupRightInput[zabbix.HostGroupID] {
+	return zabbix.UserGroupRightInput[zabbix.HostGroupID]{ID: id, Permission: zabbix.PermissionRead}
+}
+
+func node(id zabbix.HostID, icon zabbix.ImageID) zabbix.MapElementInput {
+	return zabbix.MapElementInput{
+		Target: zabbix.HostRef{HostID: id}, IconIDOff: icon, SelementID: new(zabbix.MapElementID("left")),
+	}
+}
+```
+
+## Trigger items and traffic bindings
+
+`client.Event().TriggerItems(ctx, id)` returns the event ID, trigger ID and
+all selected items. Handle `ErrTriggerUnavailable` for inaccessible resources
+or other event sources. Your application chooses the relevant items and
+authorizes the endpoints. Change metric interfaces and fakes to take `HostID`
+for `Items` and `ItemID` for `Item`. Use those types in `TrafficQuery` too.
+Custom `TrafficSource` implementations should set `MonitoredItem.Units` to
+`RateUnitBitsPerSecond` or `RateUnitBytesPerSecond` and return the observed
+`State`. `ReadTraffic` requires the normal state `"0"`. A missing state now
+returns `MetricErrorUnavailable` before fetching samples.
+
+```go
+func sampleable(ctx context.Context, client *zabbix.Client, host zabbix.HostID, item zabbix.ItemID) (bool, error) {
+	rows, err := client.Metrics().ResolveRateBindings(ctx, []zabbix.RateBinding{
+		{HostID: host, ItemID: item},
+	})
+	if err != nil {
+		return false, err
+	}
+	return rows[0].Sampleable, rows[0].Err
+}
+```
+
+`ResolveRateBindings` checks up to 64 pairs without fetching samples. Results
+preserve input order and duplicates. A shared failure discards the results.
+Check each `Err` before using `Host` and `Item`. A valid binding can have
+`Sampleable == false`. Use `TrafficBatch` for the actual series. See the
+[consumer examples](example_migration_test.go).
+
+## Changes in failure handling
+
+- In login fixtures, return a positive decimal `userid` with `sessionid` when
+  requesting user data. Invalid user data leaves the current credentials in
+  place. Chart responses no longer update the web session. Renew it explicitly.
+- Check the result of each scoped read before using any row. Duplicate fields
+  can invalidate the scope of an entire lookup. For SLA reports, match columns
+  to the returned `ServiceIDs`. A result can contain fewer visible services
+  or list them in a different order.
+- Return decimal rates and Unix seconds from custom traffic sources. A
+  nonzero rate too small to represent becomes missing data. Trends use
+  UTC hour boundaries and weight repeated hours by observation count.
+
+## Verify the upgrade
+
+Run `go test ./...` and `go test -race ./...` in the consumer. Exercise nil
+and allocated empty slices separately, especially on replacement writes.
+Check fixtures for duplicate keys or conflicting IDs in keyed responses.
+Treat protocol errors after writes as potentially ambiguous and reconcile
+before retrying. Reserve `Client.Call` for explicit raw protocol extensions.
+
+# Earlier migrations
+
+The following sections document previous releases. Their code examples use
+the API of each indicated release. Use the [current guide](#migrating-from-v070)
+when updating an application to the current SDK.
+
 # v0.7.0
 
 Migrate a v0.6.0 client by selecting its server version first. Keep existing
@@ -12,7 +299,7 @@ cover explicit and detected versions.
 | `NewWebClient(base, opts)` | `NewWebClient(base, client.Version(), opts)`. Continue to authenticate the frontend separately. |
 | `ReplaceVerified` returns `IDReceipt` | Returns `InterfaceReplacement`. Inspect `InterfaceReceipt` on 7.4 or `HostReceipt` on 8.0 and `ObservedIDs()` after successful verification. |
 | `WithHTTPClient(hc)` implicitly uses `hc.Jar` | Use `WithAPICookieJar(jar)` for proxy cookies on ordinary API calls. Anonymous typed calls bypass cookies even with this option. `WebClient` retains its separate session. |
-| `ItemPrototypeGetParams.GroupIDs` and `ItemPrototypeCountParams.GroupIDs` | Removed. Resolve host IDs with `Host().Get` first. See the [migration below](#item-prototypes-by-host-group). |
+| `ItemPrototypeGetParams.GroupIDs` and `ItemPrototypeCountParams.GroupIDs` | Removed. Resolve host IDs with `Host().Get` first. See the [migration below](#item-prototypes-by-host-group-in-v070). |
 | `DiscoveryRule.LLDRuleOverrides` and `DiscoveryRulePrototype.LLDRuleOverrides` | The Go names stay the same. The JSON key is `overrides`. Update stored JSON and fixtures that used `lld_rule_overrides`. |
 | `HostInterface().Create/Update/Delete/MassAdd/MassRemove/ReplaceHostInterfaces` | 7.4 only. On 8.0 supply interfaces during host creation or replace the complete set on the host. |
 | `TriggerGetParams.MinSeverity` and `TriggerCountParams.MinSeverity` as `int` | Use `*Severity`. Omit with `nil`, or use `new(SeverityNotClassified)` to include zero. |
@@ -22,7 +309,7 @@ cover explicit and detected versions.
 | Positional literals of SDK structs | Use named fields. New selectors and read properties change struct layouts. |
 | Raw calls to 7.4 `massupdate` | Typed `MassUpdate` exists only on 7.4 for hosts, host groups, templates and template groups. On 8.0 select an explicit update or link operation. |
 
-## Item prototypes by host group
+## Item prototypes by host group in v0.7.0
 
 The 7.4.16 and 8.0.1 services ignore `groupids` in `itemprototype.get`.
 A successful request could previously include unrelated prototypes. Resolve
@@ -53,7 +340,7 @@ and return zero on either empty branch. `GetMap` takes the same parameters
 as `Get`. If the caller already has a host filter, intersect both sets first.
 The [example and scope checks](example_versions_test.go) cover the empty cases.
 
-## Interface replacement on 8.0
+## Interface replacement on 8.0 in v0.7.0
 
 `host.update` acknowledges host IDs. The SDK keeps this receipt separate
 from the interfaces observed by the following `host.get`. Read the complete
@@ -464,7 +751,7 @@ success result. Replace `_, err := client.Autoregistration().Update(...)` with
 settings still return field names, which must match the submitted properties
 (including the server-derived tile properties for a named geomaps provider).
 
-## Role service access and HTTP items
+## Role service access and HTTP items in the 7.4 contract API
 
 `RoleRules.ServicesReadTag` and `ServicesWriteTag` now use `ServiceAccessTag`;
 their writable counterparts use `*ServiceAccessTagInput`. These permission

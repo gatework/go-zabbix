@@ -14,7 +14,7 @@ func TestSLIQueryPreservesOptionalFilters(t *testing.T) {
 		want   string
 	}{
 		{"omitted", SLAGetSLIParams{SLAID: "1"}, `{"slaid":"1"}`},
-		{"empty services and zero bounds", SLAGetSLIParams{SLAID: "1", ServiceIDs: []string{}, PeriodFrom: &zero, PeriodTo: &zero}, `{"slaid":"1","serviceids":[],"period_from":0,"period_to":0}`},
+		{"empty services and zero bounds", SLAGetSLIParams{SLAID: "1", ServiceIDs: []ServiceID{}, PeriodFrom: &zero, PeriodTo: &zero}, `{"slaid":"1","serviceids":[],"period_from":0,"period_to":0}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := queryFixtureClient(t, "sla.getsli", tc.want, `{"periods":[],"serviceids":[],"sli":[]}`)
@@ -93,7 +93,7 @@ func TestTokenGenerateRequiresCompleteRotationResult(t *testing.T) {
 }
 
 func TestTokenGenerateRejectsInvalidIDsBeforeRequest(t *testing.T) {
-	for _, ids := range [][]string{nil, {""}, {"1", "01"}} {
+	for _, ids := range [][]TokenID{nil, {""}, {"1", "01"}} {
 		c, requests := mockServer(t, func(rpcRequest) (any, *APIError) { return []TokenGenerated{}, nil })
 		_, err := c.APIToken().Generate(context.Background(), ids...)
 		assertQueryError(t, err, "token.generate", ErrorKindInvalidParams)
@@ -104,7 +104,7 @@ func TestTokenGenerateRejectsInvalidIDsBeforeRequest(t *testing.T) {
 }
 
 func TestConfigurationExportSeparatesSerializedAndRawResults(t *testing.T) {
-	options := ConfigurationExportOptions{Hosts: []string{"1"}}
+	options := ConfigurationExportOptions{Hosts: []HostID{"1"}}
 	t.Run("serialized format", func(t *testing.T) {
 		c := queryFixtureClient(t, "configuration.export", `{"format":"json","options":{"hosts":["1"]}}`, `"{\"zabbix_export\":{\"version\":\"7.4\"}}"`)
 		got, err := c.Configuration().Export(context.Background(), ConfigurationExportParams{Format: "json", Options: options})

@@ -63,7 +63,7 @@ func newTestWebClient(t *testing.T, server *httptest.Server, options zabbix.WebO
 
 func chartRequest() zabbix.ChartRequest {
 	from := time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC)
-	return zabbix.ChartRequest{ItemIDs: []string{"101", "102"}, From: from, To: from.Add(time.Hour)}
+	return zabbix.ChartRequest{ItemIDs: []zabbix.ItemID{"101", "102"}, From: from, To: from.Add(time.Hour)}
 }
 
 func TestWebClient_LoginChartLogout(t *testing.T) {
@@ -113,7 +113,7 @@ func TestWebClient_LoginChartLogout(t *testing.T) {
 	}
 	request := chartRequest()
 	for _, graphID := range []string{"", "200"} {
-		request.GraphID = graphID
+		request.GraphID = zabbix.GraphID(graphID)
 		if graphID != "" {
 			request.ItemIDs = nil
 		}

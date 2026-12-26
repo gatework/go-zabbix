@@ -49,8 +49,8 @@ and script outputs use `json.RawMessage` where their structures vary by type.
 ## History and trend storage
 
 History preserves decimal IDs and textual values for both string-valued SQL
-rows and numeric document fields. The numeric fallback reuses the response
-bytes without issuing a second RPC. See [history lookup](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CHistory.php#L315-L331)
+rows and numeric document fields. The decoder handles both representations
+in the same response and rejects duplicate observation fields. See [history lookup](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CHistory.php#L315-L331)
 and [document construction](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/src/libs/zbxhistory/history_elastic.c#L983-L1000).
 `Trend` accepts SQL `value_min`, `value_avg`, `value_max` and the
 [Elasticsearch aliases](https://github.com/zabbix/zabbix/blob/0de072729e7e8dffd72f4176ee019ef0efade637/ui/include/classes/api/services/CTrend.php#L280-L287) `min_value`, `avg_value`,
