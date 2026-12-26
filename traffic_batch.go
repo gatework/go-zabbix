@@ -80,70 +80,25 @@ func trafficJobs(queries []TrafficQuery) []trafficJob {
 }
 
 func (m Metrics) bindBatch(ctx context.Context, jobs []trafficJob) error {
-	hostIDs := pendingIDs(jobs, func(q TrafficQuery) string { return q.HostID })
-	if len(hostIDs) == 0 {
-		return nil
-	}
-	rows, err := m.hostsByID(ctx, hostIDs)
-	if err != nil {
-		return err
-	}
-	hosts := make(map[string]MonitoredHost, len(hostIDs))
-	for _, row := range rows {
-		host, ok := monitoredHost(row)
-		if _, duplicate := hosts[row.HostID]; !ok || duplicate {
-			// An ambiguous identity must never be used to authorize a sample.
-			host = MonitoredHost{}
-		}
-		hosts[row.HostID] = host
-	}
-	for i := range jobs {
-		job := &jobs[i]
-		if job.result.Err == nil && hosts[job.query.HostID].ID == "" {
-			job.result = TrafficResult{Series: emptySeries(), Err: MetricErrorUnavailable}
-		}
-	}
-
-	itemIDs := pendingIDs(jobs, func(q TrafficQuery) string { return q.ItemID })
-	if len(itemIDs) == 0 {
-		return nil
-	}
-	items, err := m.itemsByID(ctx, itemIDs)
-	if err != nil {
-		return err
-	}
-	index := make(map[string]MonitoredItem, len(itemIDs))
-	for _, row := range items {
-		item := monitoredItem(row)
-		if _, duplicate := index[item.ID]; duplicate || !validMonitoredItem(item) {
-			item = MonitoredItem{}
-		}
-		index[row.ItemID] = item
-	}
-	for i := range jobs {
-		job := &jobs[i]
+	bindings := make([]RateBinding, len(jobs))
+	for i, job := range jobs {
 		if job.result.Err == nil {
-			q := job.query
-			job.result.Series, job.result.Err = bindSeries(q, hosts[q.HostID], index[q.ItemID])
+			bindings[i] = RateBinding{HostID: job.query.HostID, ItemID: job.query.ItemID}
 		}
 	}
-	return nil
-}
-
-func pendingIDs(jobs []trafficJob, idFor func(TrafficQuery) string) []string {
-	seen := make(map[string]struct{}, len(jobs))
-	ids := make([]string, 0, len(jobs))
-	for _, job := range jobs {
-		if job.result.Err != nil {
+	resolved, err := m.ResolveRateBindings(ctx, bindings)
+	if err != nil {
+		return err
+	}
+	for i, binding := range resolved {
+		job := &jobs[i]
+		if binding.Err != nil {
+			job.result = TrafficResult{Series: emptySeries(), Err: binding.Err}
 			continue
 		}
-		id := idFor(job.query)
-		if _, found := seen[id]; !found {
-			seen[id] = struct{}{}
-			ids = append(ids, id)
-		}
+		job.result.Series, job.result.Err = bindSeries(job.query, binding.Host, binding.Item)
 	}
-	return ids
+	return nil
 }
 
 func (m Metrics) sampleBatch(ctx context.Context, jobs []trafficJob) error {

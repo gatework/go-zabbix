@@ -8,6 +8,23 @@ behavior.
 **API line** means the major and minor version chosen for a client. The
 patch release identifies the exact server used in a test.
 
+**Resource ID** identifies a particular kind of object. A `HostID` and an
+`ItemID` can have identical digits and refer to different objects. The SDK
+preserves the received text. Keyed decimal results treat `"04"` and `"4"`
+as the same identity when checking for ambiguity. Opaque audit and HA node
+identifiers compare exactly.
+
+**Projection** specifies the properties to return. An omitted selector leaves
+the choice to the server. `Fields()` requests no properties, `Fields("name")`
+requests a single property and `Extend()` requests all readable properties.
+A count-capable association also accepts `Count()`. Its `Relation[T]` keeps
+a zero count distinct from an empty record list and an omitted association.
+
+**Collector assignment** tells Zabbix whether a server, proxy or proxy group
+monitors a host. An update can leave it unchanged, select a mode or retarget
+an existing assignment. A proxy chosen by the server for a group is readback
+state.
+
 **Interface replacement** is a full desired set. The mutation receipt identifies
 the object acknowledged by the server. Observed interface IDs come from readback.
 Unverified fields are the names of supplied SNMP secrets excluded from that check.
@@ -60,7 +77,7 @@ A **credential generation** identifies one installed credential state on one
 client. Replacing or clearing credentials advances it. A pending login by
 itself leaves the current generation usable.
 
-A **mutation receipt** acknowledges a request. `IDReceipt` carries affected IDs
+A **mutation receipt** acknowledges a request. `IDReceipt[I]` carries affected IDs
 in server order. `FieldReceipt` carries updated property names. Boolean success
 is exposed as a nil error. Persisted state requires a separate readback.
 
@@ -81,6 +98,15 @@ which identifies an SNMP/agent connection endpoint.
 
 **Traffic series**: Rate observations normalized to bits per second, preserving
 missing samples, observed peaks and whether the requested window is incomplete.
+
+A **rate binding** pairs a host with an enabled numeric item in `bps` or
+`Bps`. Its ownership can remain valid while the item is unsupported.
+`Sampleable` requires a normal item state and makes no guarantee of samples
+in a particular period.
+
+A **trigger event** identifies a trigger by its source, object type and
+object ID. Its trigger may reference several items across different hosts.
+The application chooses the relevant items for a chart or notification.
 
 A **traffic batch** resolves host and item identities once for several traffic
 queries. Each position has a `TrafficResult`. The application associates

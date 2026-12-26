@@ -47,7 +47,7 @@ func TestIntegrationAutoregistrationUpdateReceipt(t *testing.T) {
 	}
 }
 
-func integrationMFAFixture(t *testing.T, c *Client, ctx context.Context, name string) string {
+func integrationMFAFixture(t *testing.T, c *Client, ctx context.Context, name string) MFAID {
 	t.Helper()
 	ids, err := c.MFA().Create(ctx, MFACreateParams{
 		Name: name, Type: integrationValue(1),
@@ -58,7 +58,7 @@ func integrationMFAFixture(t *testing.T, c *Client, ctx context.Context, name st
 		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		methods, err := c.MFA().Get(cleanup, MFAGetParams{
-			MFAIDs: []string{mfaID}, Output: []string{"mfaid"},
+			MFAIDs: []MFAID{mfaID}, Output: Fields("mfaid"),
 		})
 		if err != nil {
 			t.Errorf("read MFA fixture for cleanup: %v", err)
@@ -78,7 +78,7 @@ func integrationMFAFixture(t *testing.T, c *Client, ctx context.Context, name st
 func TestIntegrationMFADeleteNumericIDs(t *testing.T) {
 	c, ctx := loginClient(t)
 	name := fmt.Sprintf("go-zabbix-mfa-%d", time.Now().UnixNano())
-	existing, err := c.MFA().Get(ctx, MFAGetParams{Output: []string{"mfaid"}, Limit: 1})
+	existing, err := c.MFA().Get(ctx, MFAGetParams{Output: Fields("mfaid"), Limit: 1})
 	integrationCheck(t, err)
 	if len(existing) == 0 {
 		// Zabbix makes the first method its default. Keep the regression target
@@ -87,7 +87,7 @@ func TestIntegrationMFADeleteNumericIDs(t *testing.T) {
 	}
 	mfaID := integrationMFAFixture(t, c, ctx, name)
 	params := MFAGetParams{
-		MFAIDs: []string{mfaID}, Output: []string{"mfaid", "name", "type", "hash_function", "code_length"},
+		MFAIDs: []MFAID{mfaID}, Output: Fields("mfaid", "name", "type", "hash_function", "code_length"),
 	}
 	methods, err := c.MFA().Get(ctx, params)
 	integrationCheck(t, err)
@@ -118,12 +118,12 @@ func TestIntegrationHostInterfaceMassRemoveNumericIDs(t *testing.T) {
 		HostID: hostID, Type: 1, Main: 1, UseIP: 1, IP: "127.0.0.1", Port: "10050",
 	})
 	mainID := integrationID(t, ids, err)
-	ids, err = c.HostInterface().Create(ctx, HostInterfaceCreateParams{
+	hostInterfaceReceipt, err := c.HostInterface().Create(ctx, HostInterfaceCreateParams{
 		HostID: hostID, Type: 1, Main: 0, UseIP: 1, IP: "127.0.0.2", Port: "10051",
 	})
-	removeID := integrationID(t, ids, err)
+	removeID := integrationID(t, hostInterfaceReceipt, err)
 	interfaces, err := c.HostInterface().Get(ctx, HostInterfaceGetParams{
-		InterfaceIDs: []string{removeID}, Output: "extend",
+		InterfaceIDs: []HostInterfaceID{removeID}, Output: Extend(),
 	})
 	integrationCheck(t, err)
 	if len(interfaces) != 1 || interfaces[0].InterfaceID != removeID || interfaces[0].HostID != hostID ||
@@ -133,14 +133,14 @@ func TestIntegrationHostInterfaceMassRemoveNumericIDs(t *testing.T) {
 
 	// A populated massremove result contains numeric IDs, unlike the empty
 	// result exercised by TestIntegrationHostContractRoundTrip.
-	ids, err = c.HostInterface().MassRemove(ctx, HostInterfaceMassRemoveParams{
-		HostIDs:    []string{hostID},
+	hostInterfaceReceipt, err = c.HostInterface().MassRemove(ctx, HostInterfaceMassRemoveParams{
+		HostIDs:    []HostID{hostID},
 		Interfaces: []HostInterfaceMatchInput{{IP: "127.0.0.2", DNS: "", Port: "10051"}},
 	})
-	if got := integrationID(t, ids, err); got != removeID {
+	if got := integrationID(t, hostInterfaceReceipt, err); got != removeID {
 		t.Fatalf("removed interface id = %s, want %s", got, removeID)
 	}
-	interfaces, err = c.HostInterface().Get(ctx, HostInterfaceGetParams{HostIDs: []string{hostID}, Output: "extend"})
+	interfaces, err = c.HostInterface().Get(ctx, HostInterfaceGetParams{HostIDs: []HostID{hostID}, Output: Extend()})
 	integrationCheck(t, err)
 	if len(interfaces) != 1 || interfaces[0].InterfaceID != mainID || interfaces[0].HostID != hostID ||
 		interfaces[0].Main != "1" || interfaces[0].IP != "127.0.0.1" || interfaces[0].Port != "10050" {

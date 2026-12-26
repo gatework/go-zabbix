@@ -13,7 +13,7 @@ import (
 func TestIntegrationLoginWithUserGroupAccess(t *testing.T) {
 	admin, ctx := loginClient(t)
 	roles, err := admin.Role().Get(ctx, RoleGetParams{
-		Output: []string{"roleid"}, Filter: map[string]any{"type": 1}, Limit: 1,
+		Output: Fields("roleid"), Filter: Filter{"type": Scalar(1)}, Limit: 1,
 	})
 	integrationCheck(t, err)
 	if len(roles) != 1 || roles[0].RoleID == "" {
@@ -41,11 +41,11 @@ func TestIntegrationLoginWithUserGroupAccess(t *testing.T) {
 			groupID := integrationID(t, ids, err)
 			integrationDelete(t, admin.UserGroup().Delete, groupID)
 			const password = "G0-zabbix-Session-Fixture!"
-			ids, err = admin.User().Create(ctx, UserCreateParams{
+			userReceipt, err := admin.User().Create(ctx, UserCreateParams{
 				Username: name, Passwd: integrationValue(password), RoleID: &roles[0].RoleID,
 				UserGroups: []UserGroupRef{{UsrGrpID: groupID}},
 			})
-			userID := integrationID(t, ids, err)
+			userID := integrationID(t, userReceipt, err)
 			integrationDelete(t, admin.User().Delete, userID)
 
 			client, err := New(*zbxURL, Version(*zbxVersion), WithTimeout(15*time.Second))

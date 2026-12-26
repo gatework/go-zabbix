@@ -11,7 +11,7 @@ func (c *Client) Connector() ConnectorAPI { return ConnectorAPI{c} }
 // Connector object (Zabbix 7.0+).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/object
 type Connector struct {
-	ConnectorID     string                 `json:"connectorid,omitempty"`
+	ConnectorID     ConnectorID            `json:"connectorid,omitempty"`
 	Name            string                 `json:"name,omitempty"`
 	Protocol        string                 `json:"protocol,omitempty"`
 	DataType        string                 `json:"data_type,omitempty"`
@@ -47,20 +47,20 @@ type ConnectorTag struct {
 
 // ConnectorGetParams are the parameters for connector.get.
 // ConnectorGetParams queries the list form of connector.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
+// Use Fields or Extend for projections. RelationSelection also supports Count.
 type ConnectorGetParams struct {
-	Output                 any            `json:"output,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	SortField              []string       `json:"sortfield,omitzero"`
-	SortOrder              []string       `json:"sortorder,omitzero"`
-	Limit                  int            `json:"limit,omitempty"`
-	ConnectorIDs           []string       `json:"connectorids,omitzero"`
-	SelectTags             any            `json:"selectTags,omitempty"`
+	Output                 Selection         `json:"output,omitzero"`
+	Filter                 Filter            `json:"filter,omitzero"`
+	Search                 Search            `json:"search,omitzero"`
+	SearchByAny            bool              `json:"searchByAny,omitempty"`
+	SearchWildcardsEnabled bool              `json:"searchWildcardsEnabled,omitempty"`
+	StartSearch            bool              `json:"startSearch,omitempty"`
+	ExcludeSearch          bool              `json:"excludeSearch,omitempty"`
+	SortField              []string          `json:"sortfield,omitzero"`
+	SortOrder              []string          `json:"sortorder,omitzero"`
+	Limit                  int               `json:"limit,omitempty"`
+	ConnectorIDs           []ConnectorID     `json:"connectorids,omitzero"`
+	SelectTags             RelationSelection `json:"selectTags,omitempty"`
 }
 
 // Get retrieves connectors matching params.
@@ -69,41 +69,30 @@ func (s ConnectorAPI) Get(ctx context.Context, params ConnectorGetParams) ([]Con
 	return getList[Connector](ctx, s.client, "connector.get", params)
 }
 
-// ConnectorCountParams contains the filters for connector.get counts.
-type ConnectorCountParams struct {
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	ConnectorIDs           []string       `json:"connectorids,omitzero"`
-}
-
 // Count returns the number of objects matching params.
 func (s ConnectorAPI) Count(ctx context.Context, params ConnectorCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "connector.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s ConnectorAPI) GetMap(ctx context.Context, params ConnectorGetParams) (map[string]Connector, error) {
-	return getMap[Connector](ctx, s.client, "connector.get", params)
+func (s ConnectorAPI) GetMap(ctx context.Context, params ConnectorGetParams) (map[ConnectorID]Connector, error) {
+	return getMap[ConnectorID, Connector](ctx, s.client, "connector.get", "connectorid", params)
 }
 
 // Create creates connectors and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/create
-func (s ConnectorAPI) Create(ctx context.Context, connectors ...ConnectorCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "connector.create", "connectorids", connectors)
+func (s ConnectorAPI) Create(ctx context.Context, connectors ...ConnectorCreateParams) (IDReceipt[ConnectorID], error) {
+	return mutateIDs[ConnectorID](ctx, s.client, "connector.create", "connectorids", connectors)
 }
 
 // Update updates connectors and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/update
-func (s ConnectorAPI) Update(ctx context.Context, connectors ...ConnectorUpdateParams) (IDReceipt, error) {
-	return updateIDs(ctx, s.client, "connector.update", "connectorids", connectors)
+func (s ConnectorAPI) Update(ctx context.Context, connectors ...ConnectorUpdateParams) (IDReceipt[ConnectorID], error) {
+	return updateIDs[ConnectorID](ctx, s.client, "connector.update", "connectorids", connectors)
 }
 
 // Delete deletes connectors by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/connector/delete
-func (s ConnectorAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
+func (s ConnectorAPI) Delete(ctx context.Context, ids ...ConnectorID) (IDReceipt[ConnectorID], error) {
 	return deleteIDs(ctx, s.client, "connector.delete", "connectorids", ids)
 }

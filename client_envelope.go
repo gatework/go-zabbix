@@ -120,3 +120,12 @@ func decodeRPCError(raw []byte) error {
 	}
 	return &APIError{Code: *code, Message: *message, Data: data}
 }
+
+var errResultIdentity = errors.New("invalid, conflicting or duplicate result identity")
+
+func resultError(method string, err error) error {
+	if errors.Is(err, errAmbiguousField) || errors.Is(err, errResultIdentity) {
+		return requestError(method, ErrorKindProtocol, err)
+	}
+	return requestError(method, ErrorKindDecode, err)
+}

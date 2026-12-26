@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 )
 
@@ -49,11 +50,10 @@ func (o SelectedObject[T]) MarshalJSON() ([]byte, error) {
 }
 
 func isEmptyArray(raw []byte) bool {
-	if len(raw) == 0 || raw[0] != '[' {
-		return false
-	}
-	var values []json.RawMessage
-	return json.Unmarshal(raw, &values) == nil && len(values) == 0
+	const space = " \t\n\r"
+	raw = bytes.Trim(raw, space)
+	return len(raw) >= 2 && raw[0] == '[' && raw[len(raw)-1] == ']' &&
+		len(bytes.Trim(raw[1:len(raw)-1], space)) == 0
 }
 
 // Relation holds a selected collection or its count. An omitted selection has
@@ -124,6 +124,10 @@ func decodeCount(raw []byte) (uint64, error) {
 }
 
 func decodeObjectList[T any](raw []byte) ([]T, error) {
+	return decodeObjectRows(raw, func(value []byte, dst *T) error { return json.Unmarshal(value, dst) })
+}
+
+func decodeObjectRows[T any](raw []byte, decode func([]byte, *T) error) ([]T, error) {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || raw[0] != '[' {
 		return nil, errors.New("expected an object array")
@@ -132,75 +136,130 @@ func decodeObjectList[T any](raw []byte) ([]T, error) {
 	if err := json.Unmarshal(raw, &values); err != nil {
 		return nil, err
 	}
-	items := make([]T, len(values))
+	// Reject malformed arrays before allocating potentially large read models.
+	// RawMessage starts at the first byte of each JSON value.
 	for i, value := range values {
-		value = bytes.TrimSpace(value)
 		if len(value) == 0 || value[0] != '{' {
 			return nil, fmt.Errorf("element %d must be an object", i)
 		}
-		if err := json.Unmarshal(value, &items[i]); err != nil {
+	}
+	items := make([]T, len(values))
+	for i, value := range values {
+		if err := decode(value, &items[i]); err != nil {
 			return nil, fmt.Errorf("element %d: %w", i, err)
 		}
 	}
 	return items, nil
 }
 
-func decodeObjectMap[T any](raw []byte) (map[string]T, error) {
-	raw = bytes.TrimSpace(raw)
-	if len(raw) > 0 && raw[0] == '[' {
-		var values []json.RawMessage
-		if err := json.Unmarshal(raw, &values); err != nil {
-			return nil, err
+// For workflows returning full records, enforce unambiguous identity fields
+// before letting the ordinary model decoder consume the remaining projection.
+func decodeIdentifiedRow[T any](names ...string) func([]byte, *T) error {
+	fields := make(map[string]any, len(names))
+	for _, key := range names {
+		fields[key] = new(ignoredExtension)
+	}
+	return func(raw []byte, dst *T) error {
+		if err := decodeProtocolObject(raw, fields); err != nil {
+			return err
 		}
-		if len(values) != 0 {
-			return nil, errors.New("expected an object map or an empty array")
+		return json.Unmarshal(raw, dst)
+	}
+}
+
+// Keep the original key for the caller. Decimal aliases must not be able
+// to refer to different objects. Audit records and HA nodes use opaque IDs.
+func decodeObjectMap[I ~string, T any](raw []byte, idField string) (map[I]T, error) {
+	items := make(map[I]T)
+	decimal := idField != "auditid" && idField != "ha_nodeid"
+	err := readKeyedResult(raw, decimal, func(key string, value json.RawMessage) error {
+		var id json.RawMessage
+		if err := decodeProtocolObject(value, map[string]any{idField: &id}); err != nil {
+			return err
 		}
-		return make(map[string]T), nil
-	}
-	if len(raw) == 0 || raw[0] != '{' {
-		return nil, errors.New("expected an object map or an empty array")
-	}
-	var values map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &values); err != nil {
-		return nil, err
-	}
-	items := make(map[string]T, len(values))
-	for key, value := range values {
-		value = bytes.TrimSpace(value)
-		if key == "" || len(value) == 0 || value[0] != '{' {
-			return nil, errors.New("map entries must have a non-empty key and object value")
+		// A projection can legitimately omit the primary ID.
+		if id != nil {
+			var text string
+			if err := json.Unmarshal(id, &text); err != nil {
+				return err
+			}
+			if decimal {
+				if !positiveDecimalID(text) || canonicalID(text) != canonicalID(key) {
+					return errResultIdentity
+				}
+			} else if text != key {
+				return errResultIdentity
+			}
 		}
 		var item T
 		if err := json.Unmarshal(value, &item); err != nil {
-			return nil, fmt.Errorf("map entry: %w", err)
+			return err
 		}
-		items[key] = item
+		items[I(key)] = item
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return items, nil
 }
 
-func decodeObjectGroups[T any](raw []byte) (map[string][]T, error) {
+func readKeyedResult(raw []byte, decimal bool, visit func(string, json.RawMessage) error) error {
 	raw = bytes.TrimSpace(raw)
 	if isEmptyArray(raw) {
-		return make(map[string][]T), nil
+		return nil
 	}
-	if len(raw) == 0 || raw[0] != '{' {
-		return nil, errors.New("expected an object of arrays or an empty array")
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
+		return errors.New("expected an object map or an empty array")
 	}
-	var values map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &values); err != nil {
-		return nil, err
-	}
-	groups := make(map[string][]T, len(values))
-	for key, value := range values {
-		if key == "" {
-			return nil, errors.New("group key must not be empty")
-		}
-		items, err := decodeObjectList[T](value)
+	seen := make(map[string]bool)
+	for dec.More() {
+		token, err := dec.Token()
 		if err != nil {
-			return nil, fmt.Errorf("group: %w", err)
+			return err
 		}
-		groups[key] = items
+		key, ok := token.(string)
+		if !ok || key == "" || decimal && !positiveDecimalID(key) {
+			return errResultIdentity
+		}
+		identity := key
+		if decimal {
+			identity = canonicalID(key)
+		}
+		if seen[identity] {
+			return errResultIdentity
+		}
+		seen[identity] = true
+		var value json.RawMessage
+		if err := dec.Decode(&value); err != nil {
+			return err
+		}
+		if err := visit(key, value); err != nil {
+			return err
+		}
+	}
+	if _, err := dec.Token(); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("trailing data after object map")
+	}
+	return nil
+}
+
+func decodeObjectGroups[I ~string, T any](raw []byte, decode func([]byte, *T) error) (map[I][]T, error) {
+	groups := make(map[I][]T)
+	err := readKeyedResult(raw, true, func(key string, value json.RawMessage) error {
+		items, err := decodeObjectRows(value, decode)
+		if err != nil {
+			return fmt.Errorf("group: %w", err)
+		}
+		groups[I(key)] = items
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return groups, nil
 }

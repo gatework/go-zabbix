@@ -44,9 +44,14 @@ func readMatrix(t *testing.T, name string) map[string][]string {
 func TestMethodMatrix(t *testing.T) {
 	t.Parallel()
 	data := readMatrix(t, "methods")
+	signatures := readMatrix(t, "signatures")
+	if len(signatures) != len(data) {
+		t.Fatal("public signature inventory changed")
+	}
 	if len(data) != 241 || len(methodVersions) != len(data) {
 		t.Fatal("public method inventory changed")
 	}
+	queries := readMatrix(t, "queries")
 	counts := make(map[Version]int)
 	for method, row := range data {
 		for _, version := range []Version{Version74, Version80} {
@@ -71,13 +76,59 @@ func TestMethodMatrix(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing binding %s for %s", row[1], method)
 		}
+		signature := signatures[method]
+		if len(signature) != 3 || signature[0] != row[0] || signature[1] != row[1] || signature[2] != strings.NewReplacer("github.com/gatework/go-zabbix.", "", "zabbix.", "", "jsontext.Value", "json.RawMessage").Replace(api.Type.String()) {
+			t.Errorf("%s signature changed: %v", method, api.Type)
+		}
 		if operation == "Get" {
 			checkQueryContract(t, method, api, row[2])
+			checkQueryCapabilities(t, method, receiver, queries[method])
+			delete(queries, method)
 		}
+	}
+	if len(queries) != 0 {
+		t.Errorf("unbound query contracts %v", slices.Sorted(maps.Keys(queries)))
 	}
 	if counts[Version74] != 229 || counts[Version80] != 231 {
 		t.Errorf("method counts %v", counts)
 	}
+}
+
+// The independent inventory catches a change to both the declaration and
+// its generated selector metadata, even after make generate.
+func checkQueryCapabilities(t *testing.T, method string, receiver reflect.Type, row []string) {
+	t.Helper()
+	if len(row) != 3 {
+		t.Fatalf("%s missing query capabilities", method)
+	}
+	var counts []string
+	for key, supported := range querySelectors[method] {
+		if supported {
+			counts = append(counts, key)
+		}
+	}
+	slices.Sort(counts)
+	if strings.Join(counts, ",") != strings.TrimPrefix(row[2], "-") {
+		t.Errorf("%s changed count selectors %v", method, counts)
+	}
+	fn, ok := receiver.MethodByName("GetMap")
+	if !ok {
+		if row[0] != "-" || row[1] != "-" {
+			t.Errorf("%s missing GetMap", method)
+		}
+		return
+	}
+	result := fn.Type.Out(0)
+	if result.Kind() != reflect.Map || result.Key().Kind() != reflect.String || result.Key().Name() != row[1] {
+		t.Fatalf("%s unexpected map return type %v", method, result)
+	}
+	for _, field := range reflect.VisibleFields(result.Elem()) {
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if name == row[0] && field.Type == result.Key() {
+			return
+		}
+	}
+	t.Errorf("%s missing %s on %s with type %s", method, row[0], result.Elem(), row[1])
 }
 
 func checkQueryContract(t *testing.T, method string, get reflect.Method, keys string) {
@@ -88,8 +139,18 @@ func checkQueryContract(t *testing.T, method string, get reflect.Method, keys st
 		for _, f := range reflect.VisibleFields(get.Type.In(2)) {
 			name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 			fields[name] = true
-			if strings.HasPrefix(name, "select") && f.Type == reflect.TypeFor[any]() {
-				if _, ok := querySelectors[method][name]; !ok {
+			if f.Type == reflect.TypeFor[any]() {
+				t.Errorf("%s untyped field %s", method, name)
+			}
+			switch name {
+			case "output", "filter", "search":
+				types := map[string]reflect.Type{"output": reflect.TypeFor[Selection](), "filter": reflect.TypeFor[Filter](), "search": reflect.TypeFor[Search]()}
+				if f.Type != types[name] || f.Tag.Get("json") != name+",omitzero" {
+					t.Errorf("%s incorrect type or presence for %s", method, name)
+				}
+			}
+			if strings.HasPrefix(name, "select") && name != "select_image" && name != "selectStatusTimeline" {
+				if allowCount, ok := querySelectors[method][name]; !ok || (allowCount && f.Type != reflect.TypeFor[RelationSelection]()) || (!allowCount && f.Type != reflect.TypeFor[Selection]()) {
 					t.Errorf("%s missing selector %s", method, name)
 				}
 			}
@@ -105,6 +166,9 @@ func checkQueryContract(t *testing.T, method string, get reflect.Method, keys st
 	declared := make(map[string]bool)
 	for key := range strings.SplitSeq(keys, ",") {
 		param, version, _ := strings.Cut(key, "@")
+		if method == "usergroup.get" && param == "limitSelects" {
+			continue
+		} // Listed but ignored by both services.
 		declared[param] = true
 		if !fields[param] {
 			t.Errorf("%s missing parameter %s", method, key)
@@ -131,6 +195,9 @@ func checkQueryContract(t *testing.T, method string, get reflect.Method, keys st
 			key, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 			if !fields[key] || strings.HasPrefix(key, "select") || key == "output" {
 				t.Errorf("%s count has invalid filter %q", method, key)
+			}
+			if field, ok := get.Type.In(2).FieldByName(f.Name); !ok || field.Type != f.Type || field.Tag != f.Tag {
+				t.Errorf("%s count changes type or presence of %q", method, key)
 			}
 		}
 	}

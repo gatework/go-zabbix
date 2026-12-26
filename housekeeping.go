@@ -40,11 +40,11 @@ type Housekeeping struct {
 // Get retrieves the global housekeeping settings.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/housekeeping/get
 func (s HousekeepingAPI) Get(ctx context.Context) (*Housekeeping, error) {
-	return s.GetFields(ctx, "extend")
+	return s.GetFields(ctx, Extend())
 }
 
-// GetFields retrieves selected singleton properties using "extend" or []string.
-func (s HousekeepingAPI) GetFields(ctx context.Context, output any) (*Housekeeping, error) {
+// GetFields retrieves selected singleton properties using Fields or Extend.
+func (s HousekeepingAPI) GetFields(ctx context.Context, output Selection) (*Housekeeping, error) {
 	return getSingleton[Housekeeping](ctx, s.client, "housekeeping.get", output)
 }
 

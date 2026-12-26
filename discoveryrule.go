@@ -44,8 +44,8 @@ type DiscoveryRule struct {
 	Triggers                Relation[TriggerPrototype]       `json:"triggers,omitzero"`
 	LLDRuleOverrides        []LLDOverride                    `json:"overrides,omitzero"`
 
-	ItemID              string                              `json:"itemid,omitempty"`
-	HostID              string                              `json:"hostid,omitempty"`
+	ItemID              DiscoveryRuleID                     `json:"itemid,omitempty"`
+	HostID              HostID                              `json:"hostid,omitempty"`
 	Name                string                              `json:"name,omitempty"`
 	Key                 string                              `json:"key_,omitempty"`
 	Type                string                              `json:"type,omitempty"`
@@ -58,11 +58,11 @@ type DiscoveryRule struct {
 	EnabledLifetime     string                              `json:"enabled_lifetime,omitempty"`
 	EnabledLifetimeType string                              `json:"enabled_lifetime_type,omitempty"`
 	Description         string                              `json:"description,omitempty"`
-	TemplateID          string                              `json:"templateid,omitempty"`
-	InterfaceID         string                              `json:"interfaceid,omitempty"`
+	TemplateID          DiscoveryRuleID                     `json:"templateid,omitempty"`
+	InterfaceID         HostInterfaceID                     `json:"interfaceid,omitempty"`
 	Params              string                              `json:"params,omitempty"`
 	SNMPOID             string                              `json:"snmp_oid,omitempty"`
-	MasterItemID        string                              `json:"master_itemid,omitempty"`
+	MasterItemID        ItemID                              `json:"master_itemid,omitempty"`
 	URL                 string                              `json:"url,omitempty"`
 	IPMISensor          string                              `json:"ipmi_sensor,omitempty"`
 	JMXEndpoint         string                              `json:"jmx_endpoint,omitempty"`
@@ -72,9 +72,9 @@ type DiscoveryRule struct {
 	Password            string                              `json:"password,omitempty"`
 	AuthType            string                              `json:"authtype,omitempty"`
 	Filter              SelectedObject[DiscoveryRuleFilter] `json:"filter,omitzero"`
-	LLDMacroPaths       []DiscoveryRuleLLDMacroPath         `json:"lld_macro_paths,omitempty"`
-	Preprocessing       []DiscoveryRulePreprocessing        `json:"preprocessing,omitempty"`
-	Hosts               []Host                              `json:"hosts,omitempty"`
+	LLDMacroPaths       []DiscoveryRuleLLDMacroPath         `json:"lld_macro_paths,omitzero"`
+	Preprocessing       []DiscoveryRulePreprocessing        `json:"preprocessing,omitzero"`
+	Hosts               []Host                              `json:"hosts,omitzero"`
 }
 
 // DiscoveryRuleLLDMacroPath maps an LLD macro to a JSONPath.
@@ -88,7 +88,7 @@ type DiscoveryRuleFilter struct {
 	EvalType    string                         `json:"evaltype,omitempty"`
 	Formula     string                         `json:"formula,omitempty"`
 	EvalFormula string                         `json:"eval_formula,omitempty"`
-	Conditions  []DiscoveryRuleFilterCondition `json:"conditions,omitempty"`
+	Conditions  []DiscoveryRuleFilterCondition `json:"conditions,omitzero"`
 }
 
 // DiscoveryRuleFilterCondition tests one low-level discovery macro.
@@ -109,40 +109,40 @@ type DiscoveryRulePreprocessing struct {
 
 // DiscoveryRuleGetParams are the parameters for discoveryrule.get.
 // DiscoveryRuleGetParams queries the list form of discoveryrule.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
+// Use Fields or Extend for projections. RelationSelection also supports Count.
 type DiscoveryRuleGetParams struct {
-	SelectDiscoveryData           any `json:"selectDiscoveryData,omitempty"`
-	SelectDiscoveryRulePrototypes any `json:"selectDiscoveryRulePrototypes,omitempty"`
-	SelectGraphs                  any `json:"selectGraphs,omitempty"`
-	SelectHostPrototypes          any `json:"selectHostPrototypes,omitempty"`
-	SelectItems                   any `json:"selectItems,omitempty"`
-	SelectTriggers                any `json:"selectTriggers,omitempty"`
-	SelectOverrides               any `json:"selectOverrides,omitempty"`
-	LimitSelects                  int `json:"limitSelects,omitempty"`
+	SelectDiscoveryData           Selection         `json:"selectDiscoveryData,omitzero"`
+	SelectDiscoveryRulePrototypes RelationSelection `json:"selectDiscoveryRulePrototypes,omitempty"`
+	SelectGraphs                  RelationSelection `json:"selectGraphs,omitempty"`
+	SelectHostPrototypes          RelationSelection `json:"selectHostPrototypes,omitempty"`
+	SelectItems                   RelationSelection `json:"selectItems,omitempty"`
+	SelectTriggers                RelationSelection `json:"selectTriggers,omitempty"`
+	SelectOverrides               Selection         `json:"selectOverrides,omitzero"`
+	LimitSelects                  int               `json:"limitSelects,omitempty"`
 
-	Output                 any            `json:"output,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	SortField              []string       `json:"sortfield,omitzero"`
-	SortOrder              []string       `json:"sortorder,omitzero"`
-	Limit                  int            `json:"limit,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	ItemIDs                []string       `json:"itemids,omitzero"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	GroupIDs               []string       `json:"groupids,omitzero"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-	InterfaceIDs           []string       `json:"interfaceids,omitzero"`
-	Inherited              *bool          `json:"inherited,omitempty"`
-	Templated              *bool          `json:"templated,omitempty"`
-	Monitored              *bool          `json:"monitored,omitempty"`
-	SelectHosts            any            `json:"selectHosts,omitempty"`
-	SelectFilter           any            `json:"selectFilter,omitempty"`
-	SelectLLDMacroPaths    any            `json:"selectLLDMacroPaths,omitempty"`
-	SelectPreprocessing    any            `json:"selectPreprocessing,omitempty"`
+	Output                 Selection         `json:"output,omitzero"`
+	Filter                 Filter            `json:"filter,omitzero"`
+	Search                 Search            `json:"search,omitzero"`
+	SearchByAny            bool              `json:"searchByAny,omitempty"`
+	SearchWildcardsEnabled bool              `json:"searchWildcardsEnabled,omitempty"`
+	StartSearch            bool              `json:"startSearch,omitempty"`
+	ExcludeSearch          bool              `json:"excludeSearch,omitempty"`
+	SortField              []string          `json:"sortfield,omitzero"`
+	SortOrder              []string          `json:"sortorder,omitzero"`
+	Limit                  int               `json:"limit,omitempty"`
+	Editable               bool              `json:"editable,omitempty"`
+	ItemIDs                []DiscoveryRuleID `json:"itemids,omitzero"`
+	HostIDs                []HostID          `json:"hostids,omitzero"`
+	GroupIDs               []HostGroupID     `json:"groupids,omitzero"`
+	TemplateIDs            []TemplateID      `json:"templateids,omitzero"`
+	InterfaceIDs           []HostInterfaceID `json:"interfaceids,omitzero"`
+	Inherited              *bool             `json:"inherited,omitempty"`
+	Templated              *bool             `json:"templated,omitempty"`
+	Monitored              *bool             `json:"monitored,omitempty"`
+	SelectHosts            Selection         `json:"selectHosts,omitzero"`
+	SelectFilter           Selection         `json:"selectFilter,omitzero"`
+	SelectLLDMacroPaths    Selection         `json:"selectLLDMacroPaths,omitzero"`
+	SelectPreprocessing    Selection         `json:"selectPreprocessing,omitzero"`
 }
 
 // Get retrieves LLD rules matching params.
@@ -151,49 +151,30 @@ func (s DiscoveryRuleAPI) Get(ctx context.Context, params DiscoveryRuleGetParams
 	return getList[DiscoveryRule](ctx, s.client, "discoveryrule.get", params)
 }
 
-// DiscoveryRuleCountParams contains the filters for discoveryrule.get counts.
-type DiscoveryRuleCountParams struct {
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	ItemIDs                []string       `json:"itemids,omitzero"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	GroupIDs               []string       `json:"groupids,omitzero"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-	InterfaceIDs           []string       `json:"interfaceids,omitzero"`
-	Inherited              *bool          `json:"inherited,omitempty"`
-	Templated              *bool          `json:"templated,omitempty"`
-	Monitored              *bool          `json:"monitored,omitempty"`
-}
-
 // Count returns the number of objects matching params.
 func (s DiscoveryRuleAPI) Count(ctx context.Context, params DiscoveryRuleCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "discoveryrule.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s DiscoveryRuleAPI) GetMap(ctx context.Context, params DiscoveryRuleGetParams) (map[string]DiscoveryRule, error) {
-	return getMap[DiscoveryRule](ctx, s.client, "discoveryrule.get", params)
+func (s DiscoveryRuleAPI) GetMap(ctx context.Context, params DiscoveryRuleGetParams) (map[DiscoveryRuleID]DiscoveryRule, error) {
+	return getMap[DiscoveryRuleID, DiscoveryRule](ctx, s.client, "discoveryrule.get", "itemid", params)
 }
 
 // Create creates LLD rules and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/create
-func (s DiscoveryRuleAPI) Create(ctx context.Context, rules ...DiscoveryRuleCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "discoveryrule.create", "itemids", rules)
+func (s DiscoveryRuleAPI) Create(ctx context.Context, rules ...DiscoveryRuleCreateParams) (IDReceipt[DiscoveryRuleID], error) {
+	return mutateIDs[DiscoveryRuleID](ctx, s.client, "discoveryrule.create", "itemids", rules)
 }
 
 // Update updates LLD rules and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/update
-func (s DiscoveryRuleAPI) Update(ctx context.Context, rules ...DiscoveryRuleUpdateParams) (IDReceipt, error) {
-	return updateIDs(ctx, s.client, "discoveryrule.update", "itemids", rules)
+func (s DiscoveryRuleAPI) Update(ctx context.Context, rules ...DiscoveryRuleUpdateParams) (IDReceipt[DiscoveryRuleID], error) {
+	return updateIDs[DiscoveryRuleID](ctx, s.client, "discoveryrule.update", "itemids", rules)
 }
 
 // Delete deletes LLD rules by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/discoveryrule/delete
-func (s DiscoveryRuleAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
+func (s DiscoveryRuleAPI) Delete(ctx context.Context, ids ...DiscoveryRuleID) (IDReceipt[DiscoveryRuleID], error) {
 	return deleteIDs(ctx, s.client, "discoveryrule.delete", "ruleids", ids)
 }

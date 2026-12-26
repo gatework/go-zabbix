@@ -300,7 +300,7 @@ func TestMetrics_HostsRejectsPartialOutput(t *testing.T) {
 	t.Parallel()
 	rows := make([]zabbix.Host, 51)
 	for i := range rows {
-		rows[i].HostID = fmt.Sprint(i + 1)
+		rows[i].HostID = zabbix.HostID(fmt.Sprint(i + 1))
 	}
 	rows[49].HostID = "invalid"
 	p, _ := metricsFixture(t, map[string]any{"result": rows})
@@ -333,7 +333,7 @@ func TestMetrics_ItemsDeduplicatesAndOrdersSearchResults(t *testing.T) {
 		t.Fatalf("search = %+v, %v", results, err)
 	}
 	for i, id := range []string{"20", "2", "10", large} {
-		if results.Items[i].ID != id {
+		if string(results.Items[i].ID) != id {
 			t.Fatalf("search result %d = %q, want %q", i, results.Items[i].ID, id)
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 )
 
 // ConfigurationAPI wraps the "configuration" API namespace.
@@ -129,9 +130,22 @@ func (s ConfigurationAPI) importReport(ctx context.Context, method string, p Con
 		ConfigurationImportParams
 		ReturnMissingObjects bool `json:"returnMissingObjects"`
 	}{p, true}
-	var fields map[string]json.RawMessage
-	if err := s.client.call(ctx, method, args, &fields); err != nil {
+	var raw json.RawMessage
+	if err := s.client.call(ctx, method, args, &raw); err != nil {
 		return nil, err
+	}
+	// Preserve extension fields but never let a later entry hide an earlier
+	// reference failure or proposed change.
+	fields := make(map[string]json.RawMessage)
+	err := readKeyedResult(raw, false, func(name string, value json.RawMessage) error {
+		if name != "missingObjects" && strings.EqualFold(name, "missingObjects") {
+			return errAmbiguousField
+		}
+		fields[name] = value
+		return nil
+	})
+	if err != nil {
+		return nil, resultError(method, err)
 	}
 	missing := bytes.TrimSpace(fields["missingObjects"])
 	if len(missing) == 0 || (missing[0] != '{' && missing[0] != '[') {

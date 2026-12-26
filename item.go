@@ -32,8 +32,8 @@ type Item struct {
 	ItemDiscovery SelectedObject[DiscoveryData]  `json:"itemDiscovery,omitzero"`
 	InheritedTags []InheritedTag                 `json:"inheritedTags,omitzero"`
 
-	ItemID          string              `json:"itemid,omitempty"`
-	HostID          string              `json:"hostid,omitempty"`
+	ItemID          ItemID              `json:"itemid,omitempty"`
+	HostID          HostID              `json:"hostid,omitempty"`
 	Name            string              `json:"name,omitempty"`
 	Key             string              `json:"key_,omitempty"`
 	Type            string              `json:"type,omitempty"`
@@ -43,10 +43,10 @@ type Item struct {
 	Trends          string              `json:"trends,omitempty"`
 	Status          string              `json:"status,omitempty"`
 	Units           string              `json:"units,omitempty"`
-	ValueMapID      string              `json:"valuemapid,omitempty"`
+	ValueMapID      ValueMapID          `json:"valuemapid,omitempty"`
 	Description     string              `json:"description,omitempty"`
-	InterfaceID     string              `json:"interfaceid,omitempty"`
-	TemplateID      string              `json:"templateid,omitempty"`
+	InterfaceID     HostInterfaceID     `json:"interfaceid,omitempty"`
+	TemplateID      ItemID              `json:"templateid,omitempty"`
 	Flags           string              `json:"flags,omitempty"`
 	State           string              `json:"state,omitempty"`
 	Error           string              `json:"error,omitempty"`
@@ -56,10 +56,10 @@ type Item struct {
 	PrevValue       string              `json:"prevvalue,omitempty"`
 	SNMPOID         string              `json:"snmp_oid,omitempty"`
 	Params          string              `json:"params,omitempty"`
-	MasterItemID    string              `json:"master_itemid,omitempty"`
+	MasterItemID    ItemID              `json:"master_itemid,omitempty"`
 	URL             string              `json:"url,omitempty"`
-	QueryFields     []ItemHTTPField     `json:"query_fields,omitempty"`
-	Headers         []ItemHTTPField     `json:"headers,omitempty"`
+	QueryFields     []ItemHTTPField     `json:"query_fields,omitzero"`
+	Headers         []ItemHTTPField     `json:"headers,omitzero"`
 	RequestMethod   string              `json:"request_method,omitempty"`
 	PostType        string              `json:"post_type,omitempty"`
 	Posts           string              `json:"posts,omitempty"`
@@ -79,58 +79,58 @@ type Item struct {
 	SSLKeyPassword  string              `json:"ssl_key_password,omitempty"`
 	AllowTraps      string              `json:"allow_traps,omitempty"`
 	TrapperHosts    string              `json:"trapper_hosts,omitempty"`
-	Preprocessing   []ItemPreprocessing `json:"preprocessing,omitempty"`
-	Tags            []Tag               `json:"tags,omitempty"`
-	Hosts           []Host              `json:"hosts,omitempty"`
+	Preprocessing   []ItemPreprocessing `json:"preprocessing,omitzero"`
+	Tags            []Tag               `json:"tags,omitzero"`
+	Hosts           []Host              `json:"hosts,omitzero"`
 	Triggers        Relation[Trigger]   `json:"triggers,omitzero"`
 }
 
 // ItemGetParams are the parameters for item.get.
 // ItemGetParams queries the list form of item.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
+// Use Fields or Extend for projections. RelationSelection also supports Count.
 type ItemGetParams struct {
-	ProxyIDs            []string `json:"proxyids,omitzero"`
-	GraphIDs            []string `json:"graphids,omitzero"`
-	Inherited           *bool    `json:"inherited,omitempty"`
-	Group               string   `json:"group,omitempty"`
-	Host                string   `json:"host,omitempty"`
-	WithTriggers        *bool    `json:"with_triggers,omitempty"`
-	SelectInterfaces    any      `json:"selectInterfaces,omitempty"`
-	SelectGraphs        any      `json:"selectGraphs,omitempty"`
-	SelectDiscoveryData any      `json:"selectDiscoveryData,omitempty"`
-	SelectDiscoveryRule any      `json:"selectDiscoveryRule,omitempty"`
-	SelectValueMap      any      `json:"selectValueMap,omitempty"`
-	LimitSelects        int      `json:"limitSelects,omitempty"`
-	SelectItemDiscovery any      `json:"selectItemDiscovery,omitempty"`
-	InheritedTags       *bool    `json:"inheritedTags,omitempty"`
-	SelectInheritedTags any      `json:"selectInheritedTags,omitempty"`
+	ProxyIDs            []ProxyID         `json:"proxyids,omitzero"`
+	GraphIDs            []GraphID         `json:"graphids,omitzero"`
+	Inherited           *bool             `json:"inherited,omitempty"`
+	Group               string            `json:"group,omitempty"`
+	Host                string            `json:"host,omitempty"`
+	WithTriggers        *bool             `json:"with_triggers,omitempty"`
+	SelectInterfaces    Selection         `json:"selectInterfaces,omitzero"`
+	SelectGraphs        RelationSelection `json:"selectGraphs,omitempty"`
+	SelectDiscoveryData Selection         `json:"selectDiscoveryData,omitzero"`
+	SelectDiscoveryRule Selection         `json:"selectDiscoveryRule,omitzero"`
+	SelectValueMap      Selection         `json:"selectValueMap,omitzero"`
+	LimitSelects        int               `json:"limitSelects,omitempty"`
+	SelectItemDiscovery Selection         `json:"selectItemDiscovery,omitzero"`
+	InheritedTags       *bool             `json:"inheritedTags,omitempty"`
+	SelectInheritedTags Selection         `json:"selectInheritedTags,omitzero"`
 
-	Output                 any            `json:"output,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	SortField              []string       `json:"sortfield,omitzero"`
-	SortOrder              []string       `json:"sortorder,omitzero"`
-	Limit                  int            `json:"limit,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	ItemIDs                []string       `json:"itemids,omitzero"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	GroupIDs               []string       `json:"groupids,omitzero"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-	InterfaceIDs           []string       `json:"interfaceids,omitzero"`
-	TriggerIDs             []string       `json:"triggerids,omitzero"`
-	Tags                   []TagFilter    `json:"tags,omitzero"`
-	EvalType               int            `json:"evaltype,omitempty"`
-	Templated              *bool          `json:"templated,omitempty"`
-	Monitored              *bool          `json:"monitored,omitempty"`
-	WebItems               bool           `json:"webitems,omitempty"`
-	SelectHosts            any            `json:"selectHosts,omitempty"`
-	SelectTriggers         any            `json:"selectTriggers,omitempty"`
-	SelectTags             any            `json:"selectTags,omitempty"`
-	SelectPreprocessing    any            `json:"selectPreprocessing,omitempty"`
+	Output                 Selection         `json:"output,omitzero"`
+	Filter                 Filter            `json:"filter,omitzero"`
+	Search                 Search            `json:"search,omitzero"`
+	SearchByAny            bool              `json:"searchByAny,omitempty"`
+	SearchWildcardsEnabled bool              `json:"searchWildcardsEnabled,omitempty"`
+	StartSearch            bool              `json:"startSearch,omitempty"`
+	ExcludeSearch          bool              `json:"excludeSearch,omitempty"`
+	SortField              []string          `json:"sortfield,omitzero"`
+	SortOrder              []string          `json:"sortorder,omitzero"`
+	Limit                  int               `json:"limit,omitempty"`
+	Editable               bool              `json:"editable,omitempty"`
+	ItemIDs                []ItemID          `json:"itemids,omitzero"`
+	HostIDs                []HostID          `json:"hostids,omitzero"`
+	GroupIDs               []HostGroupID     `json:"groupids,omitzero"`
+	TemplateIDs            []TemplateID      `json:"templateids,omitzero"`
+	InterfaceIDs           []HostInterfaceID `json:"interfaceids,omitzero"`
+	TriggerIDs             []TriggerID       `json:"triggerids,omitzero"`
+	Tags                   []TagFilter       `json:"tags,omitzero"`
+	EvalType               int               `json:"evaltype,omitempty"`
+	Templated              *bool             `json:"templated,omitempty"`
+	Monitored              *bool             `json:"monitored,omitempty"`
+	WebItems               bool              `json:"webitems,omitempty"`
+	SelectHosts            Selection         `json:"selectHosts,omitzero"`
+	SelectTriggers         RelationSelection `json:"selectTriggers,omitempty"`
+	SelectTags             Selection         `json:"selectTags,omitzero"`
+	SelectPreprocessing    Selection         `json:"selectPreprocessing,omitzero"`
 }
 
 // Get retrieves items matching params.
@@ -139,60 +139,30 @@ func (s ItemAPI) Get(ctx context.Context, params ItemGetParams) ([]Item, error) 
 	return getList[Item](ctx, s.client, "item.get", params)
 }
 
-// ItemCountParams contains the filters for item.get counts.
-type ItemCountParams struct {
-	ProxyIDs      []string `json:"proxyids,omitzero"`
-	GraphIDs      []string `json:"graphids,omitzero"`
-	Inherited     *bool    `json:"inherited,omitempty"`
-	Group         string   `json:"group,omitempty"`
-	Host          string   `json:"host,omitempty"`
-	WithTriggers  *bool    `json:"with_triggers,omitempty"`
-	InheritedTags *bool    `json:"inheritedTags,omitempty"`
-
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	ItemIDs                []string       `json:"itemids,omitzero"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	GroupIDs               []string       `json:"groupids,omitzero"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-	InterfaceIDs           []string       `json:"interfaceids,omitzero"`
-	TriggerIDs             []string       `json:"triggerids,omitzero"`
-	Tags                   []TagFilter    `json:"tags,omitzero"`
-	EvalType               int            `json:"evaltype,omitempty"`
-	Templated              *bool          `json:"templated,omitempty"`
-	Monitored              *bool          `json:"monitored,omitempty"`
-	WebItems               bool           `json:"webitems,omitempty"`
-}
-
 // Count returns the number of objects matching params.
 func (s ItemAPI) Count(ctx context.Context, params ItemCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "item.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s ItemAPI) GetMap(ctx context.Context, params ItemGetParams) (map[string]Item, error) {
-	return getMap[Item](ctx, s.client, "item.get", params)
+func (s ItemAPI) GetMap(ctx context.Context, params ItemGetParams) (map[ItemID]Item, error) {
+	return getMap[ItemID, Item](ctx, s.client, "item.get", "itemid", params)
 }
 
 // Create creates items and returns the new item ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/create
-func (s ItemAPI) Create(ctx context.Context, items ...ItemCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "item.create", "itemids", items)
+func (s ItemAPI) Create(ctx context.Context, items ...ItemCreateParams) (IDReceipt[ItemID], error) {
+	return mutateIDs[ItemID](ctx, s.client, "item.create", "itemids", items)
 }
 
 // Update updates items and returns the affected item ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/update
-func (s ItemAPI) Update(ctx context.Context, items ...ItemUpdateParams) (IDReceipt, error) {
-	return updateIDs(ctx, s.client, "item.update", "itemids", items)
+func (s ItemAPI) Update(ctx context.Context, items ...ItemUpdateParams) (IDReceipt[ItemID], error) {
+	return updateIDs[ItemID](ctx, s.client, "item.update", "itemids", items)
 }
 
 // Delete deletes items by id and returns the deleted item ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/item/delete
-func (s ItemAPI) Delete(ctx context.Context, itemIDs ...string) (IDReceipt, error) {
+func (s ItemAPI) Delete(ctx context.Context, itemIDs ...ItemID) (IDReceipt[ItemID], error) {
 	return deleteIDs(ctx, s.client, "item.delete", "itemids", itemIDs)
 }

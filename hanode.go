@@ -11,24 +11,24 @@ func (c *Client) HANode() HANodeAPI { return HANodeAPI{c} }
 // HANode is a Zabbix server high availability node.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hanode/object
 type HANode struct {
-	HANodeID   string `json:"ha_nodeid,omitempty"`
-	Name       string `json:"name,omitempty"`
-	Address    string `json:"address,omitempty"`
-	Port       string `json:"port,omitempty"`
-	LastAccess string `json:"lastaccess,omitempty"`
-	Status     string `json:"status,omitempty"`
+	HANodeID   HANodeID `json:"ha_nodeid,omitempty"`
+	Name       string   `json:"name,omitempty"`
+	Address    string   `json:"address,omitempty"`
+	Port       string   `json:"port,omitempty"`
+	LastAccess string   `json:"lastaccess,omitempty"`
+	Status     string   `json:"status,omitempty"`
 }
 
 // HANodeGetParams are the parameters for hanode.get.
 // HANodeGetParams queries the list form of hanode.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
+// Use Fields or Extend for projections. RelationSelection also supports Count.
 type HANodeGetParams struct {
-	Output    any            `json:"output,omitempty"`
-	Filter    map[string]any `json:"filter,omitzero"`
-	SortField []string       `json:"sortfield,omitzero"`
-	SortOrder []string       `json:"sortorder,omitzero"`
-	Limit     int            `json:"limit,omitempty"`
-	HANodeIDs []string       `json:"ha_nodeids,omitzero"`
+	Output    Selection  `json:"output,omitzero"`
+	Filter    Filter     `json:"filter,omitzero"`
+	SortField []string   `json:"sortfield,omitzero"`
+	SortOrder []string   `json:"sortorder,omitzero"`
+	Limit     int        `json:"limit,omitempty"`
+	HANodeIDs []HANodeID `json:"ha_nodeids,omitzero"`
 }
 
 // Get retrieves HA nodes matching params. The hanode API is read-only.
@@ -37,18 +37,12 @@ func (s HANodeAPI) Get(ctx context.Context, params HANodeGetParams) ([]HANode, e
 	return getList[HANode](ctx, s.client, "hanode.get", params)
 }
 
-// HANodeCountParams contains the filters for hanode.get counts.
-type HANodeCountParams struct {
-	Filter    map[string]any `json:"filter,omitzero"`
-	HANodeIDs []string       `json:"ha_nodeids,omitzero"`
-}
-
 // Count returns the number of objects matching params.
 func (s HANodeAPI) Count(ctx context.Context, params HANodeCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "hanode.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s HANodeAPI) GetMap(ctx context.Context, params HANodeGetParams) (map[string]HANode, error) {
-	return getMap[HANode](ctx, s.client, "hanode.get", params)
+func (s HANodeAPI) GetMap(ctx context.Context, params HANodeGetParams) (map[HANodeID]HANode, error) {
+	return getMap[HANodeID, HANode](ctx, s.client, "hanode.get", "ha_nodeid", params)
 }

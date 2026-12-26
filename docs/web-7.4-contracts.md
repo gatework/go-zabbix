@@ -41,6 +41,10 @@ cannot be converted into the signed frontend cookie.
 
 Both client constructors reject a typed nil transport or cookie jar. The web
 client rejects conflicting session cookies and ambiguous session fields.
+Each request snapshots the cookies for its actual chart path. A graph
+request also checks that `chart2.php` and `chart.php` identify the same
+session. Chart response cookies are discarded, even on success. Reauthenticate
+explicitly if the session expires.
 Logout requires the chart and API paths to resolve to the same session ID.
 It sends the revocation with an isolated cookie jar so response cookies from
 a failed attempt leave the active session available for a retry.
@@ -48,7 +52,8 @@ a failed attempt leave the active session available for a retry.
 Login operations are serialized and session changes invalidate pending attempts.
 Failed login preserves the previous session; replacement does not revoke it,
 so call `Logout` first when revocation is needed. A superseded successful login
-gets a bounded compensating logout. `Logout` only clears the matching local
+gets a bounded compensating logout unless it repeats the previous session ID.
+`Logout` only clears the matching local
 generation after successful server revocation. `ClearSession` invalidates pending
 logins but does not revoke the server session or cancel an already running chart.
 

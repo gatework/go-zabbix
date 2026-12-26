@@ -15,73 +15,73 @@ type HostPrototype struct {
 	DiscoveryRulePrototype SelectedObject[DiscoveryRulePrototype] `json:"discoveryRulePrototype,omitzero"`
 	InheritedTags          []InheritedTag                         `json:"inheritedTags,omitzero"`
 
-	HostID           string `json:"hostid,omitempty"`
-	Host             string `json:"host,omitempty"`
-	Name             string `json:"name,omitempty"`
-	Status           string `json:"status,omitempty"`
-	TemplateID       string `json:"templateid,omitempty"`
-	Discover         string `json:"discover,omitempty"`
-	CustomInterfaces string `json:"custom_interfaces,omitempty"`
-	InventoryMode    string `json:"inventory_mode,omitempty"`
-	UUID             string `json:"uuid,omitempty"`
-	Flags            string `json:"flags,omitempty"`
+	HostID           HostPrototypeID `json:"hostid,omitempty"`
+	Host             string          `json:"host,omitempty"`
+	Name             string          `json:"name,omitempty"`
+	Status           string          `json:"status,omitempty"`
+	TemplateID       HostPrototypeID `json:"templateid,omitempty"`
+	Discover         string          `json:"discover,omitempty"`
+	CustomInterfaces string          `json:"custom_interfaces,omitempty"`
+	InventoryMode    string          `json:"inventory_mode,omitempty"`
+	UUID             string          `json:"uuid,omitempty"`
+	Flags            string          `json:"flags,omitempty"`
 
-	GroupLinks      []HostPrototypeGroupLink      `json:"groupLinks,omitempty"`
-	GroupPrototypes []HostPrototypeGroupPrototype `json:"groupPrototypes,omitempty"`
+	GroupLinks      []HostPrototypeGroupLink      `json:"groupLinks,omitzero"`
+	GroupPrototypes []HostPrototypeGroupPrototype `json:"groupPrototypes,omitzero"`
 	Templates       Relation[Template]            `json:"templates,omitzero"`
-	Interfaces      []HostInterface               `json:"interfaces,omitempty"`
-	Tags            []Tag                         `json:"tags,omitempty"`
-	Macros          []UserMacro                   `json:"macros,omitempty"`
+	Interfaces      []HostInterface               `json:"interfaces,omitzero"`
+	Tags            []Tag                         `json:"tags,omitzero"`
+	Macros          []UserMacro                   `json:"macros,omitzero"`
 	DiscoveryRule   SelectedObject[DiscoveryRule] `json:"discoveryRule,omitzero"`
 	ParentHost      SelectedObject[Host]          `json:"parentHost,omitzero"`
 }
 
 // HostPrototypeGroupLink links a host prototype to an existing host group.
 type HostPrototypeGroupLink struct {
-	GroupPrototypeID string `json:"group_prototypeid,omitempty"`
-	HostID           string `json:"hostid,omitempty"`
-	GroupID          string `json:"groupid,omitempty"`
-	TemplateID       string `json:"templateid,omitempty"`
+	GroupPrototypeID GroupPrototypeID `json:"group_prototypeid,omitempty"`
+	HostID           HostPrototypeID  `json:"hostid,omitempty"`
+	GroupID          HostGroupID      `json:"groupid,omitempty"`
+	TemplateID       TemplateID       `json:"templateid,omitempty"`
 }
 
 // HostPrototypeGroupPrototype defines a host group created per discovered host.
 type HostPrototypeGroupPrototype struct {
-	GroupPrototypeID string `json:"group_prototypeid,omitempty"`
-	HostID           string `json:"hostid,omitempty"`
-	Name             string `json:"name,omitempty"`
-	TemplateID       string `json:"templateid,omitempty"`
+	GroupPrototypeID GroupPrototypeID `json:"group_prototypeid,omitempty"`
+	HostID           HostPrototypeID  `json:"hostid,omitempty"`
+	Name             string           `json:"name,omitempty"`
+	TemplateID       TemplateID       `json:"templateid,omitempty"`
 }
 
 // HostPrototypeGetParams are the parameters for hostprototype.get.
 // HostPrototypeGetParams queries the list form of hostprototype.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
+// Use Fields or Extend for projections. RelationSelection also supports Count.
 type HostPrototypeGetParams struct {
-	Inherited                    *bool `json:"inherited,omitempty"`
-	SelectDiscoveryData          any   `json:"selectDiscoveryData,omitempty"`
-	SelectDiscoveryRulePrototype any   `json:"selectDiscoveryRulePrototype,omitempty"`
-	SelectInheritedTags          any   `json:"selectInheritedTags,omitempty"`
+	Inherited                    *bool     `json:"inherited,omitempty"`
+	SelectDiscoveryData          Selection `json:"selectDiscoveryData,omitzero"`
+	SelectDiscoveryRulePrototype Selection `json:"selectDiscoveryRulePrototype,omitzero"`
+	SelectInheritedTags          Selection `json:"selectInheritedTags,omitzero"`
 
-	Output                 any            `json:"output,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	SortField              []string       `json:"sortfield,omitzero"`
-	SortOrder              []string       `json:"sortorder,omitzero"`
-	Limit                  int            `json:"limit,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	DiscoveryIDs           []string       `json:"discoveryids,omitzero"`
-	SelectGroupLinks       any            `json:"selectGroupLinks,omitempty"`
-	SelectGroupPrototypes  any            `json:"selectGroupPrototypes,omitempty"`
-	SelectDiscoveryRule    any            `json:"selectDiscoveryRule,omitempty"`
-	SelectParentHost       any            `json:"selectParentHost,omitempty"`
-	SelectInterfaces       any            `json:"selectInterfaces,omitempty"`
-	SelectTemplates        any            `json:"selectTemplates,omitempty"`
-	SelectTags             any            `json:"selectTags,omitempty"`
-	SelectMacros           any            `json:"selectMacros,omitempty"`
+	Output                 Selection         `json:"output,omitzero"`
+	Filter                 Filter            `json:"filter,omitzero"`
+	Search                 Search            `json:"search,omitzero"`
+	SearchByAny            bool              `json:"searchByAny,omitempty"`
+	SearchWildcardsEnabled bool              `json:"searchWildcardsEnabled,omitempty"`
+	StartSearch            bool              `json:"startSearch,omitempty"`
+	ExcludeSearch          bool              `json:"excludeSearch,omitempty"`
+	SortField              []string          `json:"sortfield,omitzero"`
+	SortOrder              []string          `json:"sortorder,omitzero"`
+	Limit                  int               `json:"limit,omitempty"`
+	Editable               bool              `json:"editable,omitempty"`
+	HostIDs                []HostPrototypeID `json:"hostids,omitzero"`
+	DiscoveryIDs           []DiscoveryRuleID `json:"discoveryids,omitzero"`
+	SelectGroupLinks       Selection         `json:"selectGroupLinks,omitzero"`
+	SelectGroupPrototypes  Selection         `json:"selectGroupPrototypes,omitzero"`
+	SelectDiscoveryRule    Selection         `json:"selectDiscoveryRule,omitzero"`
+	SelectParentHost       Selection         `json:"selectParentHost,omitzero"`
+	SelectInterfaces       Selection         `json:"selectInterfaces,omitzero"`
+	SelectTemplates        RelationSelection `json:"selectTemplates,omitempty"`
+	SelectTags             Selection         `json:"selectTags,omitzero"`
+	SelectMacros           Selection         `json:"selectMacros,omitzero"`
 }
 
 // Get retrieves host prototypes matching params.
@@ -90,45 +90,30 @@ func (s HostPrototypeAPI) Get(ctx context.Context, params HostPrototypeGetParams
 	return getList[HostPrototype](ctx, s.client, "hostprototype.get", params)
 }
 
-// HostPrototypeCountParams contains the filters for hostprototype.get counts.
-type HostPrototypeCountParams struct {
-	Inherited *bool `json:"inherited,omitempty"`
-
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	DiscoveryIDs           []string       `json:"discoveryids,omitzero"`
-}
-
 // Count returns the number of objects matching params.
 func (s HostPrototypeAPI) Count(ctx context.Context, params HostPrototypeCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "hostprototype.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s HostPrototypeAPI) GetMap(ctx context.Context, params HostPrototypeGetParams) (map[string]HostPrototype, error) {
-	return getMap[HostPrototype](ctx, s.client, "hostprototype.get", params)
+func (s HostPrototypeAPI) GetMap(ctx context.Context, params HostPrototypeGetParams) (map[HostPrototypeID]HostPrototype, error) {
+	return getMap[HostPrototypeID, HostPrototype](ctx, s.client, "hostprototype.get", "hostid", params)
 }
 
 // Create creates host prototypes and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/create
-func (s HostPrototypeAPI) Create(ctx context.Context, hosts ...HostPrototypeCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "hostprototype.create", "hostids", hosts)
+func (s HostPrototypeAPI) Create(ctx context.Context, hosts ...HostPrototypeCreateParams) (IDReceipt[HostPrototypeID], error) {
+	return mutateIDs[HostPrototypeID](ctx, s.client, "hostprototype.create", "hostids", hosts)
 }
 
 // Update updates host prototypes and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/update
-func (s HostPrototypeAPI) Update(ctx context.Context, hosts ...HostPrototypeUpdateParams) (IDReceipt, error) {
-	return updateIDs(ctx, s.client, "hostprototype.update", "hostids", hosts)
+func (s HostPrototypeAPI) Update(ctx context.Context, hosts ...HostPrototypeUpdateParams) (IDReceipt[HostPrototypeID], error) {
+	return updateIDs[HostPrototypeID](ctx, s.client, "hostprototype.update", "hostids", hosts)
 }
 
 // Delete deletes host prototypes by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostprototype/delete
-func (s HostPrototypeAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
+func (s HostPrototypeAPI) Delete(ctx context.Context, ids ...HostPrototypeID) (IDReceipt[HostPrototypeID], error) {
 	return deleteIDs(ctx, s.client, "hostprototype.delete", "hostids", ids)
 }

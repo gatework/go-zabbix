@@ -19,62 +19,29 @@ func TestIntegrationCRUD(t *testing.T) {
 	// Register bounded cleanup before checking subsequent operations.
 	deleted := make(map[string]bool)
 	suffix := fmt.Sprintf("-%d", time.Now().UnixNano())
-	del := func(t *testing.T, fn func(context.Context, ...string) (IDReceipt, error), id string) {
-		t.Cleanup(func() {
-			if deleted[t.Name()] {
-				return
-			}
-			cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			if _, err := fn(cleanup, id); err != nil {
-				t.Errorf("cleanup: %v", err)
-			}
-		})
-	}
-	check := func(t *testing.T, ids IDReceipt, err error) string {
-		t.Helper()
-		if err != nil {
-			integrationCheck(t, err)
-		}
-		id, ok := ids.SingleID()
-		if !ok || id == "" {
-			t.Fatalf("create returned ids %v, want exactly one non-empty id", ids)
-		}
-		return id
-	}
-	roundtripDelete := func(t *testing.T, delIDs IDReceipt, err error, id string) {
-		t.Helper()
-		if err != nil {
-			t.Fatalf("delete: %v", err)
-		}
-		if delIDs.Len() != 1 || delIDs.IDs()[0] != id {
-			t.Fatalf("delete returned %v, want [%s]", delIDs, id)
-		}
-		deleted[t.Name()] = true
-	}
 
 	t.Run("templategroup", func(t *testing.T) {
 		ids, err := c.TemplateGroup().Create(ctx, TemplateGroupCreateParams{Name: "gozabbix-it-tg" + suffix})
-		id := check(t, ids, err)
-		del(t, c.TemplateGroup().Delete, id)
+		id := checkCRUD(t, ids, err)
+		cleanupCRUD(deleted, t, c.TemplateGroup().Delete, id)
 		d, err := c.TemplateGroup().Delete(ctx, id)
-		roundtripDelete(t, d, err, id)
+		deletedCRUD(deleted, t, d, err, id)
 	})
 
 	t.Run("usergroup", func(t *testing.T) {
 		ids, err := c.UserGroup().Create(ctx, UserGroupCreateParams{Name: "gozabbix-it-ug" + suffix})
-		id := check(t, ids, err)
-		del(t, c.UserGroup().Delete, id)
+		id := checkCRUD(t, ids, err)
+		cleanupCRUD(deleted, t, c.UserGroup().Delete, id)
 		d, err := c.UserGroup().Delete(ctx, id)
-		roundtripDelete(t, d, err, id)
+		deletedCRUD(deleted, t, d, err, id)
 	})
 
 	t.Run("role", func(t *testing.T) {
 		ids, err := c.Role().Create(ctx, RoleCreateParams{Name: "gozabbix-it-role" + suffix, Type: 1})
-		id := check(t, ids, err)
-		del(t, c.Role().Delete, id)
+		id := checkCRUD(t, ids, err)
+		cleanupCRUD(deleted, t, c.Role().Delete, id)
 		d, err := c.Role().Delete(ctx, id)
-		roundtripDelete(t, d, err, id)
+		deletedCRUD(deleted, t, d, err, id)
 	})
 
 	t.Run("regexp", func(t *testing.T) {
@@ -86,34 +53,34 @@ func TestIntegrationCRUD(t *testing.T) {
 				{Expression: "abc", ExpressionType: 0, CaseSensitive: integrationValue(0)},
 			},
 		})
-		id := check(t, ids, err)
-		del(t, c.Regexp().Delete, id)
+		id := checkCRUD(t, ids, err)
+		cleanupCRUD(deleted, t, c.Regexp().Delete, id)
 		d, err := c.Regexp().Delete(ctx, id)
-		roundtripDelete(t, d, err, id)
+		deletedCRUD(deleted, t, d, err, id)
 	})
 
 	t.Run("service", func(t *testing.T) {
 		ids, err := c.Service().Create(ctx, ServiceCreateParams{Name: "gozabbix-it-svc" + suffix, Algorithm: 1, SortOrder: 0})
-		id := check(t, ids, err)
-		del(t, c.Service().Delete, id)
+		id := checkCRUD(t, ids, err)
+		cleanupCRUD(deleted, t, c.Service().Delete, id)
 		d, err := c.Service().Delete(ctx, id)
-		roundtripDelete(t, d, err, id)
+		deletedCRUD(deleted, t, d, err, id)
 	})
 
 	t.Run("connector", func(t *testing.T) {
 		ids, err := c.Connector().Create(ctx, ConnectorCreateParams{Name: "gozabbix-it-conn" + suffix, URL: "https://example.invalid/collector"})
-		id := check(t, ids, err)
-		del(t, c.Connector().Delete, id)
+		id := checkCRUD(t, ids, err)
+		cleanupCRUD(deleted, t, c.Connector().Delete, id)
 		d, err := c.Connector().Delete(ctx, id)
-		roundtripDelete(t, d, err, id)
+		deletedCRUD(deleted, t, d, err, id)
 	})
 
 	t.Run("proxy", func(t *testing.T) {
 		ids, err := c.Proxy().Create(ctx, ProxyCreateParams{Name: "gozabbix-it-proxy" + suffix, OperatingMode: 0})
-		id := check(t, ids, err)
-		del(t, c.Proxy().Delete, id)
+		id := checkCRUD(t, ids, err)
+		cleanupCRUD(deleted, t, c.Proxy().Delete, id)
 		d, err := c.Proxy().Delete(ctx, id)
-		roundtripDelete(t, d, err, id)
+		deletedCRUD(deleted, t, d, err, id)
 	})
 
 	t.Run("valuemap", func(t *testing.T) {
@@ -126,18 +93,18 @@ func TestIntegrationCRUD(t *testing.T) {
 				{Type: integrationValue(0), Value: integrationValue("1"), NewValue: "up"},
 			},
 		})
-		id := check(t, ids, err)
-		del(t, c.ValueMap().Delete, id)
+		id := checkCRUD(t, ids, err)
+		cleanupCRUD(deleted, t, c.ValueMap().Delete, id)
 		d, err := c.ValueMap().Delete(ctx, id)
-		roundtripDelete(t, d, err, id)
+		deletedCRUD(deleted, t, d, err, id)
 	})
 
 	t.Run("map", func(t *testing.T) {
 		ids, err := c.Map().Create(ctx, MapCreateParams{Name: "gozabbix-it-map" + suffix, Width: 800, Height: 600})
-		id := check(t, ids, err)
-		del(t, c.Map().Delete, id)
+		id := checkCRUD(t, ids, err)
+		cleanupCRUD(deleted, t, c.Map().Delete, id)
 		d, err := c.Map().Delete(ctx, id)
-		roundtripDelete(t, d, err, id)
+		deletedCRUD(deleted, t, d, err, id)
 	})
 
 	t.Run("dashboard", func(t *testing.T) {
@@ -145,25 +112,59 @@ func TestIntegrationCRUD(t *testing.T) {
 			Name:  "gozabbix-it-dash" + suffix,
 			Pages: []DashboardPageInput{{}},
 		})
-		id := check(t, ids, err)
-		del(t, c.Dashboard().Delete, id)
+		id := checkCRUD(t, ids, err)
+		cleanupCRUD(deleted, t, c.Dashboard().Delete, id)
 		d, err := c.Dashboard().Delete(ctx, id)
-		roundtripDelete(t, d, err, id)
+		deletedCRUD(deleted, t, d, err, id)
 	})
 
 	t.Run("usermacro-global", func(t *testing.T) {
 		ids, err := c.UserMacro().CreateGlobal(ctx, GlobalMacroCreateParams{Macro: fmt.Sprintf("{$GOZABBIX_IT_%d}", time.Now().UnixNano()), Value: "1"})
-		id := check(t, ids, err)
-		del(t, c.UserMacro().DeleteGlobal, id)
+		id := checkCRUD(t, ids, err)
+		cleanupCRUD(deleted, t, c.UserMacro().DeleteGlobal, id)
 		d, err := c.UserMacro().DeleteGlobal(ctx, id)
-		roundtripDelete(t, d, err, id)
+		deletedCRUD(deleted, t, d, err, id)
 	})
 
 	t.Run("token", func(t *testing.T) {
 		ids, err := c.APIToken().Create(ctx, TokenCreateParams{Name: "gozabbix-it-token" + suffix})
-		id := check(t, ids, err)
-		del(t, c.APIToken().Delete, id)
+		id := checkCRUD(t, ids, err)
+		cleanupCRUD(deleted, t, c.APIToken().Delete, id)
 		d, err := c.APIToken().Delete(ctx, id)
-		roundtripDelete(t, d, err, id)
+		deletedCRUD(deleted, t, d, err, id)
 	})
+}
+
+func cleanupCRUD[I ~string](deleted map[string]bool, t *testing.T, fn func(context.Context, ...I) (IDReceipt[I], error), id I) {
+	t.Cleanup(func() {
+		if deleted[t.Name()] {
+			return
+		}
+		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if _, err := fn(cleanup, id); err != nil {
+			t.Errorf("cleanup: %v", err)
+		}
+	})
+}
+func checkCRUD[I ~string](t *testing.T, ids IDReceipt[I], err error) I {
+	t.Helper()
+	if err != nil {
+		integrationCheck(t, err)
+	}
+	id, ok := ids.SingleID()
+	if !ok || id == "" {
+		t.Fatalf("create returned ids %v, want exactly one non-empty id", ids)
+	}
+	return id
+}
+func deletedCRUD[I ~string](deleted map[string]bool, t *testing.T, delIDs IDReceipt[I], err error, id I) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	if delIDs.Len() != 1 || delIDs.IDs()[0] != id {
+		t.Fatalf("delete returned %v, want [%s]", delIDs, id)
+	}
+	deleted[t.Name()] = true
 }

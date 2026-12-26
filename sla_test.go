@@ -24,7 +24,7 @@ func TestSLIResultPreservesIDPrecisionAndValues(t *testing.T) {
 	}
 	want := &SLIResult{
 		Periods:    []SLIPeriod{{PeriodFrom: 0, PeriodTo: 60}},
-		ServiceIDs: []string{"9007199254740993", "18446744073709551615", "0007"},
+		ServiceIDs: []ServiceID{"9007199254740993", "18446744073709551615", "0007"},
 		SLI: [][]SLIValue{{
 			{Uptime: 50, Downtime: 10, SLI: 83.33333333333334, ErrorBudget: -7, ExcludedDowntimes: []SLIExcludedDowntime{{Name: "maintenance", PeriodFrom: 5, PeriodTo: 9}}},
 			{Uptime: 0, Downtime: 0, SLI: -1, ErrorBudget: 0, ExcludedDowntimes: []SLIExcludedDowntime{}},

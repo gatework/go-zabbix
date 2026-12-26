@@ -15,34 +15,39 @@ const fixtureSources = "127.0.0.1,::1,192.168.0.0/16,172.16.0.0/12,10.0.0.0/8"
 
 // integrationProblemEvent creates only disposable fixture data. The server's
 // configuration cache may take a minute to see a new trapper item.
-func integrationProblemEvent(t *testing.T, c *Client, ctx context.Context) (string, string) {
+func integrationProblemEvent(t *testing.T, c *Client, ctx context.Context) (HostID, EventID) {
 	t.Helper()
 	hostID, hostName, _ := integrationHost(t, c, ctx)
 	ids, err := c.Item().Create(ctx, ItemCreateParams{
 		HostID: hostID, Name: "SDK trapper", Key: "sdk.problem", Type: 2, ValueType: 3, TrapperHosts: new(fixtureSources),
 	})
 	itemID := integrationID(t, ids, err)
-	ids, err = c.Trigger().Create(ctx, TriggerCreateParams{
+	triggerReceipt, err := c.Trigger().Create(ctx, TriggerCreateParams{
 		Description: "SDK problem", Expression: fmt.Sprintf("last(/%s/sdk.problem)>0", hostName),
 		Priority: new(SeverityAverage), ManualClose: integrationValue(1),
 	})
-	triggerID := integrationID(t, ids, err)
+	triggerID := integrationID(t, triggerReceipt, err)
 	poll, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	var lastItemError string
 	for {
-		pushed, err := c.History().Push(poll, HistoryPushParams{ItemID: itemID, Value: json.RawMessage("1")})
+		pushed, err := c.History().Push(poll, HistoryPushParams{Target: ByItemID(itemID), Value: json.RawMessage("1")})
 		integrationCheck(t, err)
 		lastItemError = pushed[0].Error
 		if lastItemError == "" {
 			events, err := c.Event().Get(poll, EventGetParams{
-				ObjectIDs: []string{triggerID}, Source: integrationValue(0), Object: integrationValue(0),
-				Value: []int{1}, Output: []string{"eventid"},
+				ObjectIDs: []EventObjectID{EventObjectID(triggerID)}, Source: new(EventSourceTrigger), Object: integrationValue(0),
+				Value: []int{1}, Output: Fields("eventid"),
 			})
 			integrationCheck(t, err)
 			if len(events) == 1 && events[0].EventID != "" {
+				related, err := c.Event().TriggerItems(poll, events[0].EventID)
+				integrationCheck(t, err)
+				if related.TriggerID != triggerID || len(related.Items) != 1 || related.Items[0].ItemID != itemID || related.Items[0].HostID != hostID {
+					t.Fatal("unexpected trigger event ownership")
+				}
 				return hostID, events[0].EventID
 			}
 		}
@@ -58,17 +63,17 @@ func TestIntegrationEventZeroValues(t *testing.T) {
 	c, ctx := loginClient(t)
 	_, eventID := integrationProblemEvent(t, c, ctx)
 	ids, err := c.Event().Acknowledge(ctx, EventAcknowledgeParams{
-		EventIDs: []string{eventID}, Action: AckActionChangeSeverity, Severity: new(SeverityNotClassified),
+		EventIDs: []EventID{eventID}, Severity: new(SeverityNotClassified),
 	})
 	if got := integrationID(t, ids, err); got != eventID {
 		t.Fatalf("acknowledged event = %s, want %s", got, eventID)
 	}
 	_, err = c.Event().Acknowledge(ctx, EventAcknowledgeParams{
-		EventIDs: []string{eventID}, Action: AckActionSuppress, SuppressUntil: integrationValue(int64(0)),
+		EventIDs: []EventID{eventID}, SuppressUntil: integrationValue(int64(0)),
 	})
 	integrationCheck(t, err)
 	events, err := c.Event().Get(ctx, EventGetParams{
-		EventIDs: []string{eventID}, Output: []string{"eventid", "severity"}, SelectAcknowledges: "extend",
+		EventIDs: []EventID{eventID}, Output: Fields("eventid", "severity"), SelectAcknowledges: Extend(),
 	})
 	integrationCheck(t, err)
 	if len(events) != 1 || events[0].Severity != "0" {
@@ -76,15 +81,15 @@ func TestIntegrationEventZeroValues(t *testing.T) {
 	}
 	if c.Version() == Version80 {
 		problems, err := c.Problem().GetMap(ctx, ProblemGetParams{
-			EventIDs: []string{eventID}, Output: []string{"eventid", "flags", "cep_ruleid"},
-			SelectAcknowledges: []string{"action", "details", "cep_ruleid"}, SelectSuppressionData: []string{"userid", "cep_ruleid"},
+			EventIDs: []EventID{eventID}, Output: Fields("eventid", "flags", "cep_ruleid"),
+			SelectAcknowledges: Fields("action", "details", "cep_ruleid"), SelectSuppressionData: Fields("userid", "cep_ruleid"),
 		})
 		integrationCheck(t, err)
 		if problems[eventID].Flags == "" || len(problems[eventID].Acknowledges.Items) < 2 {
 			t.Fatal("missing problem flags or updates")
 		}
 		event, err := c.Event().GetMap(ctx, EventGetParams{
-			EventIDs: []string{eventID}, Output: []string{"eventid", "flags", "cep_ruleid"}, SelectSuppressionData: []string{"userid", "cep_ruleid"},
+			EventIDs: []EventID{eventID}, Output: Fields("eventid", "flags", "cep_ruleid"), SelectSuppressionData: Fields("userid", "cep_ruleid"),
 		})
 		integrationCheck(t, err)
 		if event[eventID].Flags != problems[eventID].Flags {

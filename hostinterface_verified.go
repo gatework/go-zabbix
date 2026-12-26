@@ -73,15 +73,15 @@ func (e *InterfaceReplaceError) Unwrap() error { return e.Err }
 // InterfaceReplacement separates the acknowledged write from the readback.
 // InterfaceReceipt is set only for 7.4, HostReceipt only for 8.0.
 type InterfaceReplacement struct {
-	InterfaceReceipt IDReceipt
-	HostReceipt      IDReceipt
-	observed         []string
+	InterfaceReceipt IDReceipt[HostInterfaceID]
+	HostReceipt      IDReceipt[HostID]
+	observed         []HostInterfaceID
 	unverified       []string
 }
 
 // ObservedIDs returns a sorted copy of the verified interface set. It is nil
 // on failure and non-nil after a successful clear. Order does not imply ownership.
-func (r InterfaceReplacement) ObservedIDs() []string { return slices.Clone(r.observed) }
+func (r InterfaceReplacement) ObservedIDs() []HostInterfaceID { return slices.Clone(r.observed) }
 
 // UnverifiedFields lists the supplied secret field names excluded from
 // readback. Values never appear in the receipt. The caller owns the slice.
@@ -98,7 +98,7 @@ func (r InterfaceReplacement) UnverifiedFields() []string { return slices.Clone(
 // writers. On [InterfaceReplaceStageReadback] failure the receipt is returned
 // alongside an [InterfaceReplaceError]. Reconcile before retrying a write.
 func (s HostInterfaceAPI) ReplaceVerified(
-	ctx context.Context, params HostInterfaceReplaceParams, expectedIDs []string,
+	ctx context.Context, params HostInterfaceReplaceParams, expectedIDs []HostInterfaceID,
 ) (InterfaceReplacement, error) {
 	method := "hostinterface.replacehostinterfaces"
 	version := s.client.Version()
@@ -115,7 +115,7 @@ func (s HostInterfaceAPI) ReplaceVerified(
 	}
 
 	ctx = s.client.bindCredentials(ctx)
-	params.HostID = canonicalID(params.HostID)
+	params.HostID = HostID(canonicalID(params.HostID))
 	before, err := s.interfaceSnapshot(ctx, params.HostID)
 	if err != nil {
 		return InterfaceReplacement{}, &InterfaceReplaceError{Stage: InterfaceReplaceStagePreflight, Err: err}
@@ -145,15 +145,15 @@ func (s HostInterfaceAPI) ReplaceVerified(
 	if err != nil {
 		return receipt, &InterfaceReplaceError{Stage: InterfaceReplaceStageReadback, Err: err}
 	}
-	receipt.observed = make([]string, 0, len(after))
+	receipt.observed = make([]HostInterfaceID, 0, len(after))
 	for _, v := range after {
-		receipt.observed = append(receipt.observed, v.InterfaceID)
+		receipt.observed = append(receipt.observed, HostInterfaceID(v.InterfaceID))
 	}
 	slices.Sort(receipt.observed)
 	return receipt, nil
 }
 
-func (p HostInterfaceReplaceParams) validateReplacement(expectedIDs []string, version Version, method string) error {
+func (p HostInterfaceReplaceParams) validateReplacement(expectedIDs []HostInterfaceID, version Version, method string) error {
 	if err := p.validate(); err != nil {
 		return err
 	}
@@ -165,7 +165,7 @@ func (p HostInterfaceReplaceParams) validateReplacement(expectedIDs []string, ve
 			return err
 		}
 	}
-	retained := make([]string, 0, len(p.Interfaces))
+	retained := make([]HostInterfaceID, 0, len(p.Interfaces))
 	for _, item := range p.Interfaces {
 		if d := item.Details; version == Version74 && d != nil {
 			var maxRepetitions string
@@ -186,48 +186,72 @@ func (p HostInterfaceReplaceParams) validateReplacement(expectedIDs []string, ve
 	return nil
 }
 
+// These fields authorize a full replacement and later verify its outcome.
+// Reject ambiguous keys at each level before using either snapshot.
+type verifiedHost struct {
+	HostID     string
+	Interfaces Relation[verifiedInterface]
+}
+
+func (h *verifiedHost) UnmarshalJSON(data []byte) error {
+	var next verifiedHost
+	if err := decodeProtocolObject(data, map[string]any{
+		"hostid": &next.HostID, "interfaces": &next.Interfaces,
+	}); err != nil {
+		return err
+	}
+	*h = next
+	return nil
+}
+
 // Both address fields may legitimately be empty. A missing or null field
 // cannot establish that the corresponding address was cleared.
 type verifiedInterface struct {
-	InterfaceID string                       `json:"interfaceid"`
-	HostID      string                       `json:"hostid"`
-	Main        string                       `json:"main"`
-	Type        string                       `json:"type"`
-	UseIP       string                       `json:"useip"`
-	IP          *string                      `json:"ip"`
-	DNS         *string                      `json:"dns"`
-	Port        string                       `json:"port"`
-	Details     SelectedObject[snmpReadback] `json:"details"`
+	InterfaceID string
+	HostID      string
+	Main        string
+	Type        string
+	UseIP       string
+	IP          *string
+	DNS         *string
+	Port        string
+	Details     SelectedObject[snmpReadback]
+}
+
+func (v *verifiedInterface) UnmarshalJSON(data []byte) error {
+	var next verifiedInterface
+	if err := decodeProtocolObject(data, map[string]any{
+		"interfaceid": &next.InterfaceID, "hostid": &next.HostID,
+		"main": &next.Main, "type": &next.Type, "useip": &next.UseIP,
+		"ip": &next.IP, "dns": &next.DNS, "port": &next.Port, "details": &next.Details,
+	}); err != nil {
+		return err
+	}
+	*v = next
+	return nil
 }
 
 type interfaceSnapshot map[string]verifiedInterface
 
-func (s HostInterfaceAPI) interfaceSnapshot(ctx context.Context, hostID string) (interfaceSnapshot, error) {
-	type host struct {
-		HostID     string                      `json:"hostid"`
-		Interfaces Relation[verifiedInterface] `json:"interfaces"`
-	}
-	hosts, err := getList[host](ctx, s.client, "host.get", HostGetParams{
-		HostIDs: []string{hostID}, Editable: true, Output: []string{"hostid"},
-		SelectInterfaces: []string{"interfaceid", "hostid", "main", "type", "useip", "ip", "dns", "port", "details"},
+func (s HostInterfaceAPI) interfaceSnapshot(ctx context.Context, hostID HostID) (interfaceSnapshot, error) {
+	hosts, err := getList[verifiedHost](ctx, s.client, "host.get", HostGetParams{
+		HostIDs: []HostID{hostID}, Editable: true, Output: Fields("hostid"),
+		SelectInterfaces: Fields("interfaceid", "hostid", "main", "type", "useip", "ip", "dns", "port", "details"),
 	})
 	if err != nil {
 		return nil, err
 	}
-	if err := s.client.checkRequest(ctx, "host.get"); err != nil {
+	if err := s.client.checkRead(ctx, "host.get"); err != nil {
 		return nil, err
 	}
-	if err := s.client.checkCredentials(ctx); err != nil {
-		return nil, err
-	}
-	if len(hosts) != 1 || canonicalID(hosts[0].HostID) != hostID || hosts[0].Interfaces.Items == nil {
+	if len(hosts) != 1 || canonicalID(hosts[0].HostID) != string(hostID) || hosts[0].Interfaces.Items == nil {
 		return nil, InterfaceErrorMismatch
 	}
 	items := hosts[0].Interfaces.Items
 	result := make(interfaceSnapshot, len(items))
 	for _, item := range items {
 		key := canonicalID(item.InterfaceID)
-		if _, duplicate := result[key]; duplicate || !item.validFor(hostID, s.client.version) {
+		if _, duplicate := result[key]; duplicate || !item.validFor(string(hostID), s.client.version) {
 			return nil, InterfaceErrorMismatch
 		}
 		result[key] = item
@@ -245,7 +269,7 @@ func (v verifiedInterface) validFor(hostID string, version Version) bool {
 		v.Port != "" && v.IP != nil && v.DNS != nil
 }
 
-func (before interfaceSnapshot) prepare(params *HostInterfaceReplaceParams, expectedIDs []string) error {
+func (before interfaceSnapshot) prepare(params *HostInterfaceReplaceParams, expectedIDs []HostInterfaceID) error {
 	if len(before) != len(expectedIDs) {
 		return InterfaceErrorMismatch
 	}
@@ -265,7 +289,7 @@ func (before interfaceSnapshot) prepare(params *HostInterfaceReplaceParams, expe
 		if _, ok := before[key]; !ok {
 			return InterfaceErrorMismatch
 		}
-		params.Interfaces[i].InterfaceID = new(key)
+		params.Interfaces[i].InterfaceID = new(HostInterfaceID(key))
 	}
 	return nil
 }
@@ -290,7 +314,7 @@ func (before interfaceSnapshot) desired(inputs []HostInterfaceUpdateInput, versi
 	for i, p := range inputs {
 		var c interfaceConfig
 		if p.InterfaceID != nil {
-			c = before[*p.InterfaceID].config()
+			c = before[string(*p.InterfaceID)].config()
 		}
 		if p.Type != nil {
 			c.kind = strconv.Itoa(int(*p.Type))
@@ -346,7 +370,7 @@ func (before interfaceSnapshot) verify(after interfaceSnapshot, inputs []HostInt
 		case ids != nil:
 			id = canonicalID(ids[i])
 		case input.InterfaceID != nil:
-			id = *input.InterfaceID
+			id = string(*input.InterfaceID)
 		default:
 			if added[want[i]] == 0 {
 				return InterfaceErrorMismatch

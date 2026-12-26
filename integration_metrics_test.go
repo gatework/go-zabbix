@@ -54,6 +54,11 @@ func TestIntegrationTrafficBatch(t *testing.T) {
 		if len(ids) != 3 {
 			t.Fatalf("unexpected traffic item count %d", len(ids))
 		}
+		bindings, err := c.Metrics().ResolveRateBindings(ctx, []RateBinding{{HostID: host, ItemID: ids[0]}, {HostID: host, ItemID: ids[2]}})
+		integrationCheck(t, err)
+		if len(bindings) != 2 || bindings[0].Err != nil || !bindings[0].Sampleable || bindings[0].Item.ID != ids[0] || !errors.Is(bindings[1].Err, MetricErrorUnavailable) {
+			t.Fatal("unexpected rate binding")
+		}
 		list, err := c.Metrics().Items(ctx, host, "uplink")
 		integrationCheck(t, err)
 		if list.HasMore || len(list.Items) != 2 || list.Items[0].ID != ids[1] || list.Items[1].ID != ids[0] {

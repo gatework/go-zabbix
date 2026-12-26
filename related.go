@@ -143,7 +143,7 @@ type LLDTag struct {
 
 // LLDTemplate models discoveryrule configuration.
 type LLDTemplate struct {
-	TemplateID string `json:"templateid,omitempty"`
+	TemplateID TemplateID `json:"templateid,omitempty"`
 }
 
 // LLDInventory models discoveryrule configuration.
@@ -292,7 +292,7 @@ type LLDTagInput struct {
 
 // LLDTemplateInput models discoveryrule configuration.
 type LLDTemplateInput struct {
-	TemplateID *string `json:"templateid,omitempty"`
+	TemplateID *TemplateID `json:"templateid,omitempty"`
 }
 
 // LLDInventoryInput models discoveryrule configuration.
@@ -310,30 +310,30 @@ type InheritedTag struct {
 
 // ProvisionMedia models userdirectory configuration.
 type ProvisionMedia struct {
-	UserDirectoryMediaID string `json:"userdirectory_mediaid,omitempty"`
-	Name                 string `json:"name,omitempty"`
-	MediaTypeID          string `json:"mediatypeid,omitempty"`
-	Attribute            string `json:"attribute,omitempty"`
-	Active               string `json:"active,omitempty"`
-	Severity             string `json:"severity,omitempty"`
-	Period               string `json:"period,omitempty"`
+	UserDirectoryMediaID UserDirectoryMediaID `json:"userdirectory_mediaid,omitempty"`
+	Name                 string               `json:"name,omitempty"`
+	MediaTypeID          MediaTypeID          `json:"mediatypeid,omitempty"`
+	Attribute            string               `json:"attribute,omitempty"`
+	Active               string               `json:"active,omitempty"`
+	Severity             string               `json:"severity,omitempty"`
+	Period               string               `json:"period,omitempty"`
 }
 
 // ProvisionGroup models userdirectory configuration.
 type ProvisionGroup struct {
 	Name       string      `json:"name,omitempty"`
-	RoleID     string      `json:"roleid,omitempty"`
+	RoleID     RoleID      `json:"roleid,omitempty"`
 	UserGroups []UserGroup `json:"user_groups,omitzero"`
 }
 
 // ProxyRef describes the ProxyRef object.
 type ProxyRef struct {
-	ProxyID string `json:"proxyid"`
+	ProxyID ProxyID `json:"proxyid"`
 }
 
 // ProxyGroupRef describes the ProxyGroupRef object.
 type ProxyGroupRef struct {
-	ProxyGroupID string `json:"proxy_groupid"`
+	ProxyGroupID ProxyGroupID `json:"proxy_groupid"`
 }
 
 // EventURL describes the EventURL object.
@@ -344,10 +344,10 @@ type EventURL struct {
 
 // TriggerFunction describes the TriggerFunction object.
 type TriggerFunction struct {
-	FunctionID string `json:"functionid,omitempty"`
-	ItemID     string `json:"itemid,omitempty"`
-	Function   string `json:"function,omitempty"`
-	Parameter  string `json:"parameter,omitempty"`
+	FunctionID FunctionID `json:"functionid,omitempty"`
+	ItemID     ItemID     `json:"itemid,omitempty"`
+	Function   string     `json:"function,omitempty"`
+	Parameter  string     `json:"parameter,omitempty"`
 }
 
 // ServicePeriod describes the ServicePeriod object.
@@ -370,44 +370,44 @@ type ServiceAlarm struct {
 
 // DiscoveryData describes the DiscoveryData object.
 type DiscoveryData struct {
-	ParentHostID           string `json:"parent_hostid,omitempty"`
-	ParentItemID           string `json:"parent_itemid,omitempty"`
-	ParentTriggerID        string `json:"parent_triggerid,omitempty"`
-	ParentGraphID          string `json:"parent_graphid,omitempty"`
-	ParentGroupPrototypeID string `json:"parent_group_prototypeid,omitempty"`
-	Key                    string `json:"key_,omitempty"`
-	Lastcheck              string `json:"lastcheck,omitempty"`
-	TSDelete               string `json:"ts_delete,omitempty"`
-	TSDisable              string `json:"ts_disable,omitempty"`
-	DisableSource          string `json:"disable_source,omitempty"`
-	Status                 string `json:"status,omitempty"`
-	Name                   string `json:"name,omitempty"`
-	Host                   string `json:"host,omitempty"`
-	HostID                 string `json:"hostid,omitempty"`
-	ItemID                 string `json:"itemid,omitempty"`
-	TriggerID              string `json:"triggerid,omitempty"`
-	GraphID                string `json:"graphid,omitempty"`
-	GroupID                string `json:"groupid,omitempty"`
-	HostDiscoveryID        string `json:"host_discoveryid,omitempty"`
-	ItemdiscoveryID        string `json:"itemdiscoveryid,omitempty"`
-	TriggerdiscoveryID     string `json:"triggerdiscoveryid,omitempty"`
-	GraphdiscoveryID       string `json:"graphdiscoveryid,omitempty"`
-	GroupdiscoveryID       string `json:"groupdiscoveryid,omitempty"`
+	ParentHostID           HostID             `json:"parent_hostid,omitempty"`
+	ParentItemID           ItemID             `json:"parent_itemid,omitempty"`
+	ParentTriggerID        TriggerID          `json:"parent_triggerid,omitempty"`
+	ParentGraphID          GraphID            `json:"parent_graphid,omitempty"`
+	ParentGroupPrototypeID GroupPrototypeID   `json:"parent_group_prototypeid,omitempty"`
+	Key                    string             `json:"key_,omitempty"`
+	Lastcheck              string             `json:"lastcheck,omitempty"`
+	TSDelete               string             `json:"ts_delete,omitempty"`
+	TSDisable              string             `json:"ts_disable,omitempty"`
+	DisableSource          string             `json:"disable_source,omitempty"`
+	Status                 string             `json:"status,omitempty"`
+	Name                   string             `json:"name,omitempty"`
+	Host                   string             `json:"host,omitempty"`
+	HostID                 HostID             `json:"hostid,omitempty"`
+	ItemID                 ItemID             `json:"itemid,omitempty"`
+	TriggerID              TriggerID          `json:"triggerid,omitempty"`
+	GraphID                GraphID            `json:"graphid,omitempty"`
+	GroupID                HostGroupID        `json:"groupid,omitempty"`
+	HostDiscoveryID        HostDiscoveryID    `json:"host_discoveryid,omitempty"`
+	ItemdiscoveryID        ItemDiscoveryID    `json:"itemdiscoveryid,omitempty"`
+	TriggerdiscoveryID     TriggerDiscoveryID `json:"triggerdiscoveryid,omitempty"`
+	GraphdiscoveryID       GraphDiscoveryID   `json:"graphdiscoveryid,omitempty"`
+	GroupdiscoveryID       GroupDiscoveryID   `json:"groupdiscoveryid,omitempty"`
 }
 
 // MapElementURL contains map properties.
 type MapElementURL struct {
-	SysmapelementurlID string `json:"sysmapelementurlid,omitempty"`
-	Name               string `json:"name,omitempty"`
-	URL                string `json:"url,omitempty"`
-	SelementID         string `json:"selementid,omitempty"`
+	SysmapelementurlID MapElementURLID `json:"sysmapelementurlid,omitempty"`
+	Name               string          `json:"name,omitempty"`
+	URL                string          `json:"url,omitempty"`
+	SelementID         MapElementID    `json:"selementid,omitempty"`
 }
 
 // MapLinkTrigger contains map properties.
 type MapLinkTrigger struct {
-	TriggerID string `json:"triggerid,omitempty"`
-	Color     string `json:"color,omitempty"`
-	Drawtype  string `json:"drawtype,omitempty"`
+	TriggerID TriggerID `json:"triggerid,omitempty"`
+	Color     string    `json:"color,omitempty"`
+	Drawtype  string    `json:"drawtype,omitempty"`
 }
 
 // MapLinkIndicator contains map properties.
@@ -433,10 +433,10 @@ type MacroConfig struct {
 
 // MapObject identifies the target of a network map element.
 type MapObject struct {
-	HostID    string `json:"hostid,omitempty"`
-	GroupID   string `json:"groupid,omitempty"`
-	SysmapID  string `json:"sysmapid,omitempty"`
-	TriggerID string `json:"triggerid,omitempty"`
+	HostID    HostID      `json:"hostid,omitempty"`
+	GroupID   HostGroupID `json:"groupid,omitempty"`
+	SysmapID  MapID       `json:"sysmapid,omitempty"`
+	TriggerID TriggerID   `json:"triggerid,omitempty"`
 }
 
 // MapElementURLInput contains map properties.
@@ -447,9 +447,9 @@ type MapElementURLInput struct {
 
 // MapLinkTriggerInput contains map properties.
 type MapLinkTriggerInput struct {
-	TriggerID *string `json:"triggerid,omitempty"`
-	Color     *string `json:"color,omitempty"`
-	Drawtype  *int    `json:"drawtype,omitempty"`
+	TriggerID *TriggerID `json:"triggerid,omitempty"`
+	Color     *string    `json:"color,omitempty"`
+	Drawtype  *int       `json:"drawtype,omitempty"`
 }
 
 // MapLinkIndicatorInput contains map properties.

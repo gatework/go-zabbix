@@ -119,7 +119,7 @@ type Session struct {
 	User
 	Type          int    `json:"type"`
 	UserIP        string `json:"userip"`
-	MFAID         string `json:"mfaid"`
+	MFAID         MFAID  `json:"mfaid"`
 	Deprovisioned bool   `json:"deprovisioned"`
 	AuthType      int    `json:"auth_type"`
 	SessionID     string `json:"sessionid"`
@@ -129,6 +129,13 @@ type Session struct {
 // UnmarshalJSON accepts the numeric MFA identifier returned in session data
 // and the decimal string representation used elsewhere. Zero means no MFA.
 func (s *Session) UnmarshalJSON(data []byte) error {
+	// Session data embeds User. Reject duplicate identity and credential fields
+	// before decoding the remaining projection.
+	if err := decodeProtocolObject(data, map[string]any{
+		"userid": new(ignoredExtension), "mfaid": new(ignoredExtension), "sessionid": new(ignoredExtension), "secret": new(ignoredExtension),
+	}); err != nil {
+		return err
+	}
 	type session Session
 	var wire struct {
 		session
@@ -139,9 +146,9 @@ func (s *Session) UnmarshalJSON(data []byte) error {
 	}
 	id := wire.MFAID.String()
 	if id != "" && id != "0" && !positiveDecimalID(id) {
-		return ValidationError("invalid session mfa id")
+		return errors.New("invalid session mfa id")
 	}
-	wire.session.MFAID = id
+	wire.session.MFAID = MFAID(id)
 	*s = Session(wire.session)
 	return nil
 }
@@ -156,6 +163,7 @@ type loginParams struct {
 // session. Existing credentials remain usable until login succeeds. A newer
 // authentication operation or credential setter supersedes this operation;
 // an orphaned successful session is logged out with a bounded cleanup context.
+// Cleanup skips IDs already installed at login start or cleanup time.
 // Call Logout first if a previously installed session must be revoked.
 func (c *Client) Login(ctx context.Context, username, password string) error {
 	_, err := c.login(ctx, username, password, false)
@@ -164,8 +172,8 @@ func (c *Client) Login(ctx context.Context, username, password string) error {
 
 // LoginWithUserData logs in and returns the full session. It has the same
 // credential replacement and concurrency behavior as Login. If user-data
-// decoding fails after a valid session ID is returned, that session is logged
-// out with a bounded cleanup context and existing credentials are preserved.
+// decoding fails after a valid session ID is returned, the same bounded
+// cleanup applies and existing credentials are preserved.
 func (c *Client) LoginWithUserData(ctx context.Context, username, password string) (*Session, error) {
 	return c.login(ctx, username, password, true)
 }
@@ -177,6 +185,7 @@ func (c *Client) login(ctx context.Context, username, password string, userData 
 	c.mu.Lock()
 	c.generation++
 	generation := c.generation
+	previous := c.credentials.token
 	c.mu.Unlock()
 
 	params := loginParams{Username: username, Password: password, UserData: userData}
@@ -188,12 +197,8 @@ func (c *Client) login(ctx context.Context, username, password string, userData 
 	if userData {
 		// Recover the session independently of the user fields so a failed full
 		// decode can still clean up the session created by this login.
-		err := decodeProtocolObject(raw, map[string]any{"sessionid": &sessionID})
-		if errors.Is(err, errAmbiguousField) {
-			return nil, requestError("user.login", ErrorKindProtocol, err)
-		}
-		if err != nil {
-			return nil, requestError("user.login", ErrorKindDecode, err)
+		if err := decodeProtocolObject(raw, map[string]any{"sessionid": &sessionID}); err != nil {
+			return nil, resultError("user.login", err)
 		}
 	} else if err := json.Unmarshal(raw, &sessionID); err != nil {
 		return nil, requestError("user.login", ErrorKindDecode, err)
@@ -203,9 +208,17 @@ func (c *Client) login(ctx context.Context, username, password string, userData 
 	}
 	session := &Session{SessionID: sessionID}
 	if userData {
-		if err := json.Unmarshal(raw, session); err != nil {
-			cleanupErr := c.cleanupSession(ctx, sessionID)
-			return nil, requestError("user.login", ErrorKindDecode, errors.Join(err, cleanupErr))
+		err := json.Unmarshal(raw, session)
+		if err == nil && !positiveDecimalID(session.UserID) {
+			err = errResultIdentity
+		}
+		if err != nil {
+			kind := ErrorKindDecode
+			if errors.Is(err, errAmbiguousField) || errors.Is(err, errResultIdentity) {
+				kind = ErrorKindProtocol
+			}
+			cleanupErr := c.cleanupSession(ctx, sessionID, previous)
+			return nil, requestError("user.login", kind, errors.Join(err, cleanupErr))
 		}
 	}
 	c.mu.Lock()
@@ -215,11 +228,17 @@ func (c *Client) login(ctx context.Context, username, password string, userData 
 		return session, nil
 	}
 	c.mu.Unlock()
-	cleanupErr := c.cleanupSession(ctx, sessionID)
+	cleanupErr := c.cleanupSession(ctx, sessionID, previous)
 	return nil, requestError("user.login", ErrorKindAuthentication, errors.Join(AuthenticationErrorStateChanged, cleanupErr))
 }
 
-func (c *Client) cleanupSession(ctx context.Context, token string) error {
+func (c *Client) cleanupSession(ctx context.Context, token, previous string) error {
+	// A repeated session ID cannot establish ownership by this login.
+	// A newer setter may also have installed it while the RPC was in flight.
+	current, _ := c.authSnapshot()
+	if token == previous || token == current.token {
+		return nil
+	}
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), authCleanupTimeout)
 	defer cancel()
 	return c.logoutSession(cleanupCtx, token)
@@ -266,4 +285,14 @@ func (c *Client) logoutSession(ctx context.Context, token string) error {
 		return requestError("user.logout", ErrorKindProtocol, errors.New("logout result is not true"))
 	}
 	return nil
+}
+
+// checkRead also covers cancellation or credential replacement during the
+// last response of a multi-request read.
+func (c *Client) checkRead(ctx context.Context, method string) error {
+	if err := c.checkRequest(ctx, method); err != nil {
+		return err
+	}
+	_, err := c.requestCredentials(ctx, method)
+	return err
 }

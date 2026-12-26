@@ -38,21 +38,21 @@ type UserDirectory struct {
 	ProvisionMedia      []ProvisionMedia    `json:"provision_media,omitzero"`
 	ProvisionGroups     []ProvisionGroup    `json:"provision_groups,omitzero"`
 
-	UserDirectoryID string `json:"userdirectoryid,omitempty"`
-	Name            string `json:"name,omitempty"`
-	IDPType         string `json:"idp_type,omitempty"`
-	ProvisionStatus string `json:"provision_status,omitempty"`
-	Description     string `json:"description,omitempty"`
-	Host            string `json:"host,omitempty"`
-	Port            string `json:"port,omitempty"`
-	BaseDN          string `json:"base_dn,omitempty"`
-	SearchAttribute string `json:"search_attribute,omitempty"`
-	BindDN          string `json:"bind_dn,omitempty"`
-	StartTLS        string `json:"start_tls,omitempty"`
-	SearchFilter    string `json:"search_filter,omitempty"`
-	GroupBaseDN     string `json:"group_basedn,omitempty"`
-	UserUsername    string `json:"user_username,omitempty"`
-	UserLastname    string `json:"user_lastname,omitempty"`
+	UserDirectoryID UserDirectoryID `json:"userdirectoryid,omitempty"`
+	Name            string          `json:"name,omitempty"`
+	IDPType         string          `json:"idp_type,omitempty"`
+	ProvisionStatus string          `json:"provision_status,omitempty"`
+	Description     string          `json:"description,omitempty"`
+	Host            string          `json:"host,omitempty"`
+	Port            string          `json:"port,omitempty"`
+	BaseDN          string          `json:"base_dn,omitempty"`
+	SearchAttribute string          `json:"search_attribute,omitempty"`
+	BindDN          string          `json:"bind_dn,omitempty"`
+	StartTLS        string          `json:"start_tls,omitempty"`
+	SearchFilter    string          `json:"search_filter,omitempty"`
+	GroupBaseDN     string          `json:"group_basedn,omitempty"`
+	UserUsername    string          `json:"user_username,omitempty"`
+	UserLastname    string          `json:"user_lastname,omitempty"`
 
 	// SAML-specific fields.
 	IDPEntityID       string `json:"idp_entityid,omitempty"`
@@ -64,23 +64,23 @@ type UserDirectory struct {
 
 // UserDirectoryGetParams are the parameters for userdirectory.get.
 // UserDirectoryGetParams queries the list form of userdirectory.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
+// Use Fields or Extend for projections. RelationSelection also supports Count.
 type UserDirectoryGetParams struct {
-	SelectUserGroups      any `json:"selectUsrgrps,omitempty"`
-	SelectProvisionMedia  any `json:"selectProvisionMedia,omitempty"`
-	SelectProvisionGroups any `json:"selectProvisionGroups,omitempty"`
+	SelectUserGroups      RelationSelection `json:"selectUsrgrps,omitempty"`
+	SelectProvisionMedia  Selection         `json:"selectProvisionMedia,omitzero"`
+	SelectProvisionGroups Selection         `json:"selectProvisionGroups,omitzero"`
 
-	Output                 any            `json:"output,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	SortField              []string       `json:"sortfield,omitzero"`
-	SortOrder              []string       `json:"sortorder,omitzero"`
-	Limit                  int            `json:"limit,omitempty"`
-	UserDirectoryIDs       []string       `json:"userdirectoryids,omitzero"`
+	Output                 Selection         `json:"output,omitzero"`
+	Filter                 Filter            `json:"filter,omitzero"`
+	Search                 Search            `json:"search,omitzero"`
+	SearchByAny            bool              `json:"searchByAny,omitempty"`
+	SearchWildcardsEnabled bool              `json:"searchWildcardsEnabled,omitempty"`
+	StartSearch            bool              `json:"startSearch,omitempty"`
+	ExcludeSearch          bool              `json:"excludeSearch,omitempty"`
+	SortField              []string          `json:"sortfield,omitzero"`
+	SortOrder              []string          `json:"sortorder,omitzero"`
+	Limit                  int               `json:"limit,omitempty"`
+	UserDirectoryIDs       []UserDirectoryID `json:"userdirectoryids,omitzero"`
 }
 
 // Get retrieves user directories matching params.
@@ -89,49 +89,38 @@ func (s UserDirectoryAPI) Get(ctx context.Context, params UserDirectoryGetParams
 	return getList[UserDirectory](ctx, s.client, "userdirectory.get", params)
 }
 
-// UserDirectoryCountParams contains the filters for userdirectory.get counts.
-type UserDirectoryCountParams struct {
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	UserDirectoryIDs       []string       `json:"userdirectoryids,omitzero"`
-}
-
 // Count returns the number of objects matching params.
 func (s UserDirectoryAPI) Count(ctx context.Context, params UserDirectoryCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "userdirectory.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s UserDirectoryAPI) GetMap(ctx context.Context, params UserDirectoryGetParams) (map[string]UserDirectory, error) {
-	return getMap[UserDirectory](ctx, s.client, "userdirectory.get", params)
+func (s UserDirectoryAPI) GetMap(ctx context.Context, params UserDirectoryGetParams) (map[UserDirectoryID]UserDirectory, error) {
+	return getMap[UserDirectoryID, UserDirectory](ctx, s.client, "userdirectory.get", "userdirectoryid", params)
 }
 
 // Create creates user directories and returns the new ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/userdirectory/create
-func (s UserDirectoryAPI) Create(ctx context.Context, items ...UserDirectoryCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "userdirectory.create", "userdirectoryids", items)
+func (s UserDirectoryAPI) Create(ctx context.Context, items ...UserDirectoryCreateParams) (IDReceipt[UserDirectoryID], error) {
+	return mutateIDs[UserDirectoryID](ctx, s.client, "userdirectory.create", "userdirectoryids", items)
 }
 
 // Update updates user directories and returns the affected ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/userdirectory/update
-func (s UserDirectoryAPI) Update(ctx context.Context, items ...UserDirectoryUpdateParams) (IDReceipt, error) {
-	return updateIDs(ctx, s.client, "userdirectory.update", "userdirectoryids", items)
+func (s UserDirectoryAPI) Update(ctx context.Context, items ...UserDirectoryUpdateParams) (IDReceipt[UserDirectoryID], error) {
+	return updateIDs[UserDirectoryID](ctx, s.client, "userdirectory.update", "userdirectoryids", items)
 }
 
 // Delete deletes user directories by id and returns the deleted ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/userdirectory/delete
-func (s UserDirectoryAPI) Delete(ctx context.Context, ids ...string) (IDReceipt, error) {
+func (s UserDirectoryAPI) Delete(ctx context.Context, ids ...UserDirectoryID) (IDReceipt[UserDirectoryID], error) {
 	return deleteIDs(ctx, s.client, "userdirectory.delete", "userdirectoryids", ids)
 }
 
 // UserDirectoryTestParams supplies LDAP connection settings or overrides
 // stored settings selected by UserDirectoryID. Test credentials are required.
 type UserDirectoryTestParams struct {
-	UserDirectoryID *string                  `json:"userdirectoryid,omitempty"`
+	UserDirectoryID *UserDirectoryID         `json:"userdirectoryid,omitempty"`
 	TestUsername    string                   `json:"test_username"`
 	TestPassword    string                   `json:"test_password"`
 	Host            *string                  `json:"host,omitempty"`

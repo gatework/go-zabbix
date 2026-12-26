@@ -1,5 +1,7 @@
 package zabbix
 
+import "strings"
+
 // ScriptParameterInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/object
 type ScriptParameterInput struct {
@@ -14,6 +16,13 @@ func (p ScriptParameterInput) validate() error {
 	return nil
 }
 
+func validateEventFormula(eval int, formula *string) error {
+	if eval < 0 || eval > 3 || (eval == 3) != (formula != nil && *formula != "") {
+		return ValidationError("invalid event condition evaluation or formula")
+	}
+	return nil
+}
+
 // CorrelationFilterInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/object
 type CorrelationFilterInput struct {
@@ -23,41 +32,109 @@ type CorrelationFilterInput struct {
 }
 
 func (p CorrelationFilterInput) validate() error {
+	if err := validateEventFormula(p.EvalType, p.Formula); err != nil {
+		return err
+	}
 	if len(p.Conditions) == 0 {
 		return ValidationError("correlationfilterinput.conditions must not be empty")
 	}
-	for _, value := range p.Conditions {
-		if err := value.validate(); err != nil {
+	if p.EvalType != 3 && p.Formula != nil {
+		return ValidationError("correlation formula requires custom evaluation")
+	}
+	seen := make(map[string]bool)
+	for _, cond := range p.Conditions {
+		if err := cond.validate(); err != nil {
 			return err
+		}
+		if (p.EvalType == 3) != (cond.FormulaID != nil) {
+			return ValidationError("correlation formula ID requires custom evaluation")
+		}
+		if id := cond.FormulaID; id != nil {
+			if *id == "" || strings.Trim(*id, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != "" || seen[*id] {
+				return ValidationError("correlation formula IDs must be distinct uppercase letters")
+			}
+			seen[*id] = true
 		}
 	}
 	return nil
 }
 
+// CorrelationConditionType selects which events and properties to compare.
+type CorrelationConditionType int
+
+// Event correlation predicates.
+const (
+	CorrelationOldEventTag CorrelationConditionType = iota
+	CorrelationNewEventTag
+	CorrelationNewEventHostGroup
+	CorrelationEventTagPair
+	CorrelationOldEventTagValue
+	CorrelationNewEventTagValue
+)
+
 // CorrelationConditionInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/object
 type CorrelationConditionInput struct {
-	Type      int     `json:"type"`
-	Tag       *string `json:"tag,omitempty"`
-	OldTag    *string `json:"oldtag,omitempty"`
-	NewTag    *string `json:"newtag,omitempty"`
-	Value     *string `json:"value,omitempty"`
-	FormulaID *string `json:"formulaid,omitempty"`
-	Operator  *int    `json:"operator,omitempty"`
-	GroupID   *string `json:"groupid,omitempty"`
+	Type      CorrelationConditionType `json:"type"`
+	Tag       *string                  `json:"tag,omitempty"`
+	OldTag    *string                  `json:"oldtag,omitempty"`
+	NewTag    *string                  `json:"newtag,omitempty"`
+	Value     *string                  `json:"value,omitempty"`
+	FormulaID *string                  `json:"formulaid,omitempty"`
+	Operator  *int                     `json:"operator,omitempty"`
+	GroupID   *HostGroupID             `json:"groupid,omitempty"`
 }
 
 func (p CorrelationConditionInput) validate() error {
+	maxOperator := 0
+	switch p.Type {
+	case CorrelationOldEventTag, CorrelationNewEventTag, CorrelationOldEventTagValue, CorrelationNewEventTagValue:
+		if p.Tag == nil || *p.Tag == "" || p.GroupID != nil || p.OldTag != nil || p.NewTag != nil || (p.Value != nil) != (p.Type == CorrelationOldEventTagValue || p.Type == CorrelationNewEventTagValue) {
+			return ValidationError("invalid correlation tag condition")
+		}
+		if p.Value != nil {
+			maxOperator = 3
+		}
+	case CorrelationNewEventHostGroup:
+		if p.GroupID == nil || p.Tag != nil || p.Value != nil || p.OldTag != nil || p.NewTag != nil {
+			return ValidationError("correlation host group condition requires only a group")
+		}
+		if err := requireWriteID(*p.GroupID, "groupid"); err != nil {
+			return err
+		}
+		maxOperator = 1
+	case CorrelationEventTagPair:
+		if p.OldTag == nil || *p.OldTag == "" || p.NewTag == nil || *p.NewTag == "" || p.Value != nil || p.Tag != nil || p.GroupID != nil {
+			return ValidationError("correlation tag pair requires only old and new tags")
+		}
+	default:
+		return ValidationError("invalid correlation condition type")
+	}
+	if p.Operator != nil && (*p.Operator < 0 || *p.Operator > maxOperator) {
+		return ValidationError("invalid correlation operator")
+	}
 	return nil
 }
 
-// CorrelationOperationInput contains writable Zabbix fields.
+// CorrelationOperationType identifies which side of a matched pair to close.
+type CorrelationOperationType int
+
+// A correlation can close each side at most once.
+const (
+	CorrelationCloseOldEvent CorrelationOperationType = iota
+	CorrelationCloseNewEvent
+)
+
+// CorrelationOperationInput selects an event to close.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/object
 type CorrelationOperationInput struct {
-	Type int `json:"type"`
+	Type CorrelationOperationType `json:"type"`
 }
 
 func (p CorrelationOperationInput) validate() error {
+	if p.Type != CorrelationCloseOldEvent && p.Type != CorrelationCloseNewEvent {
+		return ValidationError("correlation operation must close an old or new event")
+	}
 	return nil
 }
 
@@ -70,6 +147,9 @@ type ActionFilterInput struct {
 }
 
 func (p ActionFilterInput) validate() error {
+	if err := validateEventFormula(p.EvalType, p.Formula); err != nil {
+		return err
+	}
 	if p.Conditions == nil {
 		return ValidationError("actionfilterinput.conditions is required")
 	}
@@ -92,19 +172,36 @@ type ActionConditionInput struct {
 }
 
 func (p ActionConditionInput) validate() error {
+	if p.ConditionType < 0 || p.Operator != nil && (*p.Operator < 0 || *p.Operator > 13) {
+		return ValidationError("invalid action condition")
+	}
+	if p.ConditionType == 26 && (p.Value2 == nil || *p.Value2 == "") {
+		return ValidationError("a tag value condition requires the tag name")
+	}
 	return nil
 }
 
 // ActionMessageInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionMessageInput struct {
-	DefaultMsg  *int    `json:"default_msg,omitempty"`
-	MediaTypeID *string `json:"mediatypeid,omitempty"`
-	Subject     *string `json:"subject,omitempty"`
-	Message     *string `json:"message,omitempty"`
+	DefaultMsg  *int         `json:"default_msg,omitempty"`
+	MediaTypeID *MediaTypeID `json:"mediatypeid,omitempty"`
+	Subject     *string      `json:"subject,omitempty"`
+	Message     *string      `json:"message,omitempty"`
 }
 
 func (p ActionMessageInput) validate() error {
+	if p.MediaTypeID != nil && *p.MediaTypeID != "0" {
+		if err := requireWriteID(*p.MediaTypeID, "mediatypeid"); err != nil {
+			return err
+		}
+	}
+	if p.DefaultMsg != nil && *p.DefaultMsg != 0 && *p.DefaultMsg != 1 {
+		return ValidationError("invalid message mode")
+	}
+	if (p.Message != nil || p.Subject != nil) && (p.DefaultMsg == nil || *p.DefaultMsg != 0) {
+		return ValidationError("custom message fields require default_msg zero")
+	}
 	return nil
 }
 
@@ -117,13 +214,16 @@ type ActionOperationConditionInput struct {
 }
 
 func (p ActionOperationConditionInput) validate() error {
+	if p.ConditionType != 14 || (p.Value != "0" && p.Value != "1") || (p.Operator != nil && *p.Operator != 0) {
+		return ValidationError("invalid event acknowledgement condition")
+	}
 	return nil
 }
 
 // ActionHostInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionHostInput struct {
-	HostID string `json:"hostid"`
+	HostID HostID `json:"hostid"`
 }
 
 func (p ActionHostInput) validate() error {
@@ -135,240 +235,26 @@ func (p ActionHostInput) validate() error {
 	return nil
 }
 
-// ActionOperationInput contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
-type ActionOperationInput struct {
-	OperationType int                             `json:"operationtype"`
-	EscPeriod     *string                         `json:"esc_period,omitempty"`
-	EscStepFrom   *int                            `json:"esc_step_from,omitempty"`
-	EscStepTo     *int                            `json:"esc_step_to,omitempty"`
-	EvalType      *int                            `json:"evaltype,omitempty"`
-	OpCommand     *ScriptRef                      `json:"opcommand,omitempty"`
-	OpCommandGrp  []HostGroupRef                  `json:"opcommand_grp,omitzero"`
-	OpCommandHst  []ActionHostInput               `json:"opcommand_hst,omitzero"`
-	OpConditions  []ActionOperationConditionInput `json:"opconditions,omitzero"`
-	OpGroup       []HostGroupRef                  `json:"opgroup,omitzero"`
-	OpMessage     *ActionMessageInput             `json:"opmessage,omitempty"`
-	OpMessageGrp  []UserGroupRef                  `json:"opmessage_grp,omitzero"`
-	OpMessageUsr  []UserRef                       `json:"opmessage_usr,omitzero"`
-	OpTemplate    []TemplateRef                   `json:"optemplate,omitzero"`
-	OpInventory   *ActionInventoryInput           `json:"opinventory,omitempty"`
-	OpTag         []TagInput                      `json:"optag,omitzero"`
-}
+// EventSource describes the origin of events that an action handles.
+type EventSource int
 
-func (p ActionOperationInput) validate() error {
-	if p.OpCommand != nil {
-		if err := p.OpCommand.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpCommandGrp {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpCommandHst {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpConditions {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpGroup {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	if err := p.validateMessageTargets(); err != nil {
-		return err
-	}
-	for _, value := range p.OpTemplate {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	if p.OpInventory != nil {
-		if err := p.OpInventory.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpTag {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	return p.validateOperationType()
-}
+// Event sources supported by Zabbix actions.
+const (
+	EventSourceTrigger EventSource = iota
+	EventSourceDiscovery
+	EventSourceAutoregistration
+	EventSourceInternal
+	EventSourceService
+)
 
-// ActionRecoveryOperationInput contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
-type ActionRecoveryOperationInput struct {
-	OperationType int                 `json:"operationtype"`
-	OpCommand     *ScriptRef          `json:"opcommand,omitempty"`
-	OpCommandGrp  []HostGroupRef      `json:"opcommand_grp,omitzero"`
-	OpCommandHst  []ActionHostInput   `json:"opcommand_hst,omitzero"`
-	OpMessage     *ActionMessageInput `json:"opmessage,omitempty"`
-	OpMessageGrp  []UserGroupRef      `json:"opmessage_grp,omitzero"`
-	OpMessageUsr  []UserRef           `json:"opmessage_usr,omitzero"`
-}
-
-func (p ActionRecoveryOperationInput) validate() error {
-	if p.OpCommand != nil {
-		if err := p.OpCommand.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpCommandGrp {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpCommandHst {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	if p.OpMessage != nil {
-		if err := p.OpMessage.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpMessageGrp {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpMessageUsr {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	if p.OperationType == 0 && (p.OpMessage == nil || len(p.OpMessageGrp)+len(p.OpMessageUsr) == 0) {
-		return ValidationError("message operations require message settings and recipients")
-	}
-	if p.OperationType == 1 && p.OpCommand == nil {
-		return ValidationError("script operations require a script")
-	}
-	if p.OperationType != 0 && p.OperationType != 1 && p.OperationType != 11 {
-		return ValidationError("unsupported recovery operation type")
-	}
-	return nil
-}
-
-// ActionUpdateOperationInput contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
-type ActionUpdateOperationInput struct {
-	OperationType int                 `json:"operationtype"`
-	OpCommand     *ScriptRef          `json:"opcommand,omitempty"`
-	OpCommandGrp  []HostGroupRef      `json:"opcommand_grp,omitzero"`
-	OpCommandHst  []ActionHostInput   `json:"opcommand_hst,omitzero"`
-	OpMessage     *ActionMessageInput `json:"opmessage,omitempty"`
-	OpMessageGrp  []UserGroupRef      `json:"opmessage_grp,omitzero"`
-	OpMessageUsr  []UserRef           `json:"opmessage_usr,omitzero"`
-}
-
-func (p ActionUpdateOperationInput) validate() error {
-	if p.OpCommand != nil {
-		if err := p.OpCommand.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpCommandGrp {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpCommandHst {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	if p.OpMessage != nil {
-		if err := p.OpMessage.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpMessageGrp {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpMessageUsr {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	if p.OperationType == 0 && (p.OpMessage == nil || len(p.OpMessageGrp)+len(p.OpMessageUsr) == 0) {
-		return ValidationError("message operations require message settings and recipients")
-	}
-	if p.OperationType == 1 && p.OpCommand == nil {
-		return ValidationError("script operations require a script")
-	}
-	if p.OperationType != 0 && p.OperationType != 1 && p.OperationType != 12 {
-		return ValidationError("unsupported update operation type")
-	}
-	return nil
-}
-
-// ActionInventoryInput contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/host/object
-type ActionInventoryInput struct {
-	InventoryMode int `json:"inventory_mode"`
-}
-
-func (p ActionInventoryInput) validate() error {
-	return nil
-}
-
-func (p ActionOperationInput) validateOperationType() error {
-	if p.OperationType == 0 && (p.OpMessage == nil || len(p.OpMessageGrp)+len(p.OpMessageUsr) == 0) {
-		return ValidationError("message operations require message settings and recipients")
-	}
-	if p.OperationType == 1 && p.OpCommand == nil {
-		return ValidationError("script operations require a script")
-	}
-	if (p.OperationType == 4 || p.OperationType == 5) && len(p.OpGroup) == 0 {
-		return ValidationError("host group operations require groups")
-	}
-	if (p.OperationType == 6 || p.OperationType == 7) && len(p.OpTemplate) == 0 {
-		return ValidationError("template operations require templates")
-	}
-	if p.OperationType == 10 && p.OpInventory == nil {
-		return ValidationError("inventory operations require inventory mode")
-	}
-	if p.OperationType < 0 || p.OperationType == 11 || p.OperationType == 12 || p.OperationType > 14 {
-		return ValidationError("unsupported action operation type")
-	}
-	return nil
-}
-
-func (p ActionOperationInput) validateMessageTargets() error {
-	if p.OpMessage != nil {
-		if err := p.OpMessage.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpMessageGrp {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.OpMessageUsr {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
+// Valid reports whether the event source is recognized.
+func (s EventSource) Valid() bool { return s >= EventSourceTrigger && s <= EventSourceService }
 
 // ActionCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionCreateParams struct {
 	Name               string                         `json:"name"`
-	EventSource        int                            `json:"eventsource"`
+	EventSource        EventSource                    `json:"eventsource"`
 	Status             *int                           `json:"status,omitempty"`
 	EscPeriod          *string                        `json:"esc_period,omitempty"`
 	PauseSuppressed    *int                           `json:"pause_suppressed,omitempty"`
@@ -384,20 +270,8 @@ func (p ActionCreateParams) validate() error {
 	if p.Name == "" {
 		return ValidationError("actioncreateparams.name is required")
 	}
-	for _, value := range p.Operations {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.RecoveryOperations {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.UpdateOperations {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := checkActionOperations(&p.EventSource, p.Operations, p.RecoveryOperations, p.UpdateOperations); err != nil {
+		return err
 	}
 	if p.Filter != nil {
 		if err := p.Filter.validate(); err != nil {
@@ -413,7 +287,7 @@ func (p ActionCreateParams) validate() error {
 // ActionUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/action/object
 type ActionUpdateParams struct {
-	ActionID           string                         `json:"actionid"`
+	ActionID           ActionID                       `json:"actionid"`
 	Name               *string                        `json:"name,omitempty"`
 	Status             *int                           `json:"status,omitempty"`
 	EscPeriod          *string                        `json:"esc_period,omitempty"`
@@ -430,20 +304,8 @@ func (p ActionUpdateParams) validate() error {
 	if err := requireWriteID(p.ActionID, "ActionUpdateParams.ActionID"); err != nil {
 		return err
 	}
-	for _, value := range p.Operations {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.RecoveryOperations {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	for _, value := range p.UpdateOperations {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := checkActionOperations(nil, p.Operations, p.RecoveryOperations, p.UpdateOperations); err != nil {
+		return err
 	}
 	if p.Filter != nil {
 		if err := p.Filter.validate(); err != nil {
@@ -453,7 +315,7 @@ func (p ActionUpdateParams) validate() error {
 	return nil
 }
 
-func (p ActionUpdateParams) writeID() string { return p.ActionID }
+func (p ActionUpdateParams) writeID() ActionID { return p.ActionID }
 
 // CorrelationCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/object
@@ -472,26 +334,13 @@ func (p CorrelationCreateParams) validate() error {
 	if p.Filter == nil {
 		return ValidationError("correlationcreateparams.filter is required")
 	}
-	if p.Filter != nil {
-		if err := p.Filter.validate(); err != nil {
-			return err
-		}
-	}
-	if len(p.Operations) == 0 {
-		return ValidationError("correlationcreateparams.operations must not be empty")
-	}
-	for _, value := range p.Operations {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	return nil
+	return validateCorrelation(p.Status, p.Filter, p.Operations, true)
 }
 
 // CorrelationUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/correlation/object
 type CorrelationUpdateParams struct {
-	CorrelationID string                      `json:"correlationid"`
+	CorrelationID CorrelationID               `json:"correlationid"`
 	Name          *string                     `json:"name,omitempty"`
 	Description   *string                     `json:"description,omitempty"`
 	Status        *int                        `json:"status,omitempty"`
@@ -503,20 +352,38 @@ func (p CorrelationUpdateParams) validate() error {
 	if err := requireWriteID(p.CorrelationID, "CorrelationUpdateParams.CorrelationID"); err != nil {
 		return err
 	}
-	if p.Filter != nil {
-		if err := p.Filter.validate(); err != nil {
+	return validateCorrelation(p.Status, p.Filter, p.Operations, false)
+}
+
+func validateCorrelation(status *int, filter *CorrelationFilterInput, operations []CorrelationOperationInput, create bool) error {
+	if !validWriteFlags(status) {
+		return ValidationError("invalid correlation status")
+	}
+	if filter != nil {
+		if err := filter.validate(); err != nil {
 			return err
 		}
 	}
-	for _, value := range p.Operations {
-		if err := value.validate(); err != nil {
+	if operations == nil && !create {
+		return nil
+	}
+	if len(operations) == 0 {
+		return ValidationError("correlation requires at least one operation")
+	}
+	var seen [2]bool
+	for _, operation := range operations {
+		if err := operation.validate(); err != nil {
 			return err
 		}
+		if seen[operation.Type] {
+			return ValidationError("duplicate correlation operation")
+		}
+		seen[operation.Type] = true
 	}
 	return nil
 }
 
-func (p CorrelationUpdateParams) writeID() string { return p.CorrelationID }
+func (p CorrelationUpdateParams) writeID() CorrelationID { return p.CorrelationID }
 
 // ScriptCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/object
@@ -524,8 +391,8 @@ type ScriptCreateParams struct {
 	Name                     string                 `json:"name"`
 	Command                  *string                `json:"command,omitempty"`
 	HostAccess               *int                   `json:"host_access,omitempty"`
-	UsrGrpID                 *string                `json:"usrgrpid,omitempty"`
-	GroupID                  *string                `json:"groupid,omitempty"`
+	UsrGrpID                 *UserGroupID           `json:"usrgrpid,omitempty"`
+	GroupID                  *HostGroupID           `json:"groupid,omitempty"`
 	Description              *string                `json:"description,omitempty"`
 	Confirmation             *string                `json:"confirmation,omitempty"`
 	Type                     int                    `json:"type"`
@@ -553,23 +420,18 @@ func (p ScriptCreateParams) validate() error {
 	if p.Name == "" {
 		return ValidationError("scriptcreateparams.name is required")
 	}
-	for _, value := range p.Parameters {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	return nil
+	return validateScriptPermissions(&p.Scope, &p.Type, p.HostAccess, p.GroupID, p.UsrGrpID, p.Parameters)
 }
 
 // ScriptUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/script/object
 type ScriptUpdateParams struct {
-	ScriptID                 string                 `json:"scriptid"`
+	ScriptID                 ScriptID               `json:"scriptid"`
 	Name                     *string                `json:"name,omitempty"`
 	Command                  *string                `json:"command,omitempty"`
 	HostAccess               *int                   `json:"host_access,omitempty"`
-	UsrGrpID                 *string                `json:"usrgrpid,omitempty"`
-	GroupID                  *string                `json:"groupid,omitempty"`
+	UsrGrpID                 *UserGroupID           `json:"usrgrpid,omitempty"`
+	GroupID                  *HostGroupID           `json:"groupid,omitempty"`
 	Description              *string                `json:"description,omitempty"`
 	Confirmation             *string                `json:"confirmation,omitempty"`
 	Type                     *int                   `json:"type,omitempty"`
@@ -597,12 +459,7 @@ func (p ScriptUpdateParams) validate() error {
 	if err := requireWriteID(p.ScriptID, "ScriptUpdateParams.ScriptID"); err != nil {
 		return err
 	}
-	for _, value := range p.Parameters {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	return nil
+	return validateScriptPermissions(p.Scope, p.Type, p.HostAccess, p.GroupID, p.UsrGrpID, p.Parameters)
 }
 
-func (p ScriptUpdateParams) writeID() string { return p.ScriptID }
+func (p ScriptUpdateParams) writeID() ScriptID { return p.ScriptID }

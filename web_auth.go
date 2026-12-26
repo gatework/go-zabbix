@@ -40,12 +40,22 @@ func (w *WebClient) Login(ctx context.Context, username, password string) error 
 	if err != nil {
 		return err
 	}
+	previousID, _ := w.sessionID(hc)
 	if err := w.submitLogin(ctx, candidate, username, password); err != nil {
+		return err
+	}
+	candidateID, err := w.sessionID(candidate)
+	if err != nil {
 		return err
 	}
 	w.mu.Lock()
 	if generation != w.generation {
 		w.mu.Unlock()
+		// ClearSession forgets a session without revoking it. A repeated ID
+		// cannot prove this login created a new session for us to revoke.
+		if candidateID == previousID {
+			return WebErrorAuthenticationRequired
+		}
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), authCleanupTimeout)
 		defer cancel()
 		return errors.Join(WebErrorAuthenticationRequired, w.logoutSession(cleanup, candidate))
@@ -80,9 +90,6 @@ func (w *WebClient) submitLogin(ctx context.Context, hc *http.Client, username, 
 		return WebErrorInteractiveLoginRequired
 	case "index.php", "setup.php":
 		return WebErrorAuthenticationRequired
-	}
-	if _, err := w.sessionID(hc); err != nil {
-		return err
 	}
 	return nil
 }

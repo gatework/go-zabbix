@@ -34,3 +34,16 @@ mcp-codex:
 	bash scripts/mcp_lab.sh codex
 mcp-down:
 	bash scripts/mcp_lab.sh down
+
+# CI overrides CHECK_EXTRA for the live fixture. Keep drift detection on check.
+.PHONY: generate check-generated check-examples
+generate:
+	$(GO) run scripts/contractgen.go
+
+check-generated:
+	$(GO) run scripts/contractgen.go -check
+
+check-examples:
+	GO="$(GO)" bash scripts/check-examples.sh
+
+check: check-generated check-examples

@@ -26,20 +26,20 @@ func TestIntegrationItemHTTPRoundTrip(t *testing.T) {
 		SSLKeyPassword: integrationValue("fixture-key-password"), AllowTraps: integrationValue(1),
 		TrapperHosts: integrationValue("192.0.2.1"),
 		Preprocessing: []ItemPreprocessingInput{
-			{Type: 12, Params: integrationValue("$.value"), ErrorHandler: integrationValue(2), ErrorHandlerParams: integrationValue("")},
+			{Type: 12, Params: integrationValue("$.value"), OnFailure: PreprocessingFallback("")},
 			{Type: 25, Params: integrationValue("a\nb")},
 		},
 	})
 	itemID := integrationID(t, ids, err)
 	// integrationHost removes the host and its items if an assertion fails.
 	params := ItemGetParams{
-		ItemIDs: []string{itemID}, SelectPreprocessing: "extend",
-		Output: []string{
+		ItemIDs: []ItemID{itemID}, SelectPreprocessing: Extend(),
+		Output: Fields(
 			"itemid", "hostid", "name", "key_", "type", "value_type", "status", "delay", "url", "query_fields", "headers",
 			"request_method", "post_type", "posts", "timeout", "status_codes", "follow_redirects", "retrieve_mode",
 			"output_format", "http_proxy", "authtype", "username", "password", "verify_peer", "verify_host",
 			"ssl_cert_file", "ssl_key_file", "ssl_key_password", "allow_traps", "trapper_hosts",
-		},
+		),
 	}
 	want := Item{
 		ItemID: itemID, HostID: hostID, Name: "HTTP fixture", Key: "sdk.http.fixture", Type: "19", ValueType: "4",
@@ -62,8 +62,8 @@ func TestIntegrationItemHTTPRoundTrip(t *testing.T) {
 		t.Fatalf("stored HTTP item = %+v, want %+v", items, want)
 	}
 
-	ids, err = c.Item().Update(ctx, ItemUpdateParams{ItemID: itemID, Posts: integrationValue(`{"value":"after"}`)})
-	if got := integrationID(t, ids, err); got != itemID {
+	itemReceipt, err := c.Item().Update(ctx, ItemUpdateParams{ItemID: itemID, Posts: integrationValue(`{"value":"after"}`)})
+	if got := integrationID(t, itemReceipt, err); got != itemID {
 		t.Fatalf("updated item ID = %s, want %s", got, itemID)
 	}
 	want.Posts = `{"value":"after"}`
@@ -73,10 +73,10 @@ func TestIntegrationItemHTTPRoundTrip(t *testing.T) {
 		t.Fatalf("partial update changed omitted settings: got %+v, want %+v", items, want)
 	}
 
-	ids, err = c.Item().Update(ctx, ItemUpdateParams{
+	itemReceipt, err = c.Item().Update(ctx, ItemUpdateParams{
 		ItemID: itemID, Headers: []ItemHTTPFieldInput{}, QueryFields: []ItemHTTPFieldInput{}, Preprocessing: []ItemPreprocessingInput{},
 	})
-	if got := integrationID(t, ids, err); got != itemID {
+	if got := integrationID(t, itemReceipt, err); got != itemID {
 		t.Fatalf("updated item ID = %s, want %s", got, itemID)
 	}
 	want.Headers = []ItemHTTPField{}
@@ -88,8 +88,8 @@ func TestIntegrationItemHTTPRoundTrip(t *testing.T) {
 		t.Fatalf("cleared HTTP collections = %+v, want %+v", items, want)
 	}
 
-	ids, err = c.Item().Delete(ctx, itemID)
-	if got := integrationID(t, ids, err); got != itemID {
+	itemReceipt, err = c.Item().Delete(ctx, itemID)
+	if got := integrationID(t, itemReceipt, err); got != itemID {
 		t.Fatalf("deleted item ID = %s, want %s", got, itemID)
 	}
 	items, err = c.Item().Get(ctx, params)

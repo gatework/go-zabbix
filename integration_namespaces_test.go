@@ -23,7 +23,7 @@ func TestIntegrationNamespaceReads(t *testing.T) {
 		{"token.get", func() error { _, e := c.APIToken().Get(ctx, TokenGetParams{Limit: 3}); return e }},
 		{"mfa.get", func() error { _, e := c.MFA().Get(ctx, MFAGetParams{Limit: 3}); return e }},
 		{"action.get", func() error {
-			_, e := c.Action().Get(ctx, ActionGetParams{Limit: 3, SelectOperations: "extend", SelectUpdateOperations: "extend", SelectRecoveryOperations: "extend"})
+			_, e := c.Action().Get(ctx, ActionGetParams{Limit: 3, SelectOperations: Extend(), SelectUpdateOperations: Extend(), SelectRecoveryOperations: Extend()})
 			return e
 		}},
 		{"alert.get", func() error { _, e := c.Alert().Get(ctx, AlertGetParams{Limit: 3}); return e }},
@@ -64,7 +64,7 @@ func TestIntegrationNamespaceReads(t *testing.T) {
 		{"proxygroup.get", func() error { _, e := c.ProxyGroup().Get(ctx, ProxyGroupGetParams{Limit: 3}); return e }},
 		{"connector.get", func() error { _, e := c.Connector().Get(ctx, ConnectorGetParams{Limit: 3}); return e }},
 		{"auditlog.get", func() error { _, e := c.AuditLog().Get(ctx, AuditLogGetParams{Limit: 3}); return e }},
-		{"task.get", func() error { _, e := c.Task().Get(ctx, TaskGetParams{Output: "extend"}); return e }},
+		{"task.get", func() error { _, e := c.Task().Get(ctx, TaskGetParams{Output: Extend()}); return e }},
 		{"regexp.get", func() error { _, e := c.Regexp().Get(ctx, RegexpGetParams{Limit: 3}); return e }},
 		{"hanode.get", func() error { _, e := c.HANode().Get(ctx, HANodeGetParams{Limit: 3}); return e }},
 		{"history.get", func() error {
@@ -83,7 +83,7 @@ func TestIntegrationNamespaceReads(t *testing.T) {
 		{"configuration.export", func() error {
 			_, e := c.Configuration().Export(ctx, ConfigurationExportParams{
 				Format:  "json",
-				Options: ConfigurationExportOptions{HostGroups: []string{"4"}},
+				Options: ConfigurationExportOptions{HostGroups: []HostGroupID{"4"}},
 			})
 			return e
 		}},

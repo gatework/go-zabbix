@@ -15,6 +15,7 @@ import (
 // one request. Populated response fixtures check field values separately.
 func TestQueryWireMatrix(t *testing.T) {
 	t.Parallel()
+	queries := readMatrix(t, "queries")
 	for method, contract := range readMatrix(t, "methods") {
 		namespace, action, _ := strings.Cut(contract[1], ".")
 		if action != "Get" {
@@ -31,14 +32,14 @@ func TestQueryWireMatrix(t *testing.T) {
 				}
 				t.Run(string(version)+"/"+method+"/"+op, func(t *testing.T) {
 					t.Parallel()
-					testQueryShape(t, version, namespace, method, op)
+					testQueryShape(t, version, namespace, method, op, queries[method][0])
 				})
 			}
 		}
 	}
 }
 
-func testQueryShape(t *testing.T, version Version, namespace, method, op string) {
+func testQueryShape(t *testing.T, version Version, namespace, method, op, keyField string) {
 	t.Helper()
 	var calls int
 	transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -60,6 +61,10 @@ func testQueryShape(t *testing.T, version Version, namespace, method, op string)
 		}
 		result := `[{}]`
 		switch {
+		case op == "GetMap" && calls == 2:
+			result = `{"11":{},"11":{}}`
+		case op == "GetMap" && calls == 3:
+			result = `{"11":{"` + keyField + `":"12"}}`
 		case op == "GetMap":
 			result = `{"11":{}}`
 		case op == "Count":
@@ -92,7 +97,7 @@ func testQueryShape(t *testing.T, version Version, namespace, method, op string)
 		case method == "serverinfo.get":
 			p.FieldByName("ServerID").SetString("example")
 		case method == "hostdashboard.get":
-			p.FieldByName("HostIDs").Set(reflect.ValueOf([]string{"1"}))
+			p.FieldByName("HostIDs").Set(reflect.ValueOf([]HostID{"1"}))
 		}
 		args = append(args, p)
 	}
@@ -102,8 +107,16 @@ func testQueryShape(t *testing.T, version Version, namespace, method, op string)
 	}
 	switch op {
 	case "GetMap":
-		if res[0].Len() != 1 || !res[0].MapIndex(reflect.ValueOf("11")).IsValid() {
+		if res[0].Len() != 1 || !res[0].MapIndex(reflect.ValueOf("11").Convert(res[0].Type().Key())).IsValid() {
 			t.Fatal("missing keyed row")
+		}
+		for i, problem := range []string{"duplicate result key", "key and row mismatch"} {
+			bad := fn.Call(args)
+			e, ok := reflect.TypeAssert[error](bad[1])
+			if !ok || !bad[0].IsNil() || calls != i+2 {
+				t.Fatalf("invalid response accepted for %s", problem)
+			}
+			assertQueryError(t, e, method, ErrorKindProtocol)
 		}
 	case "Count":
 		if res[0].Uint() != 0 {
@@ -122,21 +135,21 @@ func TestIncidentFields(t *testing.T) {
 	const params = `{"output":["eventid","flags","cep_ruleid"],"selectAcknowledges":["details","cep_ruleid"],"selectSuppressionData":["cep_ruleid"]}`
 	fields := []string{"eventid", "flags", "cep_ruleid"}
 	acks, suppress := []string{"details", "cep_ruleid"}, []string{"cep_ruleid"}
-	check := func(id, flags string, updates []EventUpdate, suppression []SuppressionData) {
+	check := func(id CEPRuleID, flags string, updates []EventUpdate, suppression []SuppressionData) {
 		t.Helper()
 		if id != "9007199254740993" || flags != "1" || len(updates) != 1 || updates[0].Details != "resolved" || updates[0].CEPRuleID != "11" || len(suppression) != 1 || suppression[0].CEPRuleID != "17" {
 			t.Error("missing CEP provenance")
 		}
 	}
 	c := versionedQueryFixture(t, Version80, "event.get", params, "["+row+"]")
-	events, err := c.Event().Get(t.Context(), EventGetParams{Output: fields, SelectAcknowledges: acks, SelectSuppressionData: suppress})
+	events, err := c.Event().Get(t.Context(), EventGetParams{Output: Fields(fields...), SelectAcknowledges: Fields(acks...), SelectSuppressionData: Fields(suppress...)})
 	if err != nil || len(events) != 1 {
 		t.Fatalf("event lookup: %v", err)
 	}
 	e := events[0]
 	check(e.CEPRuleID, e.Flags, e.Acknowledges.Items, e.SuppressionData)
 	c = versionedQueryFixture(t, Version80, "problem.get", params, "["+row+"]")
-	problems, err := c.Problem().Get(t.Context(), ProblemGetParams{Output: fields, SelectAcknowledges: acks, SelectSuppressionData: suppress})
+	problems, err := c.Problem().Get(t.Context(), ProblemGetParams{Output: Fields(fields...), SelectAcknowledges: Fields(acks...), SelectSuppressionData: Fields(suppress...)})
 	if err != nil || len(problems) != 1 {
 		t.Fatalf("problem lookup: %v", err)
 	}

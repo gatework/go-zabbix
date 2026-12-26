@@ -1,56 +1,21 @@
 package zabbix
 
-// SNMPInterfaceInput contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/object
-type SNMPInterfaceInput struct {
-	Retries *string `json:"retries,omitempty"`
-
-	Version        SNMPVersion `json:"version"`
-	Bulk           *int        `json:"bulk,omitempty"`
-	Community      *string     `json:"community,omitempty"`
-	SecurityName   *string     `json:"securityname,omitempty"`
-	SecurityLevel  *int        `json:"securitylevel,omitempty"`
-	AuthPassphrase *string     `json:"authpassphrase,omitempty"`
-	PrivPassphrase *string     `json:"privpassphrase,omitempty"`
-	AuthProtocol   *int        `json:"authprotocol,omitempty"`
-	PrivProtocol   *int        `json:"privprotocol,omitempty"`
-	ContextName    *string     `json:"contextname,omitempty"`
-	MaxRepetitions *string     `json:"max_repetitions,omitempty"`
-}
-
-func (p SNMPInterfaceInput) validate() error {
-	if err := p.Version.validate(); err != nil {
-		return err
-	}
-	if p.Version != SNMPVersion3 && (p.Community == nil || *p.Community == "") {
-		return ValidationError("snmp v1/v2 require community")
-	}
-	return nil
-}
-
-// SNMPInterfaceUpdateInput contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/object
+// SNMPInterfaceUpdateInput patches only the supplied SNMP properties. Use
+// SNMPInterfaceInput.Update for complete details on a new interface.
 type SNMPInterfaceUpdateInput struct {
 	Retries *string `json:"retries,omitempty"`
 
-	Version        *SNMPVersion `json:"version,omitempty"`
-	Bulk           *int         `json:"bulk,omitempty"`
-	Community      *string      `json:"community,omitempty"`
-	SecurityName   *string      `json:"securityname,omitempty"`
-	SecurityLevel  *int         `json:"securitylevel,omitempty"`
-	AuthPassphrase *string      `json:"authpassphrase,omitempty"`
-	PrivPassphrase *string      `json:"privpassphrase,omitempty"`
-	AuthProtocol   *int         `json:"authprotocol,omitempty"`
-	PrivProtocol   *int         `json:"privprotocol,omitempty"`
-	ContextName    *string      `json:"contextname,omitempty"`
-	MaxRepetitions *string      `json:"max_repetitions,omitempty"`
-}
-
-func (p SNMPInterfaceUpdateInput) validate() error {
-	if p.Version != nil {
-		return p.Version.validate()
-	}
-	return nil
+	Version        *SNMPVersion       `json:"version,omitempty"`
+	Bulk           *int               `json:"bulk,omitempty"`
+	Community      *string            `json:"community,omitempty"`
+	SecurityName   *string            `json:"securityname,omitempty"`
+	SecurityLevel  *SNMPSecurityLevel `json:"securitylevel,omitempty"`
+	AuthPassphrase *string            `json:"authpassphrase,omitempty"`
+	PrivPassphrase *string            `json:"privpassphrase,omitempty"`
+	AuthProtocol   *SNMPAuthProtocol  `json:"authprotocol,omitempty"`
+	PrivProtocol   *SNMPPrivProtocol  `json:"privprotocol,omitempty"`
+	ContextName    *string            `json:"contextname,omitempty"`
+	MaxRepetitions *string            `json:"max_repetitions,omitempty"`
 }
 
 // HostInterfaceInput contains writable Zabbix fields.
@@ -73,6 +38,9 @@ func (p HostInterfaceInput) validate() error {
 		return ValidationError("hostinterfaceinput.port is required")
 	}
 	if p.Details != nil {
+		if p.Type != InterfaceTypeSNMP {
+			return ValidationError("SNMP details require an SNMP interface")
+		}
 		if err := p.Details.validate(); err != nil {
 			return err
 		}
@@ -95,7 +63,7 @@ func (p HostInterfaceInput) validate() error {
 // HostInterfaceUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/object
 type HostInterfaceUpdateInput struct {
-	InterfaceID *string                   `json:"interfaceid,omitempty"`
+	InterfaceID *HostInterfaceID          `json:"interfaceid,omitempty"`
 	Main        *int                      `json:"main,omitempty"`
 	Type        *InterfaceType            `json:"type,omitempty"`
 	UseIP       *int                      `json:"useip,omitempty"`
@@ -112,12 +80,21 @@ func (p HostInterfaceUpdateInput) validate() error {
 	if p.UseIP != nil && *p.UseIP != 0 && *p.UseIP != 1 {
 		return ValidationError("interface useip must be 0 or 1")
 	}
+	if p.Port != nil && *p.Port == "" {
+		return ValidationError("interface port must not be empty")
+	}
+	if p.UseIP != nil && (*p.UseIP == 1 && p.IP != nil && *p.IP == "" || *p.UseIP == 0 && p.DNS != nil && *p.DNS == "") {
+		return ValidationError("the selected interface address must not be empty")
+	}
 	if p.InterfaceID != nil {
 		if err := requireWriteID(*p.InterfaceID, "HostInterfaceUpdateInput.InterfaceID"); err != nil {
 			return err
 		}
 	}
 	if p.Details != nil {
+		if p.Type != nil && *p.Type != InterfaceTypeSNMP {
+			return ValidationError("SNMP details require an SNMP interface")
+		}
 		if err := p.Details.validate(); err != nil {
 			return err
 		}
@@ -142,12 +119,10 @@ func (p HostInterfaceUpdateInput) validateNewInterface() error {
 		return ValidationError("the selected interface address must not be empty")
 	}
 	if *p.Type == InterfaceTypeSNMP {
-		if p.Details == nil || p.Details.Version == nil {
+		if p.Details == nil {
 			return ValidationError("new snmp interfaces require details and version")
 		}
-		if *p.Details.Version < SNMPVersion3 && (p.Details.Community == nil || *p.Details.Community == "") {
-			return ValidationError("snmp versions 1 and 2 require community")
-		}
+		return p.Details.validateComplete()
 	}
 	return nil
 }
@@ -155,7 +130,7 @@ func (p HostInterfaceUpdateInput) validateNewInterface() error {
 // HostInterfaceCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/object
 type HostInterfaceCreateParams struct {
-	HostID  string              `json:"hostid"`
+	HostID  HostID              `json:"hostid"`
 	Main    int                 `json:"main"`
 	Type    InterfaceType       `json:"type"`
 	UseIP   int                 `json:"useip"`
@@ -175,7 +150,7 @@ func (p HostInterfaceCreateParams) validate() error {
 // HostInterfaceUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/hostinterface/object
 type HostInterfaceUpdateParams struct {
-	InterfaceID string                    `json:"interfaceid"`
+	InterfaceID HostInterfaceID           `json:"interfaceid"`
 	Main        *int                      `json:"main,omitempty"`
 	Type        *InterfaceType            `json:"type,omitempty"`
 	UseIP       *int                      `json:"useip,omitempty"`
@@ -189,4 +164,4 @@ func (p HostInterfaceUpdateParams) validate() error {
 	return HostInterfaceUpdateInput{InterfaceID: &p.InterfaceID, Main: p.Main, Type: p.Type, UseIP: p.UseIP, IP: p.IP, DNS: p.DNS, Port: p.Port, Details: p.Details}.validate()
 }
 
-func (p HostInterfaceUpdateParams) writeID() string { return p.InterfaceID }
+func (p HostInterfaceUpdateParams) writeID() HostInterfaceID { return p.InterfaceID }

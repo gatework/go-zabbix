@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/http/httptrace"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/iotest"
@@ -176,5 +177,82 @@ func TestRPCStreamDrainsInvalidResponseForReuse(t *testing.T) {
 	})
 	if err := c.Call(ctx, "host.get", nil, nil); err != nil || !reused.Load() {
 		t.Fatalf("second request = %v, reused=%v", err, reused.Load())
+	}
+}
+
+// One shared client receives good responses interleaved with failures on
+// different connections. A failed call must never publish even the first
+// decoded field or affect a neighbour's output.
+func TestConcurrentClientResponses(t *testing.T) {
+	t.Parallel()
+	const workers, calls = 8, 12
+	replies := [...]struct {
+		kind    ErrorKind
+		payload string
+	}{
+		{ErrorKindUnknown, ""},
+		{ErrorKindProtocol, `"result":null,"result":{"value":1}`},
+		{ErrorKindDecode, `"result":{"value":1,"count":"private-fixture"}`},
+		{ErrorKindAPI, `"error":{"code":-32602,"message":"private-fixture"}`},
+		{ErrorKindResponseLimit, `"result":"` + strings.Repeat("private-fixture", 32) + `"`},
+		{ErrorKindHTTP, ""},
+	}
+	var ids sync.Map
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		var q struct {
+			ID     int64
+			Params struct{ Index int }
+		}
+		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+			t.Error(err)
+			return
+		}
+		if _, exists := ids.LoadOrStore(q.ID, struct{}{}); exists {
+			t.Errorf("reused RPC ID %d", q.ID)
+		}
+		i := q.Params.Index
+		reply := replies[i%len(replies)]
+		if reply.kind == ErrorKindHTTP {
+			http.Error(w, "private-fixture", http.StatusBadGateway)
+			return
+		}
+		if reply.kind == ErrorKindUnknown {
+			reply.payload = fmt.Sprintf(`"result":{"value":%d}`, i)
+		}
+		_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d,%s}`, q.ID, reply.payload)
+	}))
+	t.Cleanup(server.Close)
+	c, err := New(server.URL, Version80, WithMaxResponseBytes(256))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(c.CloseIdleConnections)
+	type result struct{ Value, Count int }
+	var group sync.WaitGroup
+	for worker := range workers {
+		group.Go(func() {
+			for n := range calls {
+				i := worker*calls + (worker+n)%calls
+				got := result{-1, -1}
+				err := c.Call(t.Context(), "test.echo", map[string]int{"index": i}, &got)
+				want := replies[i%len(replies)].kind
+				if want == ErrorKindUnknown {
+					if err != nil || got != (result{i, 0}) {
+						t.Errorf("request %d: %v, %v", i, got, err)
+					}
+					continue
+				}
+				fail, ok := errors.AsType[*RequestError](err)
+				if !ok || fail.Kind != want || got != (result{-1, -1}) || strings.Contains(err.Error(), "private-fixture") {
+					t.Errorf("request %d: want %v with original output and no payload", i, want)
+				}
+			}
+		})
+	}
+	group.Wait()
+	if requests.Load() != workers*calls {
+		t.Errorf("received %d requests for %d calls", requests.Load(), workers*calls)
 	}
 }

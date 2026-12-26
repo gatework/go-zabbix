@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.8.0 - 2026-12-25
+
+- **Breaking**. Use resource-specific IDs, keyed maps and receipts. Build projections, exact filters and text searches with typed values. See the [migration guide](MIGRATION.md).
+- Model host monitoring, SNMP, collection, history targets, event actions, schedules, access rights and map elements with dedicated write inputs.
+- Reject conflicting keyed results, token identities and history push outcomes. Preserve explicit empty selections and replacement lists.
+- Add scoped prototype lookup, rate binding checks and trigger item lookup. Traffic reads require a known normal item state.
+- Preserve active credentials during failed login cleanup and isolate chart cookies. Reject ambiguous interface snapshots, script outcomes, import reports, SLA columns and metric ownership.
+- Preserve observed zero rates, order equal-second history stably and combine repeated trend hours by count. Discard invalid rates and off-hour trend points.
+- Check public signatures, resource key types and count-capable selectors across both API lines. Verify generated declarations and compile the documented examples in an independent module during `make check`.
+
 ## v0.7.0 - 2026-12-25
 
 - **Breaking** — select Zabbix 7.4 or 8.0 at construction, or use `Dial`. See the [migration guide](MIGRATION.md) for verified replacements, SNMP values, permissions and severity filters.

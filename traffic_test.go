@@ -20,20 +20,20 @@ type trafficFixture struct {
 	itemCalls int
 }
 
-func (s *trafficFixture) Host(context.Context, string) (zabbix.MonitoredHost, error) {
+func (s *trafficFixture) Host(context.Context, zabbix.HostID) (zabbix.MonitoredHost, error) {
 	return zabbix.MonitoredHost{ID: "1", Name: "router", Host: "router"}, nil
 }
 
-func (s *trafficFixture) Item(context.Context, string) (zabbix.MonitoredItem, error) {
+func (s *trafficFixture) Item(context.Context, zabbix.ItemID) (zabbix.MonitoredItem, error) {
 	s.itemCalls++
 	return s.item, nil
 }
 
-func (s *trafficFixture) History(context.Context, string, string, int64, int64) ([]zabbix.MetricSample, bool, error) {
+func (s *trafficFixture) History(context.Context, zabbix.ItemID, string, int64, int64) ([]zabbix.MetricSample, bool, error) {
 	return s.samples, s.partial, nil
 }
 
-func (s *trafficFixture) Trends(context.Context, string, int64, int64) ([]zabbix.MetricTrend, bool, error) {
+func (s *trafficFixture) Trends(context.Context, zabbix.ItemID, int64, int64) ([]zabbix.MetricTrend, bool, error) {
 	return s.trends, s.partial, nil
 }
 
@@ -66,7 +66,7 @@ func TestReadTraffic_GoAdminGolden(t *testing.T) {
 		t.Run(tc.Name, func(t *testing.T) {
 			t.Parallel()
 			source := &trafficFixture{samples: tc.Samples, trends: tc.Aggregates, item: zabbix.MonitoredItem{
-				ID: "10", HostID: "1", Status: "0", ValueType: "0", Units: tc.Units,
+				ID: "10", HostID: "1", Status: "0", State: "0", ValueType: "0", Units: zabbix.RateUnit(tc.Units),
 			}}
 			got, err := zabbix.ReadTraffic(t.Context(), source, zabbix.TrafficQuery{
 				HostID: "1", ItemID: "10", From: tc.From, Till: tc.Till, UseTrends: tc.Trends,
@@ -98,7 +98,7 @@ func TestReadTraffic_NilSource(t *testing.T) {
 func TestReadTraffic_CurrentOwnershipAndPartial(t *testing.T) {
 	t.Parallel()
 	source := &trafficFixture{partial: true,
-		item:    zabbix.MonitoredItem{ID: "10", HostID: "1", Status: "0", ValueType: "0", Units: "Bps", LastValue: "2", LastClock: 3900},
+		item:    zabbix.MonitoredItem{ID: "10", HostID: "1", Status: "0", State: "0", ValueType: "0", Units: "Bps", LastValue: "2", LastClock: 3900},
 		samples: []zabbix.MetricSample{{Clock: 3900, Value: "100"}},
 	}
 	query := zabbix.TrafficQuery{HostID: "1", ItemID: "10", From: 400, Till: 4000}
@@ -140,7 +140,7 @@ func TestMetrics_ZeroValueAndTimeBounds(t *testing.T) {
 
 func TestReadTraffic_LongTrendsAreBounded(t *testing.T) {
 	t.Parallel()
-	source := &trafficFixture{item: zabbix.MonitoredItem{ID: "10", HostID: "1", Status: "0", ValueType: "0", Units: "bps"},
+	source := &trafficFixture{item: zabbix.MonitoredItem{ID: "10", HostID: "1", Status: "0", State: "0", ValueType: "0", Units: "bps"},
 		trends: []zabbix.MetricTrend{{Clock: 0, Avg: "10", Max: "100", Count: 1}, {Clock: 3600, Avg: "30", Max: "200", Count: 3}},
 	}
 	got, err := zabbix.ReadTraffic(t.Context(), source, zabbix.TrafficQuery{HostID: "1", ItemID: "10", From: 0, Till: 9223372036854775, UseTrends: true})
@@ -150,7 +150,7 @@ func TestReadTraffic_LongTrendsAreBounded(t *testing.T) {
 }
 
 func ExampleReadTraffic() {
-	source := &trafficFixture{item: zabbix.MonitoredItem{ID: "10", HostID: "1", Status: "0", ValueType: "3", Units: "Bps"},
+	source := &trafficFixture{item: zabbix.MonitoredItem{ID: "10", HostID: "1", Status: "0", State: "0", ValueType: "3", Units: "Bps"},
 		samples: []zabbix.MetricSample{{Clock: 3600, Value: "125"}},
 	}
 	series, err := zabbix.ReadTraffic(context.Background(), source, zabbix.TrafficQuery{HostID: "1", ItemID: "10", From: 3500, Till: 3700})
@@ -160,4 +160,52 @@ func ExampleReadTraffic() {
 	}
 	fmt.Println(*series.PeakBPS, series.Partial)
 	// Output: 1000 false
+}
+
+func TestReadTraffic_RequiresNormalItemState(t *testing.T) {
+	t.Parallel()
+	for _, state := range []string{"", "1", "unknown"} {
+		item := zabbix.MonitoredItem{
+			ID: "10", HostID: "1", Status: "0", State: state,
+			ValueType: "3", Units: zabbix.RateUnitBitsPerSecond,
+		}
+		source := &trafficFixture{item: item, samples: []zabbix.MetricSample{{Clock: 3600, Value: "42"}}}
+		q := zabbix.TrafficQuery{HostID: "1", ItemID: "10", From: 3600, Till: 3660}
+		series, err := zabbix.ReadTraffic(t.Context(), source, q)
+		if !item.IsRateFor("1") || !errors.Is(err, zabbix.MetricErrorUnavailable) || series.SampleCount != 0 {
+			t.Errorf("state %q, err=%v, samples=%d", state, err, series.SampleCount)
+		}
+	}
+}
+
+type canceledLookup struct {
+	*trafficFixture
+	onHost bool
+	cancel context.CancelFunc
+}
+
+func (s canceledLookup) Host(ctx context.Context, id zabbix.HostID) (zabbix.MonitoredHost, error) {
+	if s.onHost {
+		s.cancel()
+		return zabbix.MonitoredHost{}, nil
+	}
+	return s.trafficFixture.Host(ctx, id)
+}
+
+func (s canceledLookup) Item(context.Context, zabbix.ItemID) (zabbix.MonitoredItem, error) {
+	s.cancel()
+	return zabbix.MonitoredItem{}, nil
+}
+
+func TestReadTraffic_CanceledLookup(t *testing.T) {
+	t.Parallel()
+	for _, onHost := range []bool{true, false} {
+		ctx, cancel := context.WithCancel(t.Context())
+		source := canceledLookup{trafficFixture: &trafficFixture{}, onHost: onHost, cancel: cancel}
+		_, err := zabbix.ReadTraffic(ctx, source, zabbix.TrafficQuery{HostID: "1", ItemID: "10", Till: 3600})
+		cancel()
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("cancel during lookup (host=%v) returned %v", onHost, err)
+		}
+	}
 }

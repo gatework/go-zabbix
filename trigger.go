@@ -21,7 +21,7 @@ type Trigger struct {
 	TriggerDiscovery SelectedObject[DiscoveryData] `json:"triggerDiscovery,omitzero"`
 	InheritedTags    []InheritedTag                `json:"inheritedTags,omitzero"`
 
-	TriggerID          string    `json:"triggerid,omitempty"`
+	TriggerID          TriggerID `json:"triggerid,omitempty"`
 	Description        string    `json:"description,omitempty"`
 	Expression         string    `json:"expression,omitempty"`
 	EventName          string    `json:"event_name,omitempty"`
@@ -32,7 +32,7 @@ type Trigger struct {
 	Value              string    `json:"value,omitempty"`
 	State              string    `json:"state,omitempty"`
 	Error              string    `json:"error,omitempty"`
-	TemplateID         string    `json:"templateid,omitempty"`
+	TemplateID         TriggerID `json:"templateid,omitempty"`
 	Type               string    `json:"type,omitempty"`
 	Flags              string    `json:"flags,omitempty"`
 	RecoveryMode       string    `json:"recovery_mode,omitempty"`
@@ -43,70 +43,70 @@ type Trigger struct {
 	URL                string    `json:"url,omitempty"`
 	URLName            string    `json:"url_name,omitempty"`
 	UUID               string    `json:"uuid,omitempty"`
-	Tags               []Tag     `json:"tags,omitempty"`
-	Hosts              []Host    `json:"hosts,omitempty"`
-	Items              []Item    `json:"items,omitempty"`
-	Dependencies       []Trigger `json:"dependencies,omitempty"`
+	Tags               []Tag     `json:"tags,omitzero"`
+	Hosts              []Host    `json:"hosts,omitzero"`
+	Items              []Item    `json:"items,omitzero"`
+	Dependencies       []Trigger `json:"dependencies,omitzero"`
 }
 
 // TriggerGetParams are the parameters for trigger.get.
 // TriggerGetParams queries the list form of trigger.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
+// Use Fields or Extend for projections. RelationSelection also supports Count.
 type TriggerGetParams struct {
-	Functions                   []string `json:"functions,omitzero"`
-	Group                       string   `json:"group,omitempty"`
-	Host                        string   `json:"host,omitempty"`
-	Inherited                   *bool    `json:"inherited,omitempty"`
-	Templated                   *bool    `json:"templated,omitempty"`
-	Dependent                   *bool    `json:"dependent,omitempty"`
-	WithUnacknowledgedEvents    *bool    `json:"withUnacknowledgedEvents,omitempty"`
-	WithAcknowledgedEvents      *bool    `json:"withAcknowledgedEvents,omitempty"`
-	WithLastEventUnacknowledged *bool    `json:"withLastEventUnacknowledged,omitempty"`
-	LastChangeSince             *int64   `json:"lastChangeSince,omitempty"`
-	LastChangeTill              *int64   `json:"lastChangeTill,omitempty"`
-	ExpandComment               *bool    `json:"expandComment,omitempty"`
-	ExpandDescription           *bool    `json:"expandDescription,omitempty"`
-	SelectHostGroups            any      `json:"selectHostGroups,omitempty"`
-	SelectFunctions             any      `json:"selectFunctions,omitempty"`
-	SelectDiscoveryData         any      `json:"selectDiscoveryData,omitempty"`
-	SelectDiscoveryRule         any      `json:"selectDiscoveryRule,omitempty"`
-	SelectLastEvent             any      `json:"selectLastEvent,omitempty"`
-	SelectTemplateGroups        any      `json:"selectTemplateGroups,omitempty"`
-	LimitSelects                int      `json:"limitSelects,omitempty"`
-	SelectTriggerDiscovery      any      `json:"selectTriggerDiscovery,omitempty"`
-	MaintenanceIDs              []string `json:"maintenanceids,omitzero"`
-	InheritedTags               *bool    `json:"inheritedTags,omitempty"`
-	SelectInheritedTags         any      `json:"selectInheritedTags,omitempty"`
+	Functions                   []string        `json:"functions,omitzero"`
+	Group                       string          `json:"group,omitempty"`
+	Host                        string          `json:"host,omitempty"`
+	Inherited                   *bool           `json:"inherited,omitempty"`
+	Templated                   *bool           `json:"templated,omitempty"`
+	Dependent                   *bool           `json:"dependent,omitempty"`
+	WithUnacknowledgedEvents    *bool           `json:"withUnacknowledgedEvents,omitempty"`
+	WithAcknowledgedEvents      *bool           `json:"withAcknowledgedEvents,omitempty"`
+	WithLastEventUnacknowledged *bool           `json:"withLastEventUnacknowledged,omitempty"`
+	LastChangeSince             *int64          `json:"lastChangeSince,omitempty"`
+	LastChangeTill              *int64          `json:"lastChangeTill,omitempty"`
+	ExpandComment               *bool           `json:"expandComment,omitempty"`
+	ExpandDescription           *bool           `json:"expandDescription,omitempty"`
+	SelectHostGroups            Selection       `json:"selectHostGroups,omitzero"`
+	SelectFunctions             Selection       `json:"selectFunctions,omitzero"`
+	SelectDiscoveryData         Selection       `json:"selectDiscoveryData,omitzero"`
+	SelectDiscoveryRule         Selection       `json:"selectDiscoveryRule,omitzero"`
+	SelectLastEvent             Selection       `json:"selectLastEvent,omitzero"`
+	SelectTemplateGroups        Selection       `json:"selectTemplateGroups,omitzero"`
+	LimitSelects                int             `json:"limitSelects,omitempty"`
+	SelectTriggerDiscovery      Selection       `json:"selectTriggerDiscovery,omitzero"`
+	MaintenanceIDs              []MaintenanceID `json:"maintenanceids,omitzero"`
+	InheritedTags               *bool           `json:"inheritedTags,omitempty"`
+	SelectInheritedTags         Selection       `json:"selectInheritedTags,omitzero"`
 
-	Output                 any            `json:"output,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	SortField              []string       `json:"sortfield,omitzero"`
-	SortOrder              []string       `json:"sortorder,omitzero"`
-	Limit                  int            `json:"limit,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	TriggerIDs             []string       `json:"triggerids,omitzero"`
-	GroupIDs               []string       `json:"groupids,omitzero"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	ItemIDs                []string       `json:"itemids,omitzero"`
-	Tags                   []TagFilter    `json:"tags,omitzero"`
-	EvalType               int            `json:"evaltype,omitempty"`
-	Monitored              bool           `json:"monitored,omitempty"`
-	Active                 bool           `json:"active,omitempty"`
-	Maintenance            *bool          `json:"maintenance,omitempty"`
-	MinSeverity            *Severity      `json:"min_severity,omitempty"`
-	OnlyTrue               bool           `json:"only_true,omitempty"`
-	SkipDependent          bool           `json:"skipDependent,omitempty"`
-	ExpandExpression       bool           `json:"expandExpression,omitempty"`
-	SelectHosts            any            `json:"selectHosts,omitempty"`
-	SelectItems            any            `json:"selectItems,omitempty"`
-	SelectTags             any            `json:"selectTags,omitempty"`
-	SelectDependencies     any            `json:"selectDependencies,omitempty"`
+	Output                 Selection     `json:"output,omitzero"`
+	Filter                 Filter        `json:"filter,omitzero"`
+	Search                 Search        `json:"search,omitzero"`
+	SearchByAny            bool          `json:"searchByAny,omitempty"`
+	SearchWildcardsEnabled bool          `json:"searchWildcardsEnabled,omitempty"`
+	StartSearch            bool          `json:"startSearch,omitempty"`
+	ExcludeSearch          bool          `json:"excludeSearch,omitempty"`
+	SortField              []string      `json:"sortfield,omitzero"`
+	SortOrder              []string      `json:"sortorder,omitzero"`
+	Limit                  int           `json:"limit,omitempty"`
+	Editable               bool          `json:"editable,omitempty"`
+	TriggerIDs             []TriggerID   `json:"triggerids,omitzero"`
+	GroupIDs               []HostGroupID `json:"groupids,omitzero"`
+	TemplateIDs            []TemplateID  `json:"templateids,omitzero"`
+	HostIDs                []HostID      `json:"hostids,omitzero"`
+	ItemIDs                []ItemID      `json:"itemids,omitzero"`
+	Tags                   []TagFilter   `json:"tags,omitzero"`
+	EvalType               int           `json:"evaltype,omitempty"`
+	Monitored              bool          `json:"monitored,omitempty"`
+	Active                 bool          `json:"active,omitempty"`
+	Maintenance            *bool         `json:"maintenance,omitempty"`
+	MinSeverity            *Severity     `json:"min_severity,omitempty"`
+	OnlyTrue               bool          `json:"only_true,omitempty"`
+	SkipDependent          bool          `json:"skipDependent,omitempty"`
+	ExpandExpression       bool          `json:"expandExpression,omitempty"`
+	SelectHosts            Selection     `json:"selectHosts,omitzero"`
+	SelectItems            Selection     `json:"selectItems,omitzero"`
+	SelectTags             Selection     `json:"selectTags,omitzero"`
+	SelectDependencies     Selection     `json:"selectDependencies,omitzero"`
 }
 
 // Get retrieves triggers matching params.
@@ -115,68 +115,30 @@ func (s TriggerAPI) Get(ctx context.Context, params TriggerGetParams) ([]Trigger
 	return getList[Trigger](ctx, s.client, "trigger.get", params)
 }
 
-// TriggerCountParams contains the filters for trigger.get counts.
-type TriggerCountParams struct {
-	Functions                   []string `json:"functions,omitzero"`
-	Group                       string   `json:"group,omitempty"`
-	Host                        string   `json:"host,omitempty"`
-	Inherited                   *bool    `json:"inherited,omitempty"`
-	Templated                   *bool    `json:"templated,omitempty"`
-	Dependent                   *bool    `json:"dependent,omitempty"`
-	WithUnacknowledgedEvents    *bool    `json:"withUnacknowledgedEvents,omitempty"`
-	WithAcknowledgedEvents      *bool    `json:"withAcknowledgedEvents,omitempty"`
-	WithLastEventUnacknowledged *bool    `json:"withLastEventUnacknowledged,omitempty"`
-	LastChangeSince             *int64   `json:"lastChangeSince,omitempty"`
-	LastChangeTill              *int64   `json:"lastChangeTill,omitempty"`
-	MaintenanceIDs              []string `json:"maintenanceids,omitzero"`
-	InheritedTags               *bool    `json:"inheritedTags,omitempty"`
-
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	TriggerIDs             []string       `json:"triggerids,omitzero"`
-	GroupIDs               []string       `json:"groupids,omitzero"`
-	TemplateIDs            []string       `json:"templateids,omitzero"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	ItemIDs                []string       `json:"itemids,omitzero"`
-	Tags                   []TagFilter    `json:"tags,omitzero"`
-	EvalType               int            `json:"evaltype,omitempty"`
-	Monitored              bool           `json:"monitored,omitempty"`
-	Active                 bool           `json:"active,omitempty"`
-	Maintenance            *bool          `json:"maintenance,omitempty"`
-	MinSeverity            *Severity      `json:"min_severity,omitempty"`
-	OnlyTrue               bool           `json:"only_true,omitempty"`
-	SkipDependent          bool           `json:"skipDependent,omitempty"`
-}
-
 // Count returns the number of objects matching params.
 func (s TriggerAPI) Count(ctx context.Context, params TriggerCountParams) (uint64, error) {
 	return getCount(ctx, s.client, "trigger.get", params)
 }
 
 // GetMap retrieves objects keyed by their server IDs. Empty results are a non-nil map.
-func (s TriggerAPI) GetMap(ctx context.Context, params TriggerGetParams) (map[string]Trigger, error) {
-	return getMap[Trigger](ctx, s.client, "trigger.get", params)
+func (s TriggerAPI) GetMap(ctx context.Context, params TriggerGetParams) (map[TriggerID]Trigger, error) {
+	return getMap[TriggerID, Trigger](ctx, s.client, "trigger.get", "triggerid", params)
 }
 
 // Create creates triggers and returns the new trigger ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trigger/create
-func (s TriggerAPI) Create(ctx context.Context, triggers ...TriggerCreateParams) (IDReceipt, error) {
-	return mutateIDs(ctx, s.client, "trigger.create", "triggerids", triggers)
+func (s TriggerAPI) Create(ctx context.Context, triggers ...TriggerCreateParams) (IDReceipt[TriggerID], error) {
+	return mutateIDs[TriggerID](ctx, s.client, "trigger.create", "triggerids", triggers)
 }
 
 // Update updates triggers and returns the affected trigger ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trigger/update
-func (s TriggerAPI) Update(ctx context.Context, triggers ...TriggerUpdateParams) (IDReceipt, error) {
-	return updateIDs(ctx, s.client, "trigger.update", "triggerids", triggers)
+func (s TriggerAPI) Update(ctx context.Context, triggers ...TriggerUpdateParams) (IDReceipt[TriggerID], error) {
+	return updateIDs[TriggerID](ctx, s.client, "trigger.update", "triggerids", triggers)
 }
 
 // Delete deletes triggers by id and returns the deleted trigger ids.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/trigger/delete
-func (s TriggerAPI) Delete(ctx context.Context, triggerIDs ...string) (IDReceipt, error) {
+func (s TriggerAPI) Delete(ctx context.Context, triggerIDs ...TriggerID) (IDReceipt[TriggerID], error) {
 	return deleteIDs(ctx, s.client, "trigger.delete", "triggerids", triggerIDs)
 }

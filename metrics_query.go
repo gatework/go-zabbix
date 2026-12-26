@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -19,25 +20,24 @@ func (m Metrics) Hosts(ctx context.Context, keyword string) (MonitoredHostList, 
 	if keyword == "" || !validMetricText(keyword, 128) {
 		return empty, MetricErrorInvalidQuery
 	}
-	rows, err := queryMetrics(ctx, m, func(ctx context.Context) ([]Host, error) {
-		return m.client.Host().Get(ctx, HostGetParams{
-			Output:      []string{"hostid", "name", "host"},
-			Search:      map[string]any{"name": keyword, "host": keyword},
+	rows, err := queryMetrics(ctx, m, func(ctx context.Context) ([]MonitoredHost, error) {
+		return getProjection(ctx, m.client, "host.get", HostGetParams{
+			Output:      Fields("hostid", "name", "host"),
+			Search:      Search{"name": Text(keyword), "host": Text(keyword)},
 			SearchByAny: true,
 			SortField:   []string{"name"},
 			Limit:       metricHostLimit + 1,
-		})
+		}, decodeMonitoredHost)
 	})
 	if err != nil {
 		return empty, err
 	}
-	items := make([]MonitoredHost, min(len(rows), metricHostLimit))
-	for i := range items {
-		host, ok := monitoredHost(rows[i])
-		if !ok {
+	n := min(len(rows), metricHostLimit)
+	items := rows[:n:n]
+	for _, host := range items {
+		if !validMonitoredHost(host) {
 			return empty, MetricErrorInvalidData
 		}
-		items[i] = host
 	}
 	return MonitoredHostList{Items: items, HasMore: len(rows) > metricHostLimit}, nil
 }
@@ -45,10 +45,10 @@ func (m Metrics) Hosts(ctx context.Context, keyword string) (MonitoredHostList, 
 // Items searches enabled bps/Bps items on one host, returning at most 200 matches.
 // With a keyword it combines two bounded searches, ordered by name then numeric ID.
 // A failed search discards both results.
-func (m Metrics) Items(ctx context.Context, hostID, keyword string) (MonitoredItemList, error) {
+func (m Metrics) Items(ctx context.Context, hostID HostID, keyword string) (MonitoredItemList, error) {
 	empty := MonitoredItemList{Items: []MonitoredItem{}}
 	keyword = strings.TrimSpace(keyword)
-	if !metricIdentifier.MatchString(hostID) || !validMetricText(keyword, 128) {
+	if !metricIdentifier.MatchString(string(hostID)) || !validMetricText(keyword, 128) {
 		return empty, MetricErrorInvalidQuery
 	}
 	if err := m.check(ctx); err != nil {
@@ -62,7 +62,7 @@ func (m Metrics) Items(ctx context.Context, hostID, keyword string) (MonitoredIt
 		ctx = m.client.bindCredentials(ctx)
 	}
 	items := []MonitoredItem{}
-	seen := make(map[string]struct{})
+	seen := make(map[ItemID]struct{})
 	for _, field := range fields {
 		rows, err := m.searchItems(ctx, hostID, field, keyword)
 		if err != nil {
@@ -70,8 +70,7 @@ func (m Metrics) Items(ctx context.Context, hostID, keyword string) (MonitoredIt
 		}
 		// A probe can be the first usable match after validation and
 		// deduplication. Only truncate the merged set of eligible items.
-		for _, row := range rows[:min(len(rows), metricItemLimit+1)] {
-			item := monitoredItem(row)
+		for _, item := range rows[:min(len(rows), metricItemLimit+1)] {
 			_, duplicate := seen[item.ID]
 			if duplicate || !item.IsRateFor(hostID) || !validMonitoredItem(item) {
 				continue
@@ -89,88 +88,98 @@ func (m Metrics) Items(ctx context.Context, hostID, keyword string) (MonitoredIt
 }
 
 // Host resolves exactly one visible host.
-func (m Metrics) Host(ctx context.Context, id string) (MonitoredHost, error) {
-	if !metricIdentifier.MatchString(id) {
+func (m Metrics) Host(ctx context.Context, id HostID) (MonitoredHost, error) {
+	if !metricIdentifier.MatchString(string(id)) {
 		return MonitoredHost{}, MetricErrorUnavailable
 	}
-	rows, err := m.hostsByID(ctx, []string{id})
+	rows, err := m.hostsByID(ctx, []HostID{id})
 	if err != nil {
 		return MonitoredHost{}, err
 	}
-	if len(rows) != 1 || rows[0].HostID != id {
+	if len(rows) != 1 || rows[0].ID != id || !validMonitoredHost(rows[0]) {
 		return MonitoredHost{}, MetricErrorUnavailable
 	}
-	host, ok := monitoredHost(rows[0])
-	if !ok {
-		return MonitoredHost{}, MetricErrorUnavailable
-	}
-	return host, nil
+	return rows[0], nil
 }
 
 // Item resolves exactly one visible item.
-func (m Metrics) Item(ctx context.Context, id string) (MonitoredItem, error) {
-	if !metricIdentifier.MatchString(id) {
+func (m Metrics) Item(ctx context.Context, id ItemID) (MonitoredItem, error) {
+	if !metricIdentifier.MatchString(string(id)) {
 		return MonitoredItem{}, MetricErrorUnavailable
 	}
-	rows, err := m.itemsByID(ctx, []string{id})
+	rows, err := m.itemsByID(ctx, []ItemID{id})
 	if err != nil {
 		return MonitoredItem{}, err
 	}
-	if len(rows) != 1 || rows[0].ItemID != id {
+	if len(rows) != 1 || rows[0].ID != id || !validMonitoredItem(rows[0]) {
 		return MonitoredItem{}, MetricErrorUnavailable
 	}
-	item := monitoredItem(rows[0])
-	if !validMonitoredItem(item) {
-		return MonitoredItem{}, MetricErrorUnavailable
-	}
-	return item, nil
+	return rows[0], nil
 }
 
-func (m Metrics) searchItems(ctx context.Context, hostID, field, keyword string) ([]Item, error) {
+func (m Metrics) searchItems(ctx context.Context, hostID HostID, field, keyword string) ([]MonitoredItem, error) {
 	params := ItemGetParams{
 		Output:    metricItemOutput(),
-		HostIDs:   []string{hostID},
-		Filter:    map[string]any{"value_type": []string{"0", "3"}, "status": "0", "units": []string{"bps", "Bps"}},
+		HostIDs:   []HostID{hostID},
+		Filter:    Filter{"value_type": Values("0", "3"), "status": Scalar("0"), "units": Values(RateUnitBitsPerSecond, RateUnitBytesPerSecond)},
 		SortField: []string{"name", "itemid"},
 		Limit:     metricItemLimit + 1,
 	}
 	if field != "" {
-		params.Search = map[string]any{field: keyword}
+		params.Search = Search{field: Text(keyword)}
 	}
-	return queryMetrics(ctx, m, func(ctx context.Context) ([]Item, error) {
-		return m.client.Item().Get(ctx, params)
+	return queryMetrics(ctx, m, func(ctx context.Context) ([]MonitoredItem, error) {
+		return getProjection(ctx, m.client, "item.get", params, decodeMonitoredItem)
 	})
 }
 
-func (m Metrics) hostsByID(ctx context.Context, ids []string) ([]Host, error) {
-	return queryMetrics(ctx, m, func(ctx context.Context) ([]Host, error) {
-		return m.client.Host().Get(ctx, HostGetParams{
-			Output: []string{"hostid", "name", "host"}, HostIDs: ids, Limit: len(ids) + 1,
-		})
+func (m Metrics) hostsByID(ctx context.Context, ids []HostID) ([]MonitoredHost, error) {
+	return queryMetrics(ctx, m, func(ctx context.Context) ([]MonitoredHost, error) {
+		return getProjection(ctx, m.client, "host.get", HostGetParams{
+			Output: Fields("hostid", "name", "host"), HostIDs: ids, Limit: len(ids) + 1,
+		}, decodeMonitoredHost)
 	})
 }
 
-func (m Metrics) itemsByID(ctx context.Context, ids []string) ([]Item, error) {
-	return queryMetrics(ctx, m, func(ctx context.Context) ([]Item, error) {
-		return m.client.Item().Get(ctx, ItemGetParams{
+func (m Metrics) itemsByID(ctx context.Context, ids []ItemID) ([]MonitoredItem, error) {
+	return queryMetrics(ctx, m, func(ctx context.Context) ([]MonitoredItem, error) {
+		return getProjection(ctx, m.client, "item.get", ItemGetParams{
 			Output: metricItemOutput(), ItemIDs: ids, Limit: len(ids) + 1,
-		})
+		}, decodeMonitoredItem)
 	})
 }
 
-func monitoredHost(row Host) (MonitoredHost, bool) {
-	if !metricIdentifier.MatchString(row.HostID) || !validMetricText(row.Name, 512) || !validMetricText(row.Host, 512) {
-		return MonitoredHost{}, false
+func decodeMonitoredHost(raw []byte, row *MonitoredHost) error {
+	return decodeProtocolObject(raw, map[string]any{
+		"hostid": &row.ID, "name": &row.Name, "host": &row.Host,
+	})
+}
+
+func decodeMonitoredItem(raw []byte, row *MonitoredItem) error {
+	var lastClock string
+	if err := decodeProtocolObject(raw, map[string]any{
+		"itemid": &row.ID, "hostid": &row.HostID, "name": &row.Name, "key_": &row.Key,
+		"units": &row.Units, "value_type": &row.ValueType, "status": &row.Status,
+		"state": &row.State, "lastvalue": &row.LastValue, "lastclock": &lastClock,
+	}); err != nil {
+		return err
 	}
-	return MonitoredHost{ID: row.HostID, Name: row.Name, Host: row.Host}, true
+	if clock, err := strconv.ParseInt(lastClock, 10, 64); err == nil && clock > 0 {
+		row.LastClock = clock
+	}
+	return nil
+}
+
+func validMonitoredHost(row MonitoredHost) bool {
+	return metricIdentifier.MatchString(string(row.ID)) && validMetricText(row.Name, 512) && validMetricText(row.Host, 512)
 }
 
 func validMonitoredItem(item MonitoredItem) bool {
-	return metricIdentifier.MatchString(item.ID) && metricIdentifier.MatchString(item.HostID) &&
+	return metricIdentifier.MatchString(string(item.ID)) && metricIdentifier.MatchString(string(item.HostID)) &&
 		validMetricText(item.Name, 512) && validMetricText(item.Key, 2048)
 }
 
 func compareMonitoredItems(a, b MonitoredItem) int {
 	// Canonical positive decimal IDs sort by length, then lexicographically.
-	return cmp.Or(strings.Compare(a.Name, b.Name), cmp.Compare(len(a.ID), len(b.ID)), strings.Compare(a.ID, b.ID))
+	return cmp.Or(strings.Compare(a.Name, b.Name), cmp.Compare(len(a.ID), len(b.ID)), cmp.Compare(a.ID, b.ID))
 }

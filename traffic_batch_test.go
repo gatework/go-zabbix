@@ -20,6 +20,10 @@ type metricRPC struct {
 	ID     int64
 	Method string
 	Params struct {
+		GroupIDs    []zabbix.HostGroupID
+		EventIDs    []zabbix.EventID
+		TriggerIDs  []zabbix.TriggerID
+		SelectItems []string
 		HostIDs     []string
 		ItemIDs     []string
 		Search      map[string]string
@@ -64,7 +68,7 @@ func newMetricClient(t *testing.T, respond metricTransport) *zabbix.Client {
 
 func rateItem(hostID, itemID string) zabbix.Item {
 	return zabbix.Item{
-		HostID: hostID, ItemID: itemID, Name: "rate", Key: "net.if.in", Units: "Bps",
+		HostID: zabbix.HostID(hostID), ItemID: zabbix.ItemID(itemID), Name: "rate", Key: "net.if.in", Units: "Bps",
 		ValueType: "3", Status: "0", State: "0", LastClock: "3600", LastValue: "2",
 	}
 }
@@ -97,10 +101,10 @@ func TestMetrics_TrafficBatch(t *testing.T) {
 			}
 			id := rpc.Params.ItemIDs[0]
 			if rpc.Method == "trend.get" && rpc.Params.Limit == 201 {
-				return []zabbix.Trend{{ItemID: id, Clock: "3600", Num: "3", ValueAvg: "1", ValueMax: id}}
+				return []zabbix.Trend{{ItemID: zabbix.ItemID(id), Clock: "3600", Num: "3", ValueAvg: "1", ValueMax: id}}
 			}
 			if rpc.Method == "history.get" && rpc.Params.Limit == 12001 {
-				return []zabbix.HistoryValue{{ItemID: id, Clock: "3600", Value: id}}
+				return []zabbix.HistoryValue{{ItemID: zabbix.ItemID(id), Clock: "3600", Value: id}}
 			}
 		}
 		return errors.New("unexpected RPC")
@@ -118,7 +122,7 @@ func TestMetrics_TrafficBatch(t *testing.T) {
 	}
 	for i, result := range results {
 		series := result.Series
-		peak, _ := strconv.Atoi(queries[i].ItemID)
+		peak, _ := strconv.Atoi(string(queries[i].ItemID))
 		if result.Err != nil || series.Item.ID != queries[i].ItemID || series.Host.ID != queries[i].HostID ||
 			series.SampleCount != 1 || series.Partial || series.PeakBPS == nil || *series.PeakBPS != float64(peak)*8 ||
 			series.CurrentBPS == nil || *series.CurrentBPS != 16 || series.LastSampleAt == nil ||
@@ -170,7 +174,7 @@ func TestMetrics_TrafficBatchIsolatesFailures(t *testing.T) {
 	})
 	var queries []zabbix.TrafficQuery
 	for _, id := range []string{"10", "11", "12", "13", "14", "15", "16", "invalid"} {
-		queries = append(queries, zabbix.TrafficQuery{HostID: "1", ItemID: id, From: 3600, Till: 3650})
+		queries = append(queries, zabbix.TrafficQuery{HostID: "1", ItemID: zabbix.ItemID(id), From: 3600, Till: 3650})
 	}
 	queries = append(queries,
 		zabbix.TrafficQuery{HostID: "2", ItemID: "99", Till: 3650},
@@ -223,33 +227,56 @@ func TestMetrics_TrafficBatchLimits(t *testing.T) {
 
 func TestMetrics_TrafficBatchCancelsWorkers(t *testing.T) {
 	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		want error
+	}{
+		{"caller cancellation", context.Canceled},
+		{"credential change", zabbix.AuthenticationErrorStateChanged},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			testTrafficBatchCancellation(t, tc.want)
+		})
+	}
+}
+
+func testTrafficBatchCancellation(t *testing.T, want error) {
+	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		var queries []zabbix.TrafficQuery
 		var items []zabbix.Item
 		for i := range 64 {
 			id := strconv.Itoa(i + 1)
-			queries = append(queries, zabbix.TrafficQuery{HostID: "1", ItemID: id, Till: 3600})
+			queries = append(queries, zabbix.TrafficQuery{HostID: "1", ItemID: zabbix.ItemID(id), Till: 3600})
 			items = append(items, rateItem("1", id))
 		}
 		var active, samples atomic.Int32
-		m := newMetricClient(t, func(ctx context.Context, rpc metricRPC) any {
+		firstResponse := make(chan struct{})
+		client := newMetricClient(t, func(ctx context.Context, rpc metricRPC) any {
 			switch rpc.Method {
 			case "host.get":
 				return []zabbix.Host{{HostID: "1"}}
 			case "item.get":
 				return items
 			}
-			samples.Add(1)
+			n := samples.Add(1)
 			active.Add(1)
 			defer active.Add(-1)
+			if n == 1 && errors.Is(want, zabbix.AuthenticationErrorStateChanged) {
+				// Only this worker gets a response. It must cancel its
+				// siblings once it detects the changed generation.
+				<-firstResponse
+				return []zabbix.HistoryValue{}
+			}
 			<-ctx.Done()
 			return ctx.Err()
-		}).Metrics()
+		})
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		done := make(chan error, 1)
 		go func() {
-			results, err := m.TrafficBatch(ctx, queries)
+			results, err := client.Metrics().TrafficBatch(ctx, queries)
 			if results != nil || active.Load() != 0 {
 				t.Error("batch returned partial results or left workers running")
 			}
@@ -259,8 +286,13 @@ func TestMetrics_TrafficBatchCancelsWorkers(t *testing.T) {
 		if active.Load() != 4 {
 			t.Errorf("concurrent sample calls = %d, want 4", active.Load())
 		}
-		cancel()
-		if err := <-done; !errors.Is(err, context.Canceled) || samples.Load() != 4 {
+		if errors.Is(want, zabbix.AuthenticationErrorStateChanged) {
+			client.ClearCredentials()
+			close(firstResponse)
+		} else {
+			cancel()
+		}
+		if err := <-done; !errors.Is(err, want) || samples.Load() != 4 {
 			t.Fatalf("batch termination = %v, samples = %d", err, samples.Load())
 		}
 	})

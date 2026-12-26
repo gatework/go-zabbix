@@ -48,8 +48,8 @@ type APMMetric struct {
 
 // APMExemplar describes the APMExemplar object.
 type APMExemplar struct {
-	TraceID            string        `json:"traceid,omitempty"`
-	SpanID             string        `json:"spanid,omitempty"`
+	TraceID            TraceID       `json:"traceid,omitempty"`
+	SpanID             SpanID        `json:"spanid,omitempty"`
 	Value              json.Number   `json:"value,omitempty"`
 	TimeUnix           json.Number   `json:"time_unix,omitempty"`
 	FilteredAttributes APMAttributes `json:"filtered_attributes,omitzero"`
@@ -68,14 +68,14 @@ type APMMetricGetParams struct {
 	ScopeAttributesEvalType    *int                 `json:"scope_attributes_evaltype,omitempty"`
 	Attributes                 []APMAttributeFilter `json:"attributes,omitzero"`
 	AttributesEvalType         *int                 `json:"attributes_evaltype,omitempty"`
-	Filter                     map[string]any       `json:"filter,omitzero"`
-	Search                     map[string]any       `json:"search,omitzero"`
+	Filter                     Filter               `json:"filter,omitzero"`
+	Search                     Search               `json:"search,omitzero"`
 	SearchByAny                *bool                `json:"searchByAny,omitempty"`
 	ExcludeSearch              *bool                `json:"excludeSearch,omitempty"`
 	SortField                  []string             `json:"sortfield,omitzero"`
 	Offset                     *int                 `json:"offset,omitempty"`
 	Limit                      int                  `json:"limit,omitempty"`
-	Output                     any                  `json:"output,omitempty"`
+	Output                     Selection            `json:"output,omitzero"`
 	SearchWildcardsEnabled     *bool                `json:"searchWildcardsEnabled,omitempty"`
 	SortOrder                  []string             `json:"sortorder,omitzero"`
 	StartSearch                *bool                `json:"startSearch,omitempty"`
@@ -84,27 +84,6 @@ type APMMetricGetParams struct {
 // Get queries apmmetric.get.
 func (s APMMetricAPI) Get(ctx context.Context, params APMMetricGetParams) ([]APMMetric, error) {
 	return getList[APMMetric](ctx, s.client, "apmmetric.get", params)
-}
-
-// APMMetricCountParams selects records for apmmetric.get.
-type APMMetricCountParams struct {
-	TimeFrom                   *int64               `json:"time_from,omitempty"`
-	TimeTill                   *int64               `json:"time_till,omitempty"`
-	Types                      []int                `json:"types,omitzero"`
-	WithFlagsOn                *int                 `json:"with_flags_on,omitempty"`
-	WithFlagsOff               *int                 `json:"with_flags_off,omitempty"`
-	ResourceAttributes         []APMAttributeFilter `json:"resource_attributes,omitzero"`
-	ResourceAttributesEvalType *int                 `json:"resource_attributes_evaltype,omitempty"`
-	ScopeAttributes            []APMAttributeFilter `json:"scope_attributes,omitzero"`
-	ScopeAttributesEvalType    *int                 `json:"scope_attributes_evaltype,omitempty"`
-	Attributes                 []APMAttributeFilter `json:"attributes,omitzero"`
-	AttributesEvalType         *int                 `json:"attributes_evaltype,omitempty"`
-	Filter                     map[string]any       `json:"filter,omitzero"`
-	Search                     map[string]any       `json:"search,omitzero"`
-	SearchByAny                *bool                `json:"searchByAny,omitempty"`
-	ExcludeSearch              *bool                `json:"excludeSearch,omitempty"`
-	SearchWildcardsEnabled     *bool                `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch                *bool                `json:"startSearch,omitempty"`
 }
 
 // Count queries apmmetric.get.

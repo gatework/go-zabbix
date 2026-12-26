@@ -19,7 +19,7 @@ func ExampleClient() {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	hosts, err := client.Host().Get(ctx, zabbix.HostGetParams{
-		Output: []string{"hostid", "name"}, Limit: 10, SelectInterfaces: "count",
+		Output: zabbix.Fields("hostid", "name"), Limit: 10, SelectInterfaces: zabbix.Count(),
 	})
 	if err != nil {
 		panic(err)
@@ -100,13 +100,13 @@ func ExampleItemAPI_Create() {
 	defer client.CloseIdleConnections()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	url, interval, path, handler := "https://example.com/metrics", "1m", "$.value", 0
+	url, interval, path := "https://example.com/metrics", "1m", "$.value"
 	ids, err := client.Item().Create(ctx, zabbix.ItemCreateParams{
 		HostID: "10084", Name: "HTTP value", Key: "http.value", Type: 19, ValueType: zabbix.ItemValueTypeFloat,
 		URL: &url, Delay: &interval,
 		Headers: []zabbix.ItemHTTPFieldInput{{Name: "Accept", Value: "application/json"}},
 		Preprocessing: []zabbix.ItemPreprocessingInput{{
-			Type: 12, Params: &path, ErrorHandler: &handler,
+			Type: zabbix.PreprocessingTypeJSONPath, Params: &path, OnFailure: zabbix.PreprocessingServerError(),
 		}},
 	})
 	if err != nil {
@@ -143,8 +143,8 @@ func ExampleHostInterfaceAPI_ReplaceVerified() {
 	defer cancel()
 	// The reviewed inventory contains exactly one existing interface.
 	receipt, err := client.HostInterface().ReplaceVerified(ctx, zabbix.HostInterfaceReplaceParams{
-		HostID: "10084", Interfaces: []zabbix.HostInterfaceUpdateInput{{InterfaceID: new("41"), Port: new("10051")}},
-	}, []string{"41"})
+		HostID: "10084", Interfaces: []zabbix.HostInterfaceUpdateInput{{InterfaceID: new(zabbix.HostInterfaceID("41")), Port: new("10051")}},
+	}, []zabbix.HostInterfaceID{"41"})
 	if err != nil {
 		if failure, ok := errors.AsType[*zabbix.InterfaceReplaceError](err); ok && failure.Stage == zabbix.InterfaceReplaceStageReadback {
 			fmt.Println("Reconcile acknowledged IDs", receipt.HostReceipt.IDs(), receipt.InterfaceReceipt.IDs())

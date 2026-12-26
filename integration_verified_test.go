@@ -21,7 +21,7 @@ func TestIntegrationReplaceVerified(t *testing.T) {
 	initial := HostInterfaceReplaceParams{
 		HostID: hostID, Interfaces: []HostInterfaceUpdateInput{agent("127.0.0.1", 1), agent("127.0.0.2", 0)},
 	}
-	created, err := api.ReplaceVerified(ctx, initial, []string{})
+	created, err := api.ReplaceVerified(ctx, initial, []HostInterfaceID{})
 	integrationCheck(t, err)
 	if c.Version() == Version80 {
 		if created.HostReceipt.Len() != 1 || created.InterfaceReceipt.IDs() != nil {
@@ -57,7 +57,7 @@ func TestIntegrationReplaceVerified(t *testing.T) {
 		t.Fatal("unexpected retained or added interface identity")
 	}
 	query := HostInterfaceGetParams{
-		HostIDs: []string{hostID}, Output: []string{"hostid", "interfaceid", "main", "ip", "port"},
+		HostIDs: []HostID{hostID}, Output: Fields("hostid", "interfaceid", "main", "ip", "port"),
 	}
 	rows, err := api.GetMap(ctx, query)
 	integrationCheck(t, err)
@@ -80,11 +80,11 @@ func TestIntegrationVerifiedSNMP(t *testing.T) {
 	c, ctx := loginClient(t)
 	hostID, _, _ := integrationHost(t, c, ctx)
 	api := c.HostInterface()
-	d := &SNMPInterfaceUpdateInput{Version: new(SNMPVersion2c), Community: new("fixture-only")}
+	d := SNMPv2c("fixture-only").Update()
 	p := HostInterfaceReplaceParams{HostID: hostID, Interfaces: []HostInterfaceUpdateInput{{
 		Main: new(1), Type: new(InterfaceTypeSNMP), UseIP: new(1), IP: new("192.0.2.48"), DNS: new(""), Port: new("161"), Details: d,
 	}}}
-	created, err := api.ReplaceVerified(ctx, p, []string{})
+	created, err := api.ReplaceVerified(ctx, p, []HostInterfaceID{})
 	integrationCheck(t, err)
 	if !slices.Equal(created.UnverifiedFields(), []string{"community"}) || len(created.ObservedIDs()) != 1 {
 		t.Fatal("unexpected SNMP receipt")
@@ -95,12 +95,12 @@ func TestIntegrationVerifiedSNMP(t *testing.T) {
 		change.Retries = new("3")
 	}
 	p.Interfaces = []HostInterfaceUpdateInput{{InterfaceID: &id, Details: change}}
-	updated, err := api.ReplaceVerified(ctx, p, []string{id})
+	updated, err := api.ReplaceVerified(ctx, p, []HostInterfaceID{id})
 	integrationCheck(t, err)
-	if len(updated.UnverifiedFields()) != 0 || !slices.Equal(updated.ObservedIDs(), []string{id}) {
+	if len(updated.UnverifiedFields()) != 0 || !slices.Equal(updated.ObservedIDs(), []HostInterfaceID{id}) {
 		t.Fatal("SNMP update changed identity")
 	}
-	rows, err := api.GetMap(ctx, HostInterfaceGetParams{HostIDs: []string{hostID}, Output: []string{"interfaceid", "details"}})
+	rows, err := api.GetMap(ctx, HostInterfaceGetParams{HostIDs: []HostID{hostID}, Output: Fields("interfaceid", "details")})
 	integrationCheck(t, err)
 	got := rows[id].Details
 	if got == nil || got.Version != "2" || got.Bulk != "0" || got.MaxRepetitions != "11" || (c.Version() == Version80 && got.Retries != "3") {
@@ -114,15 +114,14 @@ func TestIntegrationVerifiedSNMP(t *testing.T) {
 			Main: new(0), Type: new(InterfaceTypeSNMP), UseIP: new(1), IP: &ip, DNS: new(""), Port: new("161"), Details: details,
 		}
 	}
+	v3 := SNMPv3("fixture", SNMPAuthPriv(SNMPAuthProtocolSHA256, "fixture-auth", SNMPPrivProtocolAES128, "fixture-priv"))
+	v3.ContextName = new("test")
 	p.Interfaces = []HostInterfaceUpdateInput{
 		{InterfaceID: &id},
-		newSNMP("192.0.2.49", &SNMPInterfaceUpdateInput{Version: new(SNMPVersion1), Community: new("fixture-only")}),
-		newSNMP("192.0.2.50", &SNMPInterfaceUpdateInput{
-			Version: new(SNMPVersion3), SecurityLevel: new(2), SecurityName: new("fixture"), ContextName: new("test"),
-			AuthProtocol: new(3), PrivProtocol: new(1), AuthPassphrase: new("fixture-auth"), PrivPassphrase: new("fixture-priv"),
-		}),
+		newSNMP("192.0.2.49", SNMPv1("fixture-only").Update()),
+		newSNMP("192.0.2.50", v3.Update()),
 	}
-	mixed, err := api.ReplaceVerified(ctx, p, []string{id})
+	mixed, err := api.ReplaceVerified(ctx, p, []HostInterfaceID{id})
 	integrationCheck(t, err)
 	if len(mixed.ObservedIDs()) != 3 || !slices.Equal(mixed.UnverifiedFields(), []string{"authpassphrase", "community", "privpassphrase"}) {
 		t.Fatal("unexpected mixed SNMP receipt")
@@ -132,12 +131,12 @@ func TestIntegrationVerifiedSNMP(t *testing.T) {
 func TestIntegrationEmptySingletonFields(t *testing.T) {
 	c, ctx := loginClient(t)
 	fields := []string{}
-	_, err := c.Settings().GetFields(ctx, fields)
+	_, err := c.Settings().GetFields(ctx, Fields(fields...))
 	integrationCheck(t, err)
-	_, err = c.Autoregistration().GetFields(ctx, fields)
+	_, err = c.Autoregistration().GetFields(ctx, Fields(fields...))
 	integrationCheck(t, err)
-	_, err = c.Authentication().GetFields(ctx, fields)
+	_, err = c.Authentication().GetFields(ctx, Fields(fields...))
 	integrationCheck(t, err)
-	_, err = c.Housekeeping().GetFields(ctx, fields)
+	_, err = c.Housekeeping().GetFields(ctx, Fields(fields...))
 	integrationCheck(t, err)
 }

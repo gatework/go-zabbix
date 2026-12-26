@@ -66,9 +66,9 @@ func TestIntegrationReadNamespaces(t *testing.T) {
 
 	t.Run("user.get self", func(t *testing.T) {
 		users, err := c.User().Get(ctx, UserGetParams{
-			Output:       []string{"userid", "username", "name"},
-			SelectMedias: "extend",
-			SelectRole:   "extend",
+			Output:       Fields("userid", "username", "name"),
+			SelectMedias: Extend(),
+			SelectRole:   Extend(),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -78,7 +78,7 @@ func TestIntegrationReadNamespaces(t *testing.T) {
 
 	t.Run("hostgroup.get", func(t *testing.T) {
 		groups, err := c.HostGroup().Get(ctx, HostGroupGetParams{
-			Output: "extend", Limit: 5,
+			Output: Extend(), Limit: 5,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -88,12 +88,12 @@ func TestIntegrationReadNamespaces(t *testing.T) {
 
 	t.Run("host.get with selects", func(t *testing.T) {
 		hosts, err := c.Host().Get(ctx, HostGetParams{
-			Output: []string{"hostid", "host", "name", "status", "monitored_by"}, Limit: 5,
-			SelectInterfaces:      "extend",
-			SelectHostGroups:      "extend",
-			SelectParentTemplates: "extend",
-			SelectTags:            "extend",
-			SelectMacros:          "extend",
+			Output: Fields("hostid", "host", "name", "status", "monitored_by"), Limit: 5,
+			SelectInterfaces:      Extend(),
+			SelectHostGroups:      Extend(),
+			SelectParentTemplates: Extend(),
+			SelectTags:            Extend(),
+			SelectMacros:          Extend(),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -110,8 +110,8 @@ func TestIntegrationReadNamespaces(t *testing.T) {
 
 	t.Run("template.get", func(t *testing.T) {
 		tpls, err := c.Template().Get(ctx, TemplateGetParams{
-			Output: []string{"templateid", "host", "name"}, Limit: 5,
-			SelectTemplateGroups: "extend",
+			Output: Fields("templateid", "host", "name"), Limit: 5,
+			SelectTemplateGroups: Extend(),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -121,8 +121,8 @@ func TestIntegrationReadNamespaces(t *testing.T) {
 
 	t.Run("item.get", func(t *testing.T) {
 		items, err := c.Item().Get(ctx, ItemGetParams{
-			Output: []string{"itemid", "name", "key_", "value_type", "lastvalue"}, Limit: 5,
-			SelectTags: "extend",
+			Output: Fields("itemid", "name", "key_", "value_type", "lastvalue"), Limit: 5,
+			SelectTags: Extend(),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -132,9 +132,9 @@ func TestIntegrationReadNamespaces(t *testing.T) {
 
 	t.Run("trigger.get", func(t *testing.T) {
 		triggers, err := c.Trigger().Get(ctx, TriggerGetParams{
-			Output: []string{"triggerid", "description", "priority", "status"}, Limit: 5,
-			SelectHosts: "extend",
-			SelectTags:  "extend",
+			Output: Fields("triggerid", "description", "priority", "status"), Limit: 5,
+			SelectHosts: Extend(),
+			SelectTags:  Extend(),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -144,8 +144,8 @@ func TestIntegrationReadNamespaces(t *testing.T) {
 
 	t.Run("problem.get", func(t *testing.T) {
 		problems, err := c.Problem().Get(ctx, ProblemGetParams{
-			Output: "extend", Limit: 5,
-			SelectTags: "extend",
+			Output: Extend(), Limit: 5,
+			SelectTags: Extend(),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -155,8 +155,8 @@ func TestIntegrationReadNamespaces(t *testing.T) {
 
 	t.Run("event.get", func(t *testing.T) {
 		events, err := c.Event().Get(ctx, EventGetParams{
-			Output: "extend", Limit: 5, SortField: []string{"clock"}, SortOrder: []string{"DESC"},
-			SelectTags: "extend",
+			Output: Extend(), Limit: 5, SortField: []string{"clock"}, SortOrder: []string{"DESC"},
+			SelectTags: Extend(),
 			TimeFrom:   integrationValue(time.Now().Add(-365 * 24 * time.Hour).Unix()),
 		})
 		if err != nil {
@@ -195,8 +195,8 @@ func TestIntegrationHostGroupCRUD(t *testing.T) {
 	})
 
 	got, err := c.HostGroup().Get(ctx, HostGroupGetParams{
-		Output:   "extend",
-		GroupIDs: []string{groupID},
+		Output:   Extend(),
+		GroupIDs: []HostGroupID{groupID},
 	})
 	if err != nil {
 		t.Fatalf("get: %v", err)

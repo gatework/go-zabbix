@@ -3,7 +3,6 @@ package zabbix
 import (
 	"context"
 	"regexp"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -43,7 +42,7 @@ func validMetricWindow(from, till int64) bool {
 
 // MonitoredHost is a validated device identity used for monitoring.
 type MonitoredHost struct {
-	ID   string `json:"id"`
+	ID   HostID `json:"id"`
 	Name string `json:"name"`
 	Host string `json:"host"`
 }
@@ -54,24 +53,36 @@ type MonitoredHostList struct {
 	HasMore bool            `json:"hasMore"`
 }
 
+// RateUnit is the case-sensitive Zabbix unit of a numeric rate.
+type RateUnit string
+
+// A byte per second contributes eight bits per second.
+const (
+	RateUnitBitsPerSecond  RateUnit = "bps"
+	RateUnitBytesPerSecond RateUnit = "Bps"
+)
+
+// Valid reports whether the SDK can normalize this unit to bits per second.
+func (u RateUnit) Valid() bool { return u == RateUnitBitsPerSecond || u == RateUnitBytesPerSecond }
+
 // MonitoredItem is a numeric-rate candidate with its latest observation.
 type MonitoredItem struct {
-	ID        string `json:"id"`
-	HostID    string `json:"hostId"`
-	Name      string `json:"name"`
-	Key       string `json:"key"`
-	Units     string `json:"units"`
-	ValueType string `json:"-"`
-	Status    string `json:"-"`
-	State     string `json:"-"`
-	LastValue string `json:"-"`
-	LastClock int64  `json:"-"`
+	ID        ItemID   `json:"id"`
+	HostID    HostID   `json:"hostId"`
+	Name      string   `json:"name"`
+	Key       string   `json:"key"`
+	Units     RateUnit `json:"units"`
+	ValueType string   `json:"-"`
+	Status    string   `json:"-"`
+	State     string   `json:"-"`
+	LastValue string   `json:"-"`
+	LastClock int64    `json:"-"`
 }
 
 // IsRateFor reports whether the enabled numeric item measures a rate on hostID.
 // Unsupported state is checked separately when fetching traffic.
-func (i MonitoredItem) IsRateFor(hostID string) bool {
-	return i.HostID == hostID && (i.ValueType == "0" || i.ValueType == "3") && i.Status == "0" && (i.Units == "bps" || i.Units == "Bps")
+func (i MonitoredItem) IsRateFor(hostID HostID) bool {
+	return i.HostID == hostID && (i.ValueType == "0" || i.ValueType == "3") && i.Status == "0" && i.Units.Valid()
 }
 
 // MonitoredItemList is a bounded rate-item search result.
@@ -94,23 +105,12 @@ type MetricTrend struct {
 	Count int64  `json:"count"`
 }
 
-func monitoredItem(r Item) MonitoredItem {
-	clock, err := strconv.ParseInt(r.LastClock, 10, 64)
-	if err != nil || clock < 0 {
-		clock = 0
-	}
-	return MonitoredItem{
-		ID: r.ItemID, HostID: r.HostID, Name: r.Name, Key: r.Key, Units: r.Units,
-		ValueType: r.ValueType, Status: r.Status, State: r.State, LastValue: r.LastValue, LastClock: clock,
-	}
-}
-
 var metricIdentifier = regexp.MustCompile(`^[1-9][0-9]{0,31}$`)
 
 func validMetricText(value string, maxLength int) bool {
 	return utf8.ValidString(value) && utf8.RuneCountInString(value) <= maxLength && !strings.ContainsRune(value, 0)
 }
 
-func metricItemOutput() []string {
-	return []string{"itemid", "hostid", "name", "key_", "units", "value_type", "status", "state", "lastvalue", "lastclock"}
+func metricItemOutput() Selection {
+	return Fields("itemid", "hostid", "name", "key_", "units", "value_type", "status", "state", "lastvalue", "lastclock")
 }

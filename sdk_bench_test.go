@@ -7,7 +7,7 @@ import (
 )
 
 func BenchmarkHostQuery(b *testing.B) {
-	p := HostGetParams{HostIDs: []string{"1", "2", "3"}, Output: []string{"hostid", "name"}, SelectInterfaces: []string{"interfaceid", "type", "main"}, SelectItems: "count", Filter: map[string]any{"status": "0"}, Search: map[string]any{"name": "switch"}, Limit: 51}
+	p := HostGetParams{HostIDs: []HostID{"1", "2", "3"}, Output: Fields("hostid", "name"), SelectInterfaces: Fields("interfaceid", "type", "main"), SelectItems: Count(), Filter: Filter{"status": Scalar("0")}, Search: Search{"name": Text("switch")}, Limit: 51}
 	b.ReportAllocs()
 	for b.Loop() {
 		args, err := queryArguments("host.get", p)
@@ -23,7 +23,7 @@ func BenchmarkHostQuery(b *testing.B) {
 func BenchmarkHostList(b *testing.B) {
 	objects := make([]Host, 50)
 	for i := range objects {
-		objects[i] = Host{HostID: strconv.Itoa(i + 1), Name: "edge-switch", Interfaces: Relation[HostInterface]{Items: []HostInterface{{InterfaceID: "1", IP: "192.0.2.1"}, {InterfaceID: "2", IP: "192.0.2.2"}}}, Items: Relation[Item]{Count: new(uint64(42))}}
+		objects[i] = Host{HostID: HostID(strconv.Itoa(i + 1)), Name: "edge-switch", Interfaces: Relation[HostInterface]{Items: []HostInterface{{InterfaceID: "1", IP: "192.0.2.1"}, {InterfaceID: "2", IP: "192.0.2.2"}}}, Items: Relation[Item]{Count: new(uint64(42))}}
 	}
 	raw, err := json.Marshal(objects)
 	if err != nil {

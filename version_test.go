@@ -90,24 +90,24 @@ func TestCompatibilityBeforeRPC(t *testing.T) {
 	check(err, ErrUnsupportedMethod, "")
 	_, err = c80.Host().MassUpdate(ctx, HostMassUpdateParams{Hosts: []HostRef{{HostID: "1"}}})
 	check(err, ErrUnsupportedMethod, "")
-	_, err = c74.Item().Get(ctx, ItemGetParams{SelectInheritedTags: []string{}})
+	_, err = c74.Item().Get(ctx, ItemGetParams{SelectInheritedTags: Fields()})
 	check(err, ErrUnsupportedParameter, "selectInheritedTags")
 	_, err = c74.Item().Get(ctx, ItemGetParams{InheritedTags: new(false)})
 	check(err, ErrUnsupportedParameter, "inheritedTags")
-	_, err = c74.Item().Get(ctx, ItemGetParams{Output: []string{"query"}})
+	_, err = c74.Item().Get(ctx, ItemGetParams{Output: Fields("query")})
 	check(err, ErrUnsupportedParameter, "output.query")
-	_, err = c74.Host().Get(ctx, HostGetParams{SelectItems: []string{"query"}})
+	_, err = c74.Host().Get(ctx, HostGetParams{SelectItems: Fields("query")})
 	check(err, ErrUnsupportedParameter, "selectItems.query")
-	_, err = c74.Item().Get(ctx, ItemGetParams{Filter: map[string]any{"value_type": []string{"3", "6"}}})
+	_, err = c74.Item().Get(ctx, ItemGetParams{Filter: Filter{"value_type": Values("3", "6")}})
 	check(err, ErrUnsupportedParameter, "filter.value_type")
-	_, err = c74.Item().Count(ctx, ItemCountParams{Filter: map[string]any{"type": ItemTypeTelemetryQuery}})
+	_, err = c74.Item().Count(ctx, ItemCountParams{Filter: Filter{"type": Scalar(ItemTypeTelemetryQuery)}})
 	check(err, ErrUnsupportedParameter, "filter.type")
 	_, err = c74.History().Get(ctx, HistoryGetParams{History: new(ItemValueTypeJSON)})
 	check(err, ErrUnsupportedParameter, "history")
 	_, err = c74.History().Get(ctx, HistoryGetParams{History: new(ItemValueTypeBinary), MaxValueSize: new(FullHistoryValue)})
 	check(err, ErrUnsupportedParameter, "maxValueSize")
 	_, err = c74.HostInterface().ReplaceHostInterfaces(ctx, HostInterfaceReplaceParams{
-		HostID: "1", Interfaces: []HostInterfaceUpdateInput{{InterfaceID: new("2"), Details: &SNMPInterfaceUpdateInput{Retries: new("3")}}},
+		HostID: "1", Interfaces: []HostInterfaceUpdateInput{{InterfaceID: new(HostInterfaceID("2")), Details: &SNMPInterfaceUpdateInput{Retries: new("3")}}},
 	})
 	check(err, ErrUnsupportedParameter, "details.retries")
 	_, err = c74.Configuration().ImportWithReport(ctx, ConfigurationImportParams{Format: "json", Source: "secret"})
@@ -175,7 +175,7 @@ func TestHistorySizeAndPartialPush(t *testing.T) {
 	}
 	_, err = c.History().Get(t.Context(), HistoryGetParams{History: new(ItemValueTypeFloat), MaxValueSize: new(FullHistoryValue)})
 	assertQueryError(t, err, "history.get", ErrorKindInvalidParams)
-	pushed, err := c.History().Push(t.Context(), HistoryPushParams{ItemID: "9007199254740993", Value: json.RawMessage("0")}, HistoryPushParams{Host: "router", Key: "in", Value: json.RawMessage("1")})
+	pushed, err := c.History().Push(t.Context(), HistoryPushParams{Target: ByItemID("9007199254740993"), Value: json.RawMessage("0")}, HistoryPushParams{Target: ByHostKey("router", "in"), Value: json.RawMessage("1")})
 	if err != nil || !slices.Equal(pushed, []HistoryPushResult{{ItemID: "9007199254740993"}, {Error: "unavailable"}}) {
 		t.Fatalf("partial result: %v", err)
 	}

@@ -76,7 +76,7 @@ func TestUserActionReceipts(t *testing.T) {
 				fn = c.User().ResetTOTP
 			}
 			got, err := fn(t.Context(), "1", "2")
-			if err != nil || !slices.Equal(got.IDs(), []string{"2", "1"}) {
+			if err != nil || !slices.Equal(got.IDs(), []UserID{"2", "1"}) {
 				t.Fatalf("action receipt: %v", err)
 			}
 		})
@@ -101,7 +101,7 @@ func TestAPMQueries(t *testing.T) {
 	c := versionedQueryFixture(t, Version80, "apmtrace.get", `{"time_from":0,"time_till":1,"output":["timestamp","resource_attributes","span_count"]}`,
 		`[{"timestamp":9007199254740993,"resource_attributes":[],"span_count":"4"}]`)
 	traces, err := c.APMTrace().Get(t.Context(), APMTraceGetParams{
-		TimeFrom: new(int64(0)), TimeTill: new(int64(1)), Output: []string{"timestamp", "resource_attributes", "span_count"},
+		TimeFrom: new(int64(0)), TimeTill: new(int64(1)), Output: Fields("timestamp", "resource_attributes", "span_count"),
 	})
 	if err != nil || len(traces) != 1 || traces[0].Timestamp.String() != "9007199254740993" || traces[0].ResourceAttributes == nil || traces[0].SpanCount.String() != "4" {
 		t.Fatalf("unexpected APM values: %v", err)

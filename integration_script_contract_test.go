@@ -25,11 +25,11 @@ func TestIntegrationScriptLookupContracts(t *testing.T) {
 		id, macro string
 		lookup    func(string, *string) (map[string][]Script, error)
 	}{
-		{"hosts", 2, hostID, "{HOST.ID}", func(scriptID string, value *string) (map[string][]Script, error) {
-			return c.Script().GetScriptsByHosts(ctx, []ScriptHostParams{{HostID: hostID, ScriptID: scriptID, ManualInput: value}})
+		{"hosts", 2, string(hostID), "{HOST.ID}", func(scriptID string, value *string) (map[string][]Script, error) {
+			return scriptResults(c.Script().GetScriptsByHosts(ctx, []ScriptHostParams{{HostID: hostID, ScriptID: ScriptID(scriptID), ManualInput: value}}))
 		}},
-		{"events", 4, eventID, "{EVENT.ID}", func(scriptID string, value *string) (map[string][]Script, error) {
-			return c.Script().GetScriptsByEvents(ctx, []ScriptEventParams{{EventID: eventID, ScriptID: scriptID, ManualInput: value}})
+		{"events", 4, string(eventID), "{EVENT.ID}", func(scriptID string, value *string) (map[string][]Script, error) {
+			return scriptResults(c.Script().GetScriptsByEvents(ctx, []ScriptEventParams{{EventID: eventID, ScriptID: ScriptID(scriptID), ManualInput: value}}))
 		}},
 	}
 	for _, tc := range cases {
@@ -46,7 +46,7 @@ func TestIntegrationScriptLookupContracts(t *testing.T) {
 			}
 			script := scripts[0]
 			wantURL := "https://example.invalid/lookup/" + tc.id + "?input=" + input
-			if script.ScriptID != scriptID || script.Name != name || script.Type != "6" || script.Scope != strconv.Itoa(tc.scope) {
+			if string(script.ScriptID) != scriptID || script.Name != name || script.Type != "6" || script.Scope != strconv.Itoa(tc.scope) {
 				t.Fatalf("script identity/scope = %+v", script)
 			}
 			if script.URL != wantURL || script.Confirmation != "input="+input || script.ManualInputPrompt != "Value for "+tc.id {
@@ -83,9 +83,9 @@ func TestIntegrationScriptLookupContracts(t *testing.T) {
 		if err != nil || result == nil || len(result) != 0 {
 			t.Fatalf("empty host lookup = %#v, %v", result, err)
 		}
-		result, err = c.Script().GetScriptsByEvents(ctx, nil)
-		if err != nil || result == nil || len(result) != 0 {
-			t.Fatalf("empty event lookup = %#v, %v", result, err)
+		events, err := c.Script().GetScriptsByEvents(ctx, nil)
+		if err != nil || events == nil || len(events) != 0 {
+			t.Fatalf("empty event lookup = %#v, %v", events, err)
 		}
 	})
 }
@@ -129,4 +129,15 @@ func createIntegrationURLScript(t *testing.T, c *Client, ctx context.Context, na
 		}
 	})
 	return id
+}
+
+func scriptResults[I ~string](result map[I][]Script, err error) (map[string][]Script, error) {
+	if err != nil {
+		return nil, err
+	}
+	rows := make(map[string][]Script, len(result))
+	for id, scripts := range result {
+		rows[string(id)] = scripts
+	}
+	return rows, nil
 }

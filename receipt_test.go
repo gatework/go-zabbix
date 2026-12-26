@@ -1,11 +1,7 @@
 package zabbix
 
 import (
-	"context"
 	"encoding/json"
-	"os"
-	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -22,7 +18,7 @@ func TestReceiptOwnership(t *testing.T) {
 	if got, ok := ids.SingleID(); !ok || got != "09007199254740993" || ids.Len() != 1 {
 		t.Fatalf("unexpected receipt: %v", ids)
 	}
-	for _, r := range []IDReceipt{{}, {ids: []string{}}, {ids: []string{"1", "2"}}} {
+	for _, r := range []IDReceipt[HostGroupID]{{}, {ids: []string{}}, {ids: []string{"1", "2"}}} {
 		if id, ok := r.SingleID(); ok || id != "" {
 			t.Error("non-single receipt yielded an ID")
 		}
@@ -50,63 +46,6 @@ func TestReceiptRejectsAmbiguousKey(t *testing.T) {
 	}
 }
 
-// Keep the versioned mutation matrix independent of the Go implementations.
-// Check every documented operation, including non-variadic object methods.
-func TestMutationMatrixSignatures(t *testing.T) {
-	t.Parallel()
-	data, err := os.ReadFile("docs/api-7.4-mutations.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	row := regexp.MustCompile("(?m)^\\| \\[`([a-z.]+)`[^|]+\\| \\[`(\\w+)\\.(\\w+)`[^|]+\\| `([^`]+)` \\| ([^|]+) \\|$")
-	seen := make(map[string]bool)
-	for _, parts := range row.FindAllStringSubmatch(string(data), -1) {
-		name := parts[1]
-		if seen[name] {
-			t.Fatalf("duplicate matrix entry %s", name)
-		}
-		seen[name] = true
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			namespace, ok := reflect.TypeFor[*Client]().MethodByName(parts[2])
-			if !ok || namespace.Type.NumIn() != 1 || namespace.Type.NumOut() != 1 || namespace.Type.Out(0).Name() != parts[2]+"API" {
-				t.Fatalf("invalid namespace %s", parts[2])
-			}
-			method, ok := namespace.Type.Out(0).MethodByName(parts[3])
-			if !ok || method.Type.NumIn() != 3 || method.Type.In(1) != reflect.TypeFor[context.Context]() {
-				t.Fatalf("invalid method %s", name)
-			}
-			typ := method.Type
-			input := typ.In(2).Name()
-			if typ.IsVariadic() {
-				input = "..." + typ.In(2).Elem().Name()
-			}
-			if input != parts[4] {
-				t.Fatalf("input %s, want %s", input, parts[4])
-			}
-			if typ.NumOut() == 0 || typ.Out(typ.NumOut()-1) != reflect.TypeFor[error]() {
-				t.Fatal("missing error return")
-			}
-			if name == "autoregistration.update" {
-				if typ.NumOut() != 1 {
-					t.Fatal("boolean success must only return error")
-				}
-				return
-			}
-			want := reflect.TypeFor[IDReceipt]()
-			if strings.Contains(parts[5], "field names") {
-				want = reflect.TypeFor[FieldReceipt]()
-			}
-			if typ.NumOut() != 2 || typ.Out(0) != want {
-				t.Fatalf("unexpected return signature: %v", typ)
-			}
-		})
-	}
-	if len(seen) != 132 {
-		t.Fatalf("matched %d matrix entries, want 132", len(seen))
-	}
-}
-
 func FuzzIDReceipt(f *testing.F) {
 	for _, input := range []string{`{"eventids":[9007199254740993,"0002"]}`, `{"eventids":[null]}`, `{"eventids":[1e2]}`, `{"eventids":["1"],"eventids":[]}`} {
 		f.Add(input)
@@ -120,7 +59,7 @@ func FuzzIDReceipt(f *testing.F) {
 		if err != nil || checkIDs(ids) != nil {
 			return
 		}
-		r := IDReceipt{ids}
+		r := IDReceipt[string]{ids}
 		got := r.IDs()
 		if !slices.Equal(got, ids) {
 			t.Fatal("ID order changed")

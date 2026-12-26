@@ -1,52 +1,5 @@
 package zabbix
 
-import (
-	"bytes"
-	"encoding/json"
-)
-
-// GraphItemInput contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphitem/object
-type GraphItemInput struct {
-	ItemID    string `json:"itemid"`
-	DrawType  *int   `json:"drawtype,omitempty"`
-	SortOrder *int   `json:"sortorder,omitempty"`
-	Color     string `json:"color"`
-	YAxisSide *int   `json:"yaxisside,omitempty"`
-	CalcFnc   *int   `json:"calc_fnc,omitempty"`
-	Type      *int   `json:"type,omitempty"`
-}
-
-func (p GraphItemInput) validate() error {
-	if err := requireWriteID(p.ItemID, "GraphItemInput.ItemID"); err != nil {
-		return err
-	}
-	if p.Color == "" {
-		return ValidationError("graphiteminput.color is required")
-	}
-	return nil
-}
-
-// GraphItemUpdateInput contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphitem/object
-type GraphItemUpdateInput struct {
-	GItemID   *string `json:"gitemid,omitempty"`
-	ItemID    *string `json:"itemid,omitempty"`
-	DrawType  *int    `json:"drawtype,omitempty"`
-	SortOrder *int    `json:"sortorder,omitempty"`
-	Color     *string `json:"color,omitempty"`
-	YAxisSide *int    `json:"yaxisside,omitempty"`
-	CalcFnc   *int    `json:"calc_fnc,omitempty"`
-	Type      *int    `json:"type,omitempty"`
-}
-
-func (p GraphItemUpdateInput) validate() error {
-	if p.GItemID == nil && (p.ItemID == nil || *p.ItemID == "" || p.Color == nil || *p.Color == "") {
-		return ValidationError("new graph items require itemid and color")
-	}
-	return nil
-}
-
 // DashboardPageInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardPageInput struct {
@@ -56,30 +9,29 @@ type DashboardPageInput struct {
 }
 
 func (p DashboardPageInput) validate() error {
-	for _, value := range p.Widgets {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateDisplayPeriod(p.DisplayPeriod, true); err != nil {
+		return err
 	}
-	return nil
+	return checkLinks(p.Widgets)
 }
 
 // DashboardPageUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardPageUpdateInput struct {
-	DashboardPageID *string                      `json:"dashboard_pageid,omitempty"`
+	DashboardPageID *DashboardPageID             `json:"dashboard_pageid,omitempty"`
 	Name            *string                      `json:"name,omitempty"`
 	DisplayPeriod   *int                         `json:"display_period,omitempty"`
 	Widgets         []DashboardWidgetUpdateInput `json:"widgets,omitzero"`
 }
 
 func (p DashboardPageUpdateInput) validate() error {
-	for _, value := range p.Widgets {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateDisplayPeriod(p.DisplayPeriod, true); err != nil {
+		return err
 	}
-	return nil
+	if err := validateOptionalRef(p.DashboardPageID, "dashboard_pageid"); err != nil {
+		return err
+	}
+	return checkLinks(p.Widgets)
 }
 
 // DashboardWidgetInput contains writable Zabbix fields.
@@ -99,18 +51,16 @@ func (p DashboardWidgetInput) validate() error {
 	if p.Type == "" {
 		return ValidationError("dashboardwidgetinput.type is required")
 	}
-	for _, value := range p.Fields {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateWidgetBounds(p.X, p.Y, p.Width, p.Height, p.ViewMode); err != nil {
+		return err
 	}
-	return nil
+	return checkLinks(p.Fields)
 }
 
 // DashboardWidgetUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardWidgetUpdateInput struct {
-	WidgetID *string            `json:"widgetid,omitempty"`
+	WidgetID *WidgetID          `json:"widgetid,omitempty"`
 	Type     *string            `json:"type,omitempty"`
 	Name     *string            `json:"name,omitempty"`
 	X        *int               `json:"x,omitempty"`
@@ -122,15 +72,16 @@ type DashboardWidgetUpdateInput struct {
 }
 
 func (p DashboardWidgetUpdateInput) validate() error {
-	for _, value := range p.Fields {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateWidgetBounds(p.X, p.Y, p.Width, p.Height, p.ViewMode); err != nil {
+		return err
 	}
-	if p.WidgetID == nil && (p.Type == nil || *p.Type == "") {
-		return ValidationError("new widgets require type")
+	if err := validateOptionalRef(p.WidgetID, "widgetid"); err != nil {
+		return err
 	}
-	return nil
+	if p.WidgetID == nil && p.Type == nil || p.Type != nil && *p.Type == "" {
+		return ValidationError("dashboard widget type is required")
+	}
+	return checkLinks(p.Fields)
 }
 
 // TemplateDashboardPageInput contains writable Zabbix fields.
@@ -142,30 +93,29 @@ type TemplateDashboardPageInput struct {
 }
 
 func (p TemplateDashboardPageInput) validate() error {
-	for _, value := range p.Widgets {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateDisplayPeriod(p.DisplayPeriod, true); err != nil {
+		return err
 	}
-	return nil
+	return checkLinks(p.Widgets)
 }
 
 // TemplateDashboardPageUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templatedashboard/object
 type TemplateDashboardPageUpdateInput struct {
-	DashboardPageID *string                              `json:"dashboard_pageid,omitempty"`
+	DashboardPageID *DashboardPageID                     `json:"dashboard_pageid,omitempty"`
 	Name            *string                              `json:"name,omitempty"`
 	DisplayPeriod   *int                                 `json:"display_period,omitempty"`
 	Widgets         []TemplateDashboardWidgetUpdateInput `json:"widgets,omitzero"`
 }
 
 func (p TemplateDashboardPageUpdateInput) validate() error {
-	for _, value := range p.Widgets {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateDisplayPeriod(p.DisplayPeriod, true); err != nil {
+		return err
 	}
-	return nil
+	if err := validateOptionalRef(p.DashboardPageID, "dashboard_pageid"); err != nil {
+		return err
+	}
+	return checkLinks(p.Widgets)
 }
 
 // TemplateDashboardWidgetInput contains writable Zabbix fields.
@@ -185,18 +135,16 @@ func (p TemplateDashboardWidgetInput) validate() error {
 	if p.Type == "" {
 		return ValidationError("templatedashboardwidgetinput.type is required")
 	}
-	for _, value := range p.Fields {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateWidgetBounds(p.X, p.Y, p.Width, p.Height, p.ViewMode); err != nil {
+		return err
 	}
-	return nil
+	return checkLinks(p.Fields)
 }
 
 // TemplateDashboardWidgetUpdateInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templatedashboard/object
 type TemplateDashboardWidgetUpdateInput struct {
-	WidgetID *string            `json:"widgetid,omitempty"`
+	WidgetID *WidgetID          `json:"widgetid,omitempty"`
 	Type     *string            `json:"type,omitempty"`
 	Name     *string            `json:"name,omitempty"`
 	X        *int               `json:"x,omitempty"`
@@ -208,68 +156,50 @@ type TemplateDashboardWidgetUpdateInput struct {
 }
 
 func (p TemplateDashboardWidgetUpdateInput) validate() error {
-	for _, value := range p.Fields {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateWidgetBounds(p.X, p.Y, p.Width, p.Height, p.ViewMode); err != nil {
+		return err
 	}
-	if p.WidgetID == nil && (p.Type == nil || *p.Type == "") {
-		return ValidationError("new widgets require type")
+	if err := validateOptionalRef(p.WidgetID, "widgetid"); err != nil {
+		return err
 	}
-	return nil
-}
-
-// WidgetFieldInput contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
-type WidgetFieldInput struct {
-	Type  int             `json:"type"`
-	Name  string          `json:"name"`
-	Value json.RawMessage `json:"value"`
-}
-
-func (p WidgetFieldInput) validate() error {
-	if p.Name == "" {
-		return ValidationError("widgetfieldinput.name is required")
+	if p.WidgetID == nil && p.Type == nil || p.Type != nil && *p.Type == "" {
+		return ValidationError("dashboard widget type is required")
 	}
-	v := bytes.TrimSpace(p.Value)
-	if len(v) == 0 || !json.Valid(v) || (v[0] != '"' && v[0] != '-' && (v[0] < '0' || v[0] > '9')) {
-		return ValidationError("widget field value must be a string or number")
-	}
-	return nil
+	return checkLinks(p.Fields)
 }
 
 // DashboardUserInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardUserInput struct {
-	UserID     string `json:"userid"`
-	Permission int    `json:"permission"`
+	UserID     UserID     `json:"userid"`
+	Permission Permission `json:"permission"`
 }
 
 func (p DashboardUserInput) validate() error {
 	if err := requireWriteID(p.UserID, "DashboardUserInput.UserID"); err != nil {
 		return err
 	}
-	return nil
+	return p.Permission.validateShare()
 }
 
 // DashboardUserGroupInput contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardUserGroupInput struct {
-	UsrGrpID   string `json:"usrgrpid"`
-	Permission int    `json:"permission"`
+	UsrGrpID   UserGroupID `json:"usrgrpid"`
+	Permission Permission  `json:"permission"`
 }
 
 func (p DashboardUserGroupInput) validate() error {
 	if err := requireWriteID(p.UsrGrpID, "DashboardUserGroupInput.UsrGrpID"); err != nil {
 		return err
 	}
-	return nil
+	return p.Permission.validateShare()
 }
 
 // TemplateDashboardCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templatedashboard/object
 type TemplateDashboardCreateParams struct {
-	TemplateID    string                       `json:"templateid"`
+	TemplateID    TemplateID                   `json:"templateid"`
 	Name          string                       `json:"name"`
 	DisplayPeriod *int                         `json:"display_period,omitempty"`
 	AutoStart     *int                         `json:"auto_start,omitempty"`
@@ -287,18 +217,19 @@ func (p TemplateDashboardCreateParams) validate() error {
 	if len(p.Pages) == 0 {
 		return ValidationError("templatedashboardcreateparams.pages must not be empty")
 	}
-	for _, value := range p.Pages {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if !validWriteFlags(p.AutoStart) || len(p.Pages) > 50 || p.Pages != nil && len(p.Pages) == 0 {
+		return ValidationError("invalid dashboard auto start or page count")
 	}
-	return nil
+	if err := validateDisplayPeriod(p.DisplayPeriod, false); err != nil {
+		return err
+	}
+	return checkLinks(p.Pages)
 }
 
 // TemplateDashboardUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/templatedashboard/object
 type TemplateDashboardUpdateParams struct {
-	DashboardID   string                             `json:"dashboardid"`
+	DashboardID   TemplateDashboardID                `json:"dashboardid"`
 	Name          *string                            `json:"name,omitempty"`
 	DisplayPeriod *int                               `json:"display_period,omitempty"`
 	AutoStart     *int                               `json:"auto_start,omitempty"`
@@ -310,175 +241,22 @@ func (p TemplateDashboardUpdateParams) validate() error {
 	if err := requireWriteID(p.DashboardID, "TemplateDashboardUpdateParams.DashboardID"); err != nil {
 		return err
 	}
-	for _, value := range p.Pages {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if !validWriteFlags(p.AutoStart) || len(p.Pages) > 50 || p.Pages != nil && len(p.Pages) == 0 {
+		return ValidationError("invalid dashboard auto start or page count")
 	}
-	return nil
-}
-
-func (p TemplateDashboardUpdateParams) writeID() string { return p.DashboardID }
-
-// GraphPrototypeCreateParams contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphprototype/object
-type GraphPrototypeCreateParams struct {
-	Name           string           `json:"name"`
-	Width          int              `json:"width"`
-	Height         int              `json:"height"`
-	YAxisMin       *float64         `json:"yaxismin,omitempty"`
-	YAxisMax       *float64         `json:"yaxismax,omitempty"`
-	ShowWorkPeriod *int             `json:"show_work_period,omitempty"`
-	ShowTriggers   *int             `json:"show_triggers,omitempty"`
-	GraphType      *int             `json:"graphtype,omitempty"`
-	ShowLegend     *int             `json:"show_legend,omitempty"`
-	Show3D         *int             `json:"show_3d,omitempty"`
-	PercentLeft    *float64         `json:"percent_left,omitempty"`
-	PercentRight   *float64         `json:"percent_right,omitempty"`
-	YMinType       *int             `json:"ymin_type,omitempty"`
-	YMaxType       *int             `json:"ymax_type,omitempty"`
-	YMinItemID     *string          `json:"ymin_itemid,omitempty"`
-	YMaxItemID     *string          `json:"ymax_itemid,omitempty"`
-	Discover       *int             `json:"discover,omitempty"`
-	UUID           *string          `json:"uuid,omitempty"`
-	GItems         []GraphItemInput `json:"gitems"`
-}
-
-func (p GraphPrototypeCreateParams) validate() error {
-	if p.Name == "" {
-		return ValidationError("graphprototypecreateparams.name is required")
-	}
-	if len(p.GItems) == 0 {
-		return ValidationError("graphprototypecreateparams.gitems must not be empty")
-	}
-	for _, value := range p.GItems {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// GraphPrototypeUpdateParams contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graphprototype/object
-type GraphPrototypeUpdateParams struct {
-	GraphID        string                 `json:"graphid"`
-	Name           *string                `json:"name,omitempty"`
-	Width          *int                   `json:"width,omitempty"`
-	Height         *int                   `json:"height,omitempty"`
-	YAxisMin       *float64               `json:"yaxismin,omitempty"`
-	YAxisMax       *float64               `json:"yaxismax,omitempty"`
-	ShowWorkPeriod *int                   `json:"show_work_period,omitempty"`
-	ShowTriggers   *int                   `json:"show_triggers,omitempty"`
-	GraphType      *int                   `json:"graphtype,omitempty"`
-	ShowLegend     *int                   `json:"show_legend,omitempty"`
-	Show3D         *int                   `json:"show_3d,omitempty"`
-	PercentLeft    *float64               `json:"percent_left,omitempty"`
-	PercentRight   *float64               `json:"percent_right,omitempty"`
-	YMinType       *int                   `json:"ymin_type,omitempty"`
-	YMaxType       *int                   `json:"ymax_type,omitempty"`
-	YMinItemID     *string                `json:"ymin_itemid,omitempty"`
-	YMaxItemID     *string                `json:"ymax_itemid,omitempty"`
-	Discover       *int                   `json:"discover,omitempty"`
-	UUID           *string                `json:"uuid,omitempty"`
-	GItems         []GraphItemUpdateInput `json:"gitems,omitzero"`
-}
-
-func (p GraphPrototypeUpdateParams) validate() error {
-	if err := requireWriteID(p.GraphID, "GraphPrototypeUpdateParams.GraphID"); err != nil {
+	if err := validateDisplayPeriod(p.DisplayPeriod, false); err != nil {
 		return err
 	}
-	for _, value := range p.GItems {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	return nil
+	return checkLinks(p.Pages)
 }
 
-func (p GraphPrototypeUpdateParams) writeID() string { return p.GraphID }
-
-// GraphCreateParams contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graph/object
-type GraphCreateParams struct {
-	Name           string           `json:"name"`
-	Width          int              `json:"width"`
-	Height         int              `json:"height"`
-	YAxisMin       *float64         `json:"yaxismin,omitempty"`
-	YAxisMax       *float64         `json:"yaxismax,omitempty"`
-	ShowWorkPeriod *int             `json:"show_work_period,omitempty"`
-	ShowTriggers   *int             `json:"show_triggers,omitempty"`
-	GraphType      *int             `json:"graphtype,omitempty"`
-	ShowLegend     *int             `json:"show_legend,omitempty"`
-	Show3D         *int             `json:"show_3d,omitempty"`
-	PercentLeft    *float64         `json:"percent_left,omitempty"`
-	PercentRight   *float64         `json:"percent_right,omitempty"`
-	YMinType       *int             `json:"ymin_type,omitempty"`
-	YMaxType       *int             `json:"ymax_type,omitempty"`
-	YMinItemID     *string          `json:"ymin_itemid,omitempty"`
-	YMaxItemID     *string          `json:"ymax_itemid,omitempty"`
-	UUID           *string          `json:"uuid,omitempty"`
-	GItems         []GraphItemInput `json:"gitems"`
-}
-
-func (p GraphCreateParams) validate() error {
-	if p.Name == "" {
-		return ValidationError("graphcreateparams.name is required")
-	}
-	if len(p.GItems) == 0 {
-		return ValidationError("graphcreateparams.gitems must not be empty")
-	}
-	for _, value := range p.GItems {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// GraphUpdateParams contains writable Zabbix fields.
-// https://www.zabbix.com/documentation/7.4/en/manual/api/reference/graph/object
-type GraphUpdateParams struct {
-	GraphID        string                 `json:"graphid"`
-	Name           *string                `json:"name,omitempty"`
-	Width          *int                   `json:"width,omitempty"`
-	Height         *int                   `json:"height,omitempty"`
-	YAxisMin       *float64               `json:"yaxismin,omitempty"`
-	YAxisMax       *float64               `json:"yaxismax,omitempty"`
-	ShowWorkPeriod *int                   `json:"show_work_period,omitempty"`
-	ShowTriggers   *int                   `json:"show_triggers,omitempty"`
-	GraphType      *int                   `json:"graphtype,omitempty"`
-	ShowLegend     *int                   `json:"show_legend,omitempty"`
-	Show3D         *int                   `json:"show_3d,omitempty"`
-	PercentLeft    *float64               `json:"percent_left,omitempty"`
-	PercentRight   *float64               `json:"percent_right,omitempty"`
-	YMinType       *int                   `json:"ymin_type,omitempty"`
-	YMaxType       *int                   `json:"ymax_type,omitempty"`
-	YMinItemID     *string                `json:"ymin_itemid,omitempty"`
-	YMaxItemID     *string                `json:"ymax_itemid,omitempty"`
-	UUID           *string                `json:"uuid,omitempty"`
-	GItems         []GraphItemUpdateInput `json:"gitems,omitzero"`
-}
-
-func (p GraphUpdateParams) validate() error {
-	if err := requireWriteID(p.GraphID, "GraphUpdateParams.GraphID"); err != nil {
-		return err
-	}
-	for _, value := range p.GItems {
-		if err := value.validate(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (p GraphUpdateParams) writeID() string { return p.GraphID }
+func (p TemplateDashboardUpdateParams) writeID() TemplateDashboardID { return p.DashboardID }
 
 // DashboardCreateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardCreateParams struct {
 	Name          string                    `json:"name"`
-	UserID        *string                   `json:"userid,omitempty"`
+	UserID        *UserID                   `json:"userid,omitempty"`
 	Private       *int                      `json:"private,omitempty"`
 	DisplayPeriod *int                      `json:"display_period,omitempty"`
 	AutoStart     *int                      `json:"auto_start,omitempty"`
@@ -494,30 +272,33 @@ func (p DashboardCreateParams) validate() error {
 	if len(p.Pages) == 0 {
 		return ValidationError("dashboardcreateparams.pages must not be empty")
 	}
-	for _, value := range p.Pages {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if !validWriteFlags(p.AutoStart) || len(p.Pages) > 50 || p.Pages != nil && len(p.Pages) == 0 {
+		return ValidationError("invalid dashboard auto start or page count")
 	}
-	for _, value := range p.Users {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateDisplayPeriod(p.DisplayPeriod, false); err != nil {
+		return err
 	}
-	for _, value := range p.UserGroups {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateOptionalRef(p.UserID, "userid"); err != nil {
+		return err
 	}
-	return nil
+	if !validWriteFlags(p.Private) {
+		return ValidationError("invalid dashboard sharing setting")
+	}
+	if err := checkLinks(p.Pages); err != nil {
+		return err
+	}
+	if err := checkLinks(p.Users); err != nil {
+		return err
+	}
+	return checkLinks(p.UserGroups)
 }
 
 // DashboardUpdateParams contains writable Zabbix fields.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/dashboard/object
 type DashboardUpdateParams struct {
-	DashboardID   string                     `json:"dashboardid"`
+	DashboardID   DashboardID                `json:"dashboardid"`
 	Name          *string                    `json:"name,omitempty"`
-	UserID        *string                    `json:"userid,omitempty"`
+	UserID        *UserID                    `json:"userid,omitempty"`
 	Private       *int                       `json:"private,omitempty"`
 	DisplayPeriod *int                       `json:"display_period,omitempty"`
 	AutoStart     *int                       `json:"auto_start,omitempty"`
@@ -530,22 +311,36 @@ func (p DashboardUpdateParams) validate() error {
 	if err := requireWriteID(p.DashboardID, "DashboardUpdateParams.DashboardID"); err != nil {
 		return err
 	}
-	for _, value := range p.Pages {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if !validWriteFlags(p.AutoStart) || len(p.Pages) > 50 || p.Pages != nil && len(p.Pages) == 0 {
+		return ValidationError("invalid dashboard auto start or page count")
 	}
-	for _, value := range p.Users {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateDisplayPeriod(p.DisplayPeriod, false); err != nil {
+		return err
 	}
-	for _, value := range p.UserGroups {
-		if err := value.validate(); err != nil {
-			return err
-		}
+	if err := validateOptionalRef(p.UserID, "userid"); err != nil {
+		return err
 	}
-	return nil
+	if !validWriteFlags(p.Private) {
+		return ValidationError("invalid dashboard sharing setting")
+	}
+	if err := checkLinks(p.Pages); err != nil {
+		return err
+	}
+	if err := checkLinks(p.Users); err != nil {
+		return err
+	}
+	return checkLinks(p.UserGroups)
 }
 
-func (p DashboardUpdateParams) writeID() string { return p.DashboardID }
+func (p DashboardUpdateParams) writeID() DashboardID { return p.DashboardID }
+
+func validateDisplayPeriod(seconds *int, page bool) error {
+	if seconds == nil || page && *seconds == 0 {
+		return nil
+	}
+	switch *seconds {
+	case 10, 30, 60, 120, 600, 1800, 3600:
+		return nil
+	}
+	return ValidationError("invalid dashboard display period")
+}

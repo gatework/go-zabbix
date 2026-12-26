@@ -1,0 +1,89 @@
+identifier	resource
+AcknowledgeID	an update to a problem event
+ActionID	an automated action
+AlertID	a notification or remote command alert
+AuditID	an audit log entry
+CEPRuleID	a complex event processing rule
+ConnectorID	an outbound data connector
+CorrelationID	an event correlation rule
+DCheckID	a check within a network discovery rule
+DHostID	a host found by network discovery
+DRuleID	a network discovery rule
+DServiceID	a service found by network discovery
+DashboardID	a dashboard
+DashboardPageID	a page within a dashboard
+DeviceID	a linked device record
+DeviceUUID	a linked device by its UUID for offboarding
+DiscoveryRuleID	a low-level discovery rule
+DiscoveryRulePrototypeID	a low-level discovery rule prototype
+EventID	an event
+EventObjectID	the source object of an event, interpreted using its source and object type
+ExpressionID	a component expression of a global regular expression
+FunctionID	a function within a trigger expression
+GlobalMacroID	a server-wide user macro
+GraphDiscoveryID	a graph discovery record
+GraphID	a graph
+GraphItemID	the placement of an item in a graph
+GraphPrototypeID	a graph prototype
+GroupDiscoveryID	a group discovery record
+GroupPrototypeID	a host group prototype or group link
+HANodeID	a node in a high-availability cluster
+HTTPStepID	a step within a web scenario
+HTTPTestID	a web scenario
+HostDiscoveryID	a host discovery record
+HostGroupID	a host group
+HostID	a monitored or unmonitored host
+HostInterfaceID	a connection endpoint on a host
+HostMacroID	a user macro on a host or template
+HostPrototypeID	a host prototype
+IconMapID	an icon map
+IconMappingID	one mapping within an icon map
+ImageID	an icon or background image
+ItemDiscoveryID	an item discovery record
+ItemID	a monitoring item
+ItemPrototypeID	an item prototype
+LinkID	a link between map elements
+MFAID	a multifactor authentication method
+MaintenanceID	a maintenance window
+MapElementID	an element of a network map
+MapElementURLID	a URL attached to a specific map element
+MapID	a network map
+MapShapeID	a shape or line on a network map
+MapURLID	a URL defined on a network map
+MapUserGroupID	a map sharing entry for a user group
+MapUserID	a map sharing entry for a user
+MediaID	a notification destination belonging to a user
+MediaTypeID	a notification delivery method
+ModuleID	a frontend module
+OpCommandGroupID	a host group targeted by a command operation
+OpCommandHostID	a host targeted by a command operation
+OpConditionID	a condition on an action operation
+OpMessageGroupID	a group recipient entry in a message operation
+OpMessageUserID	a user recipient entry in a message operation
+OperationID	an operation within an automated action
+ProxyGroupID	a group of Zabbix proxies
+ProxyID	a Zabbix proxy
+RegexpID	a global regular expression
+ReportID	a scheduled report
+RoleID	a user role
+SLAID	a service level agreement
+ScriptID	a global script
+ServerID	a Zabbix server or cluster
+ServiceID	a monitored business service
+SpanID	an OpenTelemetry span by its hexadecimal identifier
+TaskID	an asynchronous server task
+TemplateDashboardID	a dashboard defined on a template
+TemplateGroupID	a template group
+TemplateID	a monitoring template
+TimePeriodID	a time period within a maintenance window
+TokenID	an API token record without its authorization secret
+TraceID	an OpenTelemetry trace by its hexadecimal identifier
+TriggerDiscoveryID	a trigger discovery record
+TriggerID	a trigger
+TriggerPrototypeID	a trigger prototype
+UserDirectoryID	a user directory
+UserDirectoryMediaID	a notification mapping for directory provisioning
+UserGroupID	a user group
+UserID	a Zabbix user
+ValueMapID	a value map
+WidgetID	a dashboard widget

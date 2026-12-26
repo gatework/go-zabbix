@@ -15,6 +15,13 @@ and SNMP ifIndex alone are not stable identities; revalidate ownership after
 discovery or configuration changes. `Traffic` revalidates host and item identity
 on each read, including enabled status, numeric type, units and unsupported state.
 
+For a saved set of endpoints, `Metrics().ResolveRateBindings(ctx, pairs)`
+accepts up to 64 `RateBinding` pairs. It performs at most one host lookup
+and one item lookup, with no sample requests. Handle the batch error first,
+then each result's `Err`. Results retain the original order and repeated pairs.
+An unsupported item can have a valid binding and `Sampleable == false`.
+Keep the binding and decide how to report the temporary gap in the application.
+
 CPU, memory, availability and interface status use the existing typed `Host`,
 `Item`, `History`, `Problem` and `Trigger` APIs. The higher-level `Metrics`
 rate helpers deliberately accept only numeric `bps` and `Bps` items. Counters
@@ -42,6 +49,9 @@ Keep `from` and `till` fixed for the complete operation. Timestamps in the SDK
 are Unix seconds; go-admin converts them to milliseconds at its HTTP DTO boundary.
 `ReadTraffic(ctx, source, query)` accepts a small `TrafficSource` interface for
 applications that need their own configuration or error mapping around the SDK.
+Use `HostID` and `ItemID` in that interface. Supply `RateUnitBitsPerSecond`
+or `RateUnitBytesPerSecond` and the actual Zabbix `State` on each
+`MonitoredItem`. A missing state or a state other than `"0"` prevents sampling.
 
 | Operation | Bound and meaning |
 | --- | --- |
@@ -51,12 +61,17 @@ applications that need their own configuration or error mapping around the SDK.
 | Trends | 201 received hourly aggregates; over 200 means `Partial` |
 | Plot | At most 720 points; missing/invalid values remain nil |
 
-`Bps` values are multiplied by eight. Negative, invalid and non-finite values
-are missing evidence, while an observed zero remains zero. History buckets
-average observations and insert gap markers using the larger of five minutes
-and three times the median observed cadence. Trend peaks use `value_max`, not
-`value_avg`. Periods longer than 720 hours use count-weighted trend buckets.
-The peak is computed before plot downsampling and includes the truncation probe.
+`Bps` values are multiplied by eight. Accept decimal rates, including scientific
+notation. Negative, non-finite or unrepresentable observations are missing
+evidence. An observed zero remains zero. History buckets preserve the order
+of samples from the same second. They average observations and insert gap
+markers using the larger of five minutes and three times the median cadence.
+
+Trend points require whole UTC hours and positive counts. The plot uses
+`value_avg` weighted by observation count, including repeated hours. The peak
+uses `value_max` before downsampling and includes the truncation probe.
+Both readers check item ownership across the entire response, even if a
+server returns more rows than the requested limit.
 
 `Partial` means the received observations cannot prove the complete period's
 peak. `trend.get` does not support sorting, so a truncated result cannot be
@@ -98,11 +113,10 @@ the SQL and Elasticsearch response shapes and their different test coverage.
 
 ## Attach the Zabbix image to an alert
 
-1. Obtain problems/events with `Problem().Get` or `Event().Get`. For trigger
-   events, `objectid` identifies the trigger; `Trigger().Get` with
-   `SelectItems` identifies the involved items. A trigger can reference several
-   metrics, so use the application's explicit circuit bindings to select the
-   intended inbound/outbound pair.
+1. Resolve the event with `Event().TriggerItems(ctx, eventID)`. Handle
+   `ErrTriggerUnavailable` if the caller cannot see the event or trigger, or
+   the event has another source. Use the application's circuit bindings to
+   choose the inbound and outbound pair from the returned items.
 2. Enforce the application's device/circuit permissions and validate that each
    selected item belongs to the expected host. Fix the image window around the
    event timestamp, for example the preceding hour. A future post-event window

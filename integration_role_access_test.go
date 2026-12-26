@@ -15,10 +15,10 @@ func TestIntegrationRoleServiceAccessTags(t *testing.T) {
 	ids, err := c.Service().Create(ctx, ServiceCreateParams{Name: name + "-read", Algorithm: 0})
 	readServiceID := integrationID(t, ids, err)
 	integrationDelete(t, c.Service().Delete, readServiceID)
-	ids, err = c.Service().Create(ctx, ServiceCreateParams{Name: name + "-write", Algorithm: 0})
-	writeServiceID := integrationID(t, ids, err)
+	serviceReceipt, err := c.Service().Create(ctx, ServiceCreateParams{Name: name + "-write", Algorithm: 0})
+	writeServiceID := integrationID(t, serviceReceipt, err)
 	integrationDelete(t, c.Service().Delete, writeServiceID)
-	ids, err = c.Role().Create(ctx, RoleCreateParams{
+	roleReceipt, err := c.Role().Create(ctx, RoleCreateParams{
 		Name: name, Type: 1,
 		Rules: &RoleRulesInput{
 			ServicesReadMode:  integrationValue(0),
@@ -32,11 +32,11 @@ func TestIntegrationRoleServiceAccessTags(t *testing.T) {
 			API:               []string{"service.get"},
 		},
 	})
-	roleID := integrationID(t, ids, err)
+	roleID := integrationID(t, roleReceipt, err)
 	integrationDelete(t, c.Role().Delete, roleID)
 	getRole := func(t *testing.T) Role {
 		t.Helper()
-		roles, err := c.Role().Get(ctx, RoleGetParams{RoleIDs: []string{roleID}, Output: "extend", SelectRules: "extend"})
+		roles, err := c.Role().Get(ctx, RoleGetParams{RoleIDs: []RoleID{roleID}, Output: Extend(), SelectRules: Extend()})
 		integrationCheck(t, err)
 		if len(roles) != 1 || roles[0].RoleID != roleID || roles[0].Rules.Value == nil {
 			t.Fatalf("selected role = %#v", roles)
@@ -61,8 +61,8 @@ func TestIntegrationRoleServiceAccessTags(t *testing.T) {
 	}
 
 	name += "-renamed"
-	ids, err = c.Role().Update(ctx, RoleUpdateParams{RoleID: roleID, Name: &name})
-	if updatedID := integrationID(t, ids, err); updatedID != roleID {
+	roleReceipt, err = c.Role().Update(ctx, RoleUpdateParams{RoleID: roleID, Name: &name})
+	if updatedID := integrationID(t, roleReceipt, err); updatedID != roleID {
 		t.Fatalf("updated role ID = %s, want %s", updatedID, roleID)
 	}
 	role = getRole(t)

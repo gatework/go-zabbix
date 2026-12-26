@@ -18,6 +18,18 @@ import (
 
 func TestWebClient_ClearSessionSupersedesLogin(t *testing.T) {
 	t.Parallel()
+	t.Run("new session", func(t *testing.T) {
+		t.Parallel()
+		testClearDuringLogin(t, false)
+	})
+	t.Run("repeated session", func(t *testing.T) {
+		t.Parallel()
+		testClearDuringLogin(t, true)
+	})
+}
+
+func testClearDuringLogin(t *testing.T, repeated bool) {
+	t.Helper()
 	started, release := make(chan struct{}), make(chan struct{})
 	var revoked atomic.Int32
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +59,22 @@ func TestWebClient_ClearSessionSupersedesLogin(t *testing.T) {
 			close(release)
 		}
 	})
-	client, err := zabbix.NewWebClient(server.URL+"/zabbix/", zabbix.Version74, zabbix.WebOptions{HTTPClient: server.Client()})
+	hc := server.Client()
+	wantRevoked := int32(1)
+	if repeated {
+		base, err := url.Parse(server.URL + "/zabbix/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		jar, err := cookiejar.New(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		jar.SetCookies(base, []*http.Cookie{{Name: "zbx_session", Value: webSessionCookie(), Path: "/zabbix/"}})
+		hc.Jar = jar
+		wantRevoked = 0
+	}
+	client, err := zabbix.NewWebClient(server.URL+"/zabbix/", zabbix.Version74, zabbix.WebOptions{HTTPClient: hc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +99,7 @@ func TestWebClient_ClearSessionSupersedesLogin(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
-	if revoked.Load() != 1 {
+	if revoked.Load() != wantRevoked {
 		t.Fatalf("cleanup requests = %d", revoked.Load())
 	}
 	if _, err := client.Chart(ctx, chartRequest()); !errors.Is(err, zabbix.WebErrorAuthenticationRequired) {

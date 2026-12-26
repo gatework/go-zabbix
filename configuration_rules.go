@@ -1,28 +1,23 @@
 package zabbix
 
+import "errors"
+
 // ConfigurationExportOptions selects the object IDs in a configuration export.
 // Each nil slice omits the category and a non-nil empty slice sends [].
 type ConfigurationExportOptions struct {
-	GlobalRegexes []string `json:"global_regexes,omitzero"`
+	GlobalRegexes []RegexpID `json:"global_regexes,omitzero"`
 
-	Hosts          []string `json:"hosts,omitzero"`
-	Images         []string `json:"images,omitzero"`
-	Maps           []string `json:"maps,omitzero"`
-	MediaTypes     []string `json:"mediaTypes,omitzero"`
-	TemplateGroups []string `json:"template_groups,omitzero"`
-	HostGroups     []string `json:"host_groups,omitzero"`
-	Templates      []string `json:"templates,omitzero"`
+	Hosts          []HostID          `json:"hosts,omitzero"`
+	Images         []ImageID         `json:"images,omitzero"`
+	Maps           []MapID           `json:"maps,omitzero"`
+	MediaTypes     []MediaTypeID     `json:"mediaTypes,omitzero"`
+	TemplateGroups []TemplateGroupID `json:"template_groups,omitzero"`
+	HostGroups     []HostGroupID     `json:"host_groups,omitzero"`
+	Templates      []TemplateID      `json:"templates,omitzero"`
 }
 
 func (o ConfigurationExportOptions) validate() error {
-	for _, ids := range [][]string{o.GlobalRegexes, o.Hosts, o.Images, o.Maps, o.MediaTypes, o.TemplateGroups, o.HostGroups, o.Templates} {
-		for _, id := range ids {
-			if !positiveDecimalID(id) {
-				return ValidationError("export options require positive decimal ids")
-			}
-		}
-	}
-	return nil
+	return errors.Join(checkLinkIDs(o.GlobalRegexes), checkLinkIDs(o.Hosts), checkLinkIDs(o.Maps), checkLinkIDs(o.Templates), checkLinkIDs(o.TemplateGroups), checkLinkIDs(o.HostGroups), checkLinkIDs(o.Images), checkLinkIDs(o.MediaTypes))
 }
 
 // ImportRule configures object types that support creation and modification.

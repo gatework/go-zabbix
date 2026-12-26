@@ -37,14 +37,14 @@ func TestIntegrationAPM(t *testing.T) {
 	}
 	ids, err := c.Proxy().Create(ctx, ProxyCreateParams{Name: "sdk-otel", OperatingMode: 0, APM: &ProxyAPMInput{DataCollectionStatus: new(1)}})
 	id := integrationID(t, ids, err)
-	proxies, err := c.Proxy().Get(ctx, ProxyGetParams{ProxyIDs: []string{id}, SelectAPM: "extend"})
+	proxies, err := c.Proxy().Get(ctx, ProxyGetParams{ProxyIDs: []ProxyID{id}, SelectAPM: Extend()})
 	integrationCheck(t, err)
 	if len(proxies) != 1 || proxies[0].APM.Value == nil || proxies[0].APM.Value.DataCollectionStatus != "1" {
 		t.Fatal("missing APM proxy")
 	}
 	now := time.Now()
-	traceID := fmt.Sprintf("%032x", now.UnixNano())
-	sendTelemetry(t, ctx, endpoint, traceID, now)
+	traceID := TraceID(fmt.Sprintf("%032x", now.UnixNano()))
+	sendTelemetry(t, ctx, endpoint, string(traceID), now)
 	from, till := now.Unix()-30, now.Unix()+60
 	deadline, cancel := context.WithTimeout(ctx, 100*time.Second)
 	defer cancel()
@@ -68,7 +68,7 @@ func TestIntegrationAPM(t *testing.T) {
 			if logs[0].Body != "fixture" || logs[0].TraceID != traceID || spans[0].TraceID != traceID || spans[0].SpanID != logs[0].SpanID || traces[0].TraceID != traceID || traces[0].SpanCount.String() != "1" || metrics[0].MetricName != "sdk.gauge" || metrics[0].Value.String() != "42" || metrics[0].ServiceName != "sdk-otel" {
 				t.Fatal("unexpected telemetry correlation or value")
 			}
-			count, err := c.APMTrace().Count(ctx, APMTraceCountParams{TimeFrom: &from, TimeTill: &till, TraceIDs: []string{traceID}})
+			count, err := c.APMTrace().Count(ctx, APMTraceCountParams{TimeFrom: &from, TimeTill: &till, TraceIDs: []TraceID{traceID}})
 			integrationCheck(t, err)
 			assertAPMProjections(t, ctx, c, &from, &till)
 			if count != 1 {
@@ -109,13 +109,13 @@ func sendTelemetry(t *testing.T, ctx context.Context, endpoint, traceID string, 
 func assertAPMProjections(t *testing.T, ctx context.Context, c *Client, from, till *int64) {
 	t.Helper()
 	empty := []string{}
-	logs, err := c.APMLog().Get(ctx, APMLogGetParams{TimeFrom: from, TimeTill: till, Output: empty})
+	logs, err := c.APMLog().Get(ctx, APMLogGetParams{TimeFrom: from, TimeTill: till, Output: Fields(empty...)})
 	integrationCheck(t, err)
-	spans, err := c.APMSpan().Get(ctx, APMSpanGetParams{TimeFrom: from, TimeTill: till, Output: empty})
+	spans, err := c.APMSpan().Get(ctx, APMSpanGetParams{TimeFrom: from, TimeTill: till, Output: Fields(empty...)})
 	integrationCheck(t, err)
-	traces, err := c.APMTrace().Get(ctx, APMTraceGetParams{TimeFrom: from, TimeTill: till, Output: empty})
+	traces, err := c.APMTrace().Get(ctx, APMTraceGetParams{TimeFrom: from, TimeTill: till, Output: Fields(empty...)})
 	integrationCheck(t, err)
-	metrics, err := c.APMMetric().Get(ctx, APMMetricGetParams{TimeFrom: from, TimeTill: till, Types: []int{0}, Output: empty})
+	metrics, err := c.APMMetric().Get(ctx, APMMetricGetParams{TimeFrom: from, TimeTill: till, Types: []int{0}, Output: Fields(empty...)})
 	integrationCheck(t, err)
 	if len(logs) != 1 || len(spans) != 1 || len(traces) != 1 || len(metrics) != 1 || logs[0].TraceID != "" || spans[0].SpanID != "" || traces[0].TraceID != "" || metrics[0].MetricName != "" {
 		t.Fatal("empty projection lost row counts or disclosed unselected fields")

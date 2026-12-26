@@ -92,7 +92,7 @@ func TestIntegrationQueryResultVariants(t *testing.T) {
 		{"service.GetMap", func() error { return nonNilQueryMap(c.Service().GetMap(ctx, ServiceGetParams{Limit: 3})) }},
 		{"sla.Count", func() error { _, err := c.SLA().Count(ctx, SLACountParams{}); return err }},
 		{"sla.GetMap", func() error { return nonNilQueryMap(c.SLA().GetMap(ctx, SLAGetParams{Limit: 3})) }},
-		{"task.GetMap", func() error { return nonNilQueryMap(c.Task().GetMap(ctx, TaskGetParams{TaskIDs: []string{}})) }},
+		{"task.GetMap", func() error { return nonNilQueryMap(c.Task().GetMap(ctx, TaskGetParams{TaskIDs: []TaskID{}})) }},
 		{"template.Count", func() error { _, err := c.Template().Count(ctx, TemplateCountParams{}); return err }},
 		{"template.GetMap", func() error { return nonNilQueryMap(c.Template().GetMap(ctx, TemplateGetParams{Limit: 3})) }},
 		{"templatedashboard.Count", func() error { _, err := c.TemplateDashboard().Count(ctx, TemplateDashboardCountParams{}); return err }},
@@ -132,7 +132,7 @@ func TestIntegrationQueryResultVariants(t *testing.T) {
 	}
 }
 
-func nonNilQueryMap[T any](result map[string]T, err error) error {
+func nonNilQueryMap[I ~string, T any](result map[I]T, err error) error {
 	if err != nil {
 		return err
 	}

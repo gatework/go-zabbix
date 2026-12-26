@@ -11,7 +11,7 @@ func TestItemHTTPReadFields(t *testing.T) {
 	const record = `{"itemid":"42","type":"19","url":"https://example.test/metrics","query_fields":[{"name":"tag","value":"first"},{"name":"tag","value":""}],"headers":[{"name":"X-Tag","value":"first"},{"name":"X-Tag","value":""}],"request_method":"1","post_type":"2","posts":"{}","timeout":"5s","status_codes":"200-299","follow_redirects":"0","retrieve_mode":"2","output_format":"1","http_proxy":"http://proxy.test:3128","authtype":"1","username":"fixture-user","password":"fixture-password","verify_peer":"1","verify_host":"1","ssl_cert_file":"fixture.crt","ssl_key_file":"fixture.key","ssl_key_password":"fixture-key-password","allow_traps":"1","trapper_hosts":"192.0.2.1","preprocessing":[{"type":"12","params":"$.value","error_handler":"2","error_handler_params":"fallback"}]}`
 	c := queryFixtureClient(t, "item.get", `{"itemids":["42"],"output":"extend","selectPreprocessing":"extend"}`, "["+record+"]")
 	items, err := c.Item().Get(context.Background(), ItemGetParams{
-		ItemIDs: []string{"42"}, Output: "extend", SelectPreprocessing: "extend",
+		ItemIDs: []ItemID{"42"}, Output: Extend(), SelectPreprocessing: Extend(),
 	})
 	if err != nil || len(items) != 1 {
 		t.Fatalf("items = %+v, error = %v", items, err)
@@ -22,7 +22,7 @@ func TestItemHTTPReadFields(t *testing.T) {
 func TestItemPreprocessingSelection(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
-		selection  any
+		selection  Selection
 		wantParams string
 		result     string
 		want       []ItemPreprocessing
@@ -31,12 +31,12 @@ func TestItemPreprocessingSelection(t *testing.T) {
 			name: "omitted", wantParams: `{}`, result: `[{"itemid":"42"}]`,
 		},
 		{
-			name: "selected empty", selection: "extend",
+			name: "selected empty", selection: Extend(),
 			wantParams: `{"selectPreprocessing":"extend"}`,
 			result:     `[{"itemid":"42","preprocessing":[]}]`, want: []ItemPreprocessing{},
 		},
 		{
-			name: "selected fields", selection: []string{"type", "params"},
+			name: "selected fields", selection: Fields("type", "params"),
 			wantParams: `{"selectPreprocessing":["type","params"]}`,
 			result:     `[{"itemid":"42","preprocessing":[{"type":"12","params":"$.value"}]}]`,
 			want:       []ItemPreprocessing{{Type: "12", Params: "$.value"}},
@@ -74,10 +74,10 @@ func TestItemHTTPWriteWire(t *testing.T) {
 			SSLKeyPassword: new("fixture-key-password"), AllowTraps: new(1),
 			TrapperHosts: new("192.0.2.1"),
 			Preprocessing: []ItemPreprocessingInput{{
-				Type: 12, Params: new("$.value"), ErrorHandler: new(2), ErrorHandlerParams: new(""),
+				Type: 12, Params: new("$.value"), OnFailure: PreprocessingFallback(""),
 			}},
 		})
-		if err != nil || !reflect.DeepEqual(ids.IDs(), []string{"42"}) {
+		if err != nil || !reflect.DeepEqual(ids.IDs(), []ItemID{"42"}) {
 			t.Fatalf("create ids = %v, error = %v", ids, err)
 		}
 	})
@@ -96,7 +96,7 @@ func TestItemHTTPWriteWire(t *testing.T) {
 			SSLCertFile: new(""), SSLKeyFile: new(""), SSLKeyPassword: new(""),
 			AllowTraps: new(0), TrapperHosts: new(""), Preprocessing: []ItemPreprocessingInput{},
 		})
-		if err != nil || !reflect.DeepEqual(ids.IDs(), []string{"42"}) {
+		if err != nil || !reflect.DeepEqual(ids.IDs(), []ItemID{"42"}) {
 			t.Fatalf("update ids = %v, error = %v", ids, err)
 		}
 	})
@@ -118,7 +118,7 @@ func TestItemHTTPPartialUpdates(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := queryFixtureClient(t, "item.update", tc.want, `{"itemids":["42"]}`)
 			ids, err := c.Item().Update(context.Background(), tc.params)
-			if err != nil || !reflect.DeepEqual(ids.IDs(), []string{"42"}) {
+			if err != nil || !reflect.DeepEqual(ids.IDs(), []ItemID{"42"}) {
 				t.Fatalf("update ids = %v, error = %v", ids, err)
 			}
 		})

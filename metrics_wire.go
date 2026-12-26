@@ -5,6 +5,8 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"strconv"
+	"unicode/utf8"
 )
 
 // SQL returns strings. Elasticsearch returns numeric document fields and
@@ -15,57 +17,62 @@ type metricScalar struct {
 }
 
 func (v *metricScalar) UnmarshalJSON(data []byte) error {
-	var text string
-	switch {
-	case len(data) == 0:
-		return errors.New("empty metric field")
-	case data[0] == '"':
-		if err := json.Unmarshal(data, &text); err != nil {
-			return err
-		}
-	case data[0] == '-' || (data[0] >= '0' && data[0] <= '9'):
-		// The enclosing json.Unmarshal already validated the number.
-		text = string(data)
-	default:
-		return errors.New("metric field must be a string or number")
+	token, err := metricToken(data, v.set)
+	if err != nil {
+		return err
 	}
-	*v = metricScalar{text: text, set: true}
+	*v = metricScalar{text: string(token), set: true}
 	return nil
+}
+
+// The enclosing decoder has already checked JSON syntax. Borrow plain
+// decimals for immediate parsing instead of allocating one decoder per field.
+func metricToken(data []byte, seen bool) ([]byte, error) {
+	switch {
+	case seen:
+		return nil, errAmbiguousField
+	case len(data) == 0:
+		return nil, errors.New("empty metric field")
+	case data[0] == '"':
+		if len(data) >= 2 && bytes.IndexByte(data, '\\') < 0 && utf8.Valid(data) {
+			return data[1 : len(data)-1], nil
+		}
+		var decoded string
+		if err := json.Unmarshal(data, &decoded); err != nil {
+			return nil, err
+		}
+		return []byte(decoded), nil
+	case data[0] == '-' || (data[0] >= '0' && data[0] <= '9'):
+		return data, nil
+	default:
+		return nil, errors.New("metric field must be a string or number")
+	}
 }
 
 func (v metricScalar) conflicts(other metricScalar) bool {
 	return v.set && other.set && v.text != other.text
 }
 
-// SQL returns strings, so its common path uses the standard list decoder.
-// Elasticsearch stores numeric item IDs and timestamps. Decode the same
-// response with the document shape only on a type mismatch, without a retry.
-func decodeHistoryValues(data []byte) ([]HistoryValue, error) {
-	rows, err := decodeObjectList[HistoryValue](data)
-	if _, mismatch := errors.AsType[*json.UnmarshalTypeError](err); mismatch {
-		rows, err = decodeHistoryDocuments(data)
+// A log source is always textual, including Elasticsearch documents.
+type historySource struct{ metricScalar }
+
+func (s *historySource) UnmarshalJSON(data []byte) error {
+	if len(data) == 0 || data[0] != '"' {
+		return errors.New("expected textual history source")
 	}
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range rows {
-		if row.ItemID != "" && !positiveDecimalID(row.ItemID) {
-			return nil, errors.New("invalid history item id")
-		}
-	}
-	return rows, nil
+	return s.metricScalar.UnmarshalJSON(data)
 }
 
-func decodeHistoryDocuments(data []byte) ([]HistoryValue, error) {
+func decodeHistoryValues(data []byte) ([]HistoryValue, error) {
 	type document struct {
-		ItemID     json.Number  `json:"itemid"`
-		Clock      json.Number  `json:"clock"`
-		Value      metricScalar `json:"value"`
-		NS         json.Number  `json:"ns"`
-		LogEventID json.Number  `json:"logeventid"`
-		Severity   json.Number  `json:"severity"`
-		Source     string       `json:"source"`
-		Timestamp  json.Number  `json:"timestamp"`
+		ItemID     metricScalar  `json:"itemid"`
+		Clock      metricScalar  `json:"clock"`
+		Value      metricScalar  `json:"value"`
+		NS         metricScalar  `json:"ns"`
+		LogEventID metricScalar  `json:"logeventid"`
+		Severity   metricScalar  `json:"severity"`
+		Source     historySource `json:"source"`
+		Timestamp  metricScalar  `json:"timestamp"`
 	}
 	documents, err := decodeObjectList[document](data)
 	if err != nil {
@@ -73,9 +80,12 @@ func decodeHistoryDocuments(data []byte) ([]HistoryValue, error) {
 	}
 	rows := make([]HistoryValue, len(documents))
 	for i, d := range documents {
+		if d.ItemID.set && !positiveDecimalID(d.ItemID.text) {
+			return nil, errors.New("invalid history item id")
+		}
 		rows[i] = HistoryValue{
-			ItemID: d.ItemID.String(), Clock: d.Clock.String(), Value: d.Value.text, NS: d.NS.String(),
-			LogEventID: d.LogEventID.String(), Severity: d.Severity.String(), Source: d.Source, Timestamp: d.Timestamp.String(),
+			ItemID: ItemID(d.ItemID.text), Clock: d.Clock.text, Value: d.Value.text, NS: d.NS.text,
+			LogEventID: d.LogEventID.text, Severity: d.Severity.text, Source: d.Source.text, Timestamp: d.Timestamp.text,
 		}
 	}
 	return rows, nil
@@ -108,7 +118,7 @@ func (t *Trend) UnmarshalJSON(data []byte) error {
 		return errors.New("conflicting trend aggregate fields")
 	}
 	*t = Trend{
-		ItemID: row.ItemID.text, Clock: row.Clock.text, Num: row.Num.text,
+		ItemID: ItemID(row.ItemID.text), Clock: row.Clock.text, Num: row.Num.text,
 		ValueMin: cmp.Or(row.ValueMin.text, row.MinValue.text),
 		ValueAvg: cmp.Or(row.ValueAvg.text, row.AvgValue.text),
 		ValueMax: cmp.Or(row.ValueMax.text, row.MaxValue.text),
@@ -118,13 +128,32 @@ func (t *Trend) UnmarshalJSON(data []byte) error {
 
 // metricReading projects exactly the three fields requested by Metrics.History.
 type metricReading struct {
-	ItemID string `json:"itemid"`
-	Clock  string `json:"clock"`
-	Value  string `json:"value"`
+	ItemID metricScalar `json:"itemid"`
+	Clock  metricClock  `json:"clock"`
+	Value  metricScalar `json:"value"`
 }
 
-// Decode SQL rows directly into a compact slice. Numeric Elasticsearch
-// documents fall back to the same lossless parser used by History.Get.
+// The compact projection needs seconds only. Keep malformed clocks as
+// invalid data for Metrics.History, which also checks item ownership.
+type metricClock struct {
+	seconds int64
+	set     bool
+}
+
+func (c *metricClock) UnmarshalJSON(data []byte) error {
+	token, err := metricToken(data, c.set)
+	if err != nil {
+		return err
+	}
+	seconds, err := strconv.ParseInt(string(token), 10, 64)
+	if err != nil {
+		seconds = -1
+	}
+	*c = metricClock{seconds: seconds, set: true}
+	return nil
+}
+
+// One pass handles both SQL and Elasticsearch without per-row decoders.
 func decodeMetricReadings(data []byte) ([]metricReading, error) {
 	data = bytes.TrimSpace(data)
 	if len(data) == 0 || data[0] != '[' {
@@ -142,20 +171,10 @@ func decodeMetricReadings(data []byte) ([]metricReading, error) {
 		err = json.Unmarshal(data, &rows)
 	}
 	if err != nil {
-		if _, mismatch := errors.AsType[*json.UnmarshalTypeError](err); !mismatch {
-			return nil, err
-		}
-		docs, err := decodeHistoryDocuments(data)
-		if err != nil {
-			return nil, err
-		}
-		rows = rows[:0]
-		for _, d := range docs {
-			rows = append(rows, metricReading{ItemID: d.ItemID, Clock: d.Clock, Value: d.Value})
-		}
+		return nil, err
 	}
 	for _, r := range rows {
-		if r.ItemID != "" && !positiveDecimalID(r.ItemID) {
+		if r.ItemID.set && !positiveDecimalID(r.ItemID.text) {
 			return nil, errors.New("invalid history item id")
 		}
 	}

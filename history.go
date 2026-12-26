@@ -3,6 +3,7 @@ package zabbix
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 )
 
@@ -18,7 +19,7 @@ func (c *Client) History() HistoryAPI { return HistoryAPI{c} }
 // populated for log history (value type 2).
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/history/object
 type HistoryValue struct {
-	ItemID     string `json:"itemid,omitempty"`
+	ItemID     ItemID `json:"itemid,omitempty"`
 	Clock      string `json:"clock,omitempty"`
 	Value      string `json:"value,omitempty"`
 	NS         string `json:"ns,omitempty"`
@@ -34,13 +35,13 @@ type HistoryValue struct {
 // that value type 0 (float) — the most common item type — can be requested
 // explicitly rather than being dropped by omitempty.
 // HistoryGetParams queries the list form of history.get.
-// Output and selectors accept "extend" or []string; only documented selectors accept "count".
+// Use Fields or Extend for projections. RelationSelection also supports Count.
 type HistoryGetParams struct {
 	MaxValueSize *HistoryValueSize `json:"maxValueSize,omitempty"`
 
-	Output                 any            `json:"output,omitempty"`
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
+	Output                 Selection      `json:"output,omitzero"`
+	Filter                 Filter         `json:"filter,omitzero"`
+	Search                 Search         `json:"search,omitzero"`
 	SearchByAny            bool           `json:"searchByAny,omitempty"`
 	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
 	StartSearch            bool           `json:"startSearch,omitempty"`
@@ -50,8 +51,8 @@ type HistoryGetParams struct {
 	Limit                  int            `json:"limit,omitempty"`
 	Editable               bool           `json:"editable,omitempty"`
 	History                *ItemValueType `json:"history,omitempty"`
-	ItemIDs                []string       `json:"itemids,omitzero"`
-	HostIDs                []string       `json:"hostids,omitzero"`
+	ItemIDs                []ItemID       `json:"itemids,omitzero"`
+	HostIDs                []HostID       `json:"hostids,omitzero"`
 	TimeFrom               *int64         `json:"time_from,omitempty"`
 	TimeTill               *int64         `json:"time_till,omitempty"`
 }
@@ -60,22 +61,6 @@ type HistoryGetParams struct {
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/history/get
 func (s HistoryAPI) Get(ctx context.Context, params HistoryGetParams) ([]HistoryValue, error) {
 	return getListWithDecoder(ctx, s.client, "history.get", params, decodeHistoryValues)
-}
-
-// HistoryCountParams contains the filters for history.get counts.
-type HistoryCountParams struct {
-	Filter                 map[string]any `json:"filter,omitzero"`
-	Search                 map[string]any `json:"search,omitzero"`
-	SearchByAny            bool           `json:"searchByAny,omitempty"`
-	SearchWildcardsEnabled bool           `json:"searchWildcardsEnabled,omitempty"`
-	StartSearch            bool           `json:"startSearch,omitempty"`
-	ExcludeSearch          bool           `json:"excludeSearch,omitempty"`
-	Editable               bool           `json:"editable,omitempty"`
-	History                *ItemValueType `json:"history,omitempty"`
-	ItemIDs                []string       `json:"itemids,omitzero"`
-	HostIDs                []string       `json:"hostids,omitzero"`
-	TimeFrom               *int64         `json:"time_from,omitempty"`
-	TimeTill               *int64         `json:"time_till,omitempty"`
 }
 
 // Count returns the number of objects matching params.
@@ -103,25 +88,69 @@ func (s HistoryValueSize) MarshalJSON() ([]byte, error) {
 }
 
 // Clear deletes history for the listed items.
-func (s HistoryAPI) Clear(ctx context.Context, ids ...string) (IDReceipt, error) {
+func (s HistoryAPI) Clear(ctx context.Context, ids ...ItemID) (IDReceipt[ItemID], error) {
 	return deleteIDs(ctx, s.client, "history.clear", "itemids", ids)
 }
 
-// HistoryPushParams identifies an item by ID or by host and key.
-// Value holds one JSON value and preserves numeric precision.
+// HistoryTarget identifies one destination for a historical observation.
+// Use ByItemID or ByHostKey. The zero value has no destination.
+type HistoryTarget struct {
+	itemID    ItemID
+	host, key string
+}
+
+// ByItemID addresses an item by its Zabbix identity.
+func ByItemID(id ItemID) HistoryTarget { return HistoryTarget{itemID: id} }
+
+// ByHostKey addresses an item by technical host name and item key.
+func ByHostKey(host, key string) HistoryTarget { return HistoryTarget{host: host, key: key} }
+
+// HistoryPushParams submits one JSON value without numeric conversion.
+// Nanoseconds require an explicit clock, including the Unix epoch.
 type HistoryPushParams struct {
-	ItemID string          `json:"itemid,omitempty"`
-	Host   string          `json:"host,omitempty"`
-	Key    string          `json:"key,omitempty"`
+	Target HistoryTarget   `json:"-"`
 	Value  json.RawMessage `json:"value"`
 	Clock  *int64          `json:"clock,omitempty"`
 	NS     *int            `json:"ns,omitempty"`
 }
 
+// MarshalJSON flattens just the chosen identity into the sample.
+func (p HistoryPushParams) MarshalJSON() ([]byte, error) {
+	if err := p.validate(); err != nil {
+		return nil, err
+	}
+	type sample HistoryPushParams
+	return json.Marshal(struct {
+		sample
+
+		ItemID ItemID `json:"itemid,omitempty"`
+		Host   string `json:"host,omitempty"`
+		Key    string `json:"key,omitempty"`
+	}{sample(p), p.Target.itemID, p.Target.host, p.Target.key})
+}
+
+func (p HistoryPushParams) validate() error {
+	target := p.Target
+	if target.itemID != "" {
+		if !positiveDecimalID(target.itemID) {
+			return ValidationError("invalid history item id")
+		}
+	} else if target.host == "" || target.key == "" {
+		return ValidationError("history requires an item id or host and key")
+	}
+	if !json.Valid(p.Value) {
+		return ValidationError("history requires a JSON value")
+	}
+	if p.NS != nil && (*p.NS < 0 || *p.NS >= 1e9 || p.Clock == nil) {
+		return ValidationError("invalid nanoseconds or missing clock")
+	}
+	return nil
+}
+
 // HistoryPushResult describes acceptance of one sample, in request order.
 // Error contains server text that may include sensitive data.
 type HistoryPushResult struct {
-	ItemID string `json:"itemid"`
+	ItemID ItemID `json:"itemid"`
 	Error  string `json:"error"`
 }
 
@@ -132,36 +161,47 @@ func (s HistoryAPI) Push(ctx context.Context, samples ...HistoryPushParams) ([]H
 		return nil, requestError(method, ErrorKindInvalidParams, ValidationError("no samples"))
 	}
 	for _, p := range samples {
-		if (p.ItemID == "" && (p.Host == "" || p.Key == "")) || (p.ItemID != "" && (!positiveDecimalID(p.ItemID) || p.Host != "" || p.Key != "")) || len(p.Value) == 0 || (p.NS != nil && (*p.NS < 0 || *p.NS >= 1e9 || p.Clock == nil)) {
-			return nil, requestError(method, ErrorKindInvalidParams, ValidationError("invalid history sample"))
+		if err := p.validate(); err != nil {
+			return nil, requestError(method, ErrorKindInvalidParams, err)
 		}
 	}
-	var result struct {
-		Response string `json:"response"`
-		Data     []struct {
-			ItemID json.RawMessage `json:"itemid"`
-			Error  string          `json:"error"`
-		} `json:"data"`
-	}
-	if err := s.client.call(ctx, method, samples, &result); err != nil {
+	var raw json.RawMessage
+	if err := s.client.call(ctx, method, samples, &raw); err != nil {
 		return nil, err
 	}
-	if result.Response != "success" || len(result.Data) != len(samples) {
-		return nil, requestError(method, ErrorKindProtocol, ValidationError("invalid history push result"))
+	var response string
+	var dataRows []json.RawMessage
+	if err := decodeProtocolObject(raw, map[string]any{"response": &response, "data": &dataRows}); err != nil {
+		return nil, resultError(method, err)
 	}
-	rows := make([]HistoryPushResult, len(result.Data))
+	if response != "success" || len(dataRows) != len(samples) {
+		return nil, requestError(method, ErrorKindProtocol, errors.New("invalid history push result"))
+	}
+	rows := make([]HistoryPushResult, len(dataRows))
 	for i, sample := range samples {
-		data := result.Data[i]
+		var data struct {
+			ItemID json.RawMessage
+			Error  json.RawMessage
+		}
+		if err := decodeProtocolObject(dataRows[i], map[string]any{"itemid": &data.ItemID, "error": &data.Error}); err != nil {
+			return nil, resultError(method, err)
+		}
+		var failure string
+		if data.Error != nil {
+			if err := json.Unmarshal(data.Error, &failure); err != nil || failure == "" {
+				return nil, requestError(method, ErrorKindProtocol, errors.New("invalid history failure"))
+			}
+		}
 		// Denied samples may omit the ID. A reported ID must always match.
-		if data.Error != "" && data.ItemID == nil {
-			rows[i].Error = data.Error
+		if failure != "" && data.ItemID == nil {
+			rows[i].Error = failure
 			continue
 		}
 		id, err := decimalMutationID(data.ItemID)
-		if err != nil || !positiveDecimalID(id) || (sample.ItemID != "" && canonicalID(id) != canonicalID(sample.ItemID)) {
-			return nil, requestError(method, ErrorKindProtocol, ValidationError("unexpected history item id"))
+		if err != nil || !positiveDecimalID(id) || (sample.Target.itemID != "" && canonicalID(id) != canonicalID(sample.Target.itemID)) {
+			return nil, requestError(method, ErrorKindProtocol, errors.New("unexpected history item id"))
 		}
-		rows[i] = HistoryPushResult{ItemID: id, Error: data.Error}
+		rows[i] = HistoryPushResult{ItemID: ItemID(id), Error: failure}
 	}
 	return rows, nil
 }

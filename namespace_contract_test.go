@@ -150,7 +150,7 @@ func TestEveryExposedSelectorHasAResultField(t *testing.T) {
 			if !selector.IsValid() {
 				t.Fatal("missing public selector field")
 			}
-			selector.Set(reflect.ValueOf("extend"))
+			selector.Set(reflect.ValueOf(Extend()))
 			args, err := queryArguments(tt.method, params.Interface())
 			if err != nil {
 				t.Fatal(err)
@@ -176,9 +176,12 @@ func TestEveryExposedSelectorHasAResultField(t *testing.T) {
 				t.Fatalf("selected %s was discarded: %s", tt.field, encoded)
 			}
 			assertQueryJSON(t, value, []byte(tt.value))
-			selector.Set(reflect.ValueOf("count"))
-			_, err = queryArguments(tt.method, params.Interface())
+			if reflect.TypeOf(Count()).AssignableTo(selector.Type()) != tt.count {
+				t.Fatalf("wrong selector type %v", selector.Type())
+			}
 			if tt.count {
+				selector.Set(reflect.ValueOf(Count()))
+				_, err = queryArguments(tt.method, params.Interface())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -191,8 +194,6 @@ func TestEveryExposedSelectorHasAResultField(t *testing.T) {
 					t.Fatal(err)
 				}
 				assertQueryJSON(t, encoded, []byte(`{"`+tt.field+`":"0"}`))
-			} else {
-				assertQueryError(t, err, tt.method, ErrorKindInvalidParams)
 			}
 		})
 	}

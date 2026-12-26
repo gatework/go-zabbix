@@ -3,6 +3,7 @@ package zabbix
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 )
 
@@ -14,14 +15,14 @@ func (c *Client) ServerInfo() ServerInfoAPI { return ServerInfoAPI{c} }
 
 // ServerInfo describes the ServerInfo object.
 type ServerInfo struct {
-	ServerID   string `json:"serverid,omitempty"`
-	LastAccess int64  `json:"lastaccess,omitempty"`
+	ServerID   ServerID `json:"serverid,omitempty"`
+	LastAccess int64    `json:"lastaccess,omitempty"`
 }
 
 // ServerInfoGetParams selects server identity and last access.
 type ServerInfoGetParams struct {
-	ServerID string `json:"serverid"`
-	Output   any    `json:"output,omitempty"`
+	ServerID ServerID  `json:"serverid"`
+	Output   Selection `json:"output,omitzero"`
 }
 
 // Get retrieves an HA cluster or server heartbeat without a bearer token.
@@ -48,6 +49,15 @@ func (s ServerInfoAPI) Get(ctx context.Context, params ServerInfoGetParams) (*Se
 	if err != nil {
 		return nil, err
 	}
+	if !isEmptyArray(raw) {
+		var id json.RawMessage
+		if err := decodeProtocolObject(raw, map[string]any{"serverid": &id}); err != nil {
+			return nil, resultError(method, err)
+		}
+		if id != nil && out.ServerID == "" {
+			return nil, requestError(method, ErrorKindProtocol, errResultIdentity)
+		}
+	}
 	// Omitted output and "extend" both request the ID. An explicit field
 	// list may legitimately ask for only the last access time.
 	expectID := true
@@ -59,7 +69,7 @@ func (s ServerInfoAPI) Get(ctx context.Context, params ServerInfoGetParams) (*Se
 		expectID = slices.Contains(fields, "serverid")
 	}
 	if (expectID || out.ServerID != "") && out.ServerID != params.ServerID {
-		return nil, requestError(method, ErrorKindProtocol, ValidationError("missing or unexpected server information"))
+		return nil, requestError(method, ErrorKindProtocol, errors.New("missing or unexpected server information"))
 	}
 	return out, nil
 }
