@@ -23,6 +23,8 @@ type metricRPC struct {
 		GroupIDs    []zabbix.HostGroupID
 		EventIDs    []zabbix.EventID
 		TriggerIDs  []zabbix.TriggerID
+		ObjectIDs   []string
+		Recent      *bool
 		SelectItems []string
 		HostIDs     []string
 		ItemIDs     []string
@@ -81,12 +83,12 @@ func TestMetrics_TrafficBatch(t *testing.T) {
 		switch rpc.Method {
 		case "host.get":
 			if slices.Equal(rpc.Params.HostIDs, []string{"1"}) {
-				return []zabbix.Host{{HostID: "1"}}
+				return []zabbix.Host{{HostID: "1", Status: "0", MaintenanceStatus: "0"}}
 			}
 			if !slices.Equal(rpc.Params.HostIDs, []string{"1", "2"}) {
 				t.Errorf("host IDs = %v", rpc.Params.HostIDs)
 			}
-			return []zabbix.Host{{HostID: "2"}, {HostID: "1"}}
+			return []zabbix.Host{{HostID: "2", Status: "0", MaintenanceStatus: "0"}, {HostID: "1", Status: "0", MaintenanceStatus: "0"}}
 		case "item.get":
 			if slices.Equal(rpc.Params.ItemIDs, []string{"10"}) {
 				return []zabbix.Item{rateItem("1", "10")}
@@ -148,7 +150,7 @@ func TestMetrics_TrafficBatchIsolatesFailures(t *testing.T) {
 	client := newMetricClient(t, func(_ context.Context, rpc metricRPC) any {
 		switch rpc.Method {
 		case "host.get":
-			return []zabbix.Host{{HostID: "1"}}
+			return []zabbix.Host{{HostID: "1", Status: "0", MaintenanceStatus: "0"}}
 		case "item.get":
 			if !slices.Equal(rpc.Params.ItemIDs, []string{"10", "11", "12", "13", "14", "15", "16"}) {
 				t.Errorf("invalid query or invisible host escaped: %v", rpc.Params.ItemIDs)
@@ -256,7 +258,7 @@ func testTrafficBatchCancellation(t *testing.T, want error) {
 		client := newMetricClient(t, func(ctx context.Context, rpc metricRPC) any {
 			switch rpc.Method {
 			case "host.get":
-				return []zabbix.Host{{HostID: "1"}}
+				return []zabbix.Host{{HostID: "1", Status: "0", MaintenanceStatus: "0"}}
 			case "item.get":
 				return items
 			}
@@ -309,7 +311,7 @@ func TestMetrics_TrafficBatchSharedFailure(t *testing.T) {
 					return want
 				}
 				if rpc.Method == "host.get" {
-					return []zabbix.Host{{HostID: "1"}}
+					return []zabbix.Host{{HostID: "1", Status: "0", MaintenanceStatus: "0"}}
 				}
 				t.Errorf("unexpected RPC after lookup failure: %s", rpc.Method)
 				return nil
@@ -348,7 +350,7 @@ func TestMetrics_TrafficCredentialChangesDiscardResults(t *testing.T) {
 				}
 				switch rpc.Method {
 				case "host.get":
-					return []zabbix.Host{{HostID: "1"}}
+					return []zabbix.Host{{HostID: "1", Status: "0", MaintenanceStatus: "0"}}
 				case "item.get":
 					return []zabbix.Item{rateItem("1", "10")}
 				default:
@@ -385,7 +387,7 @@ func TestMetrics_TrafficBatchDistinguishesWindowsAndModes(t *testing.T) {
 		calls.Add(1)
 		switch rpc.Method {
 		case "host.get":
-			return []zabbix.Host{{HostID: "1"}}
+			return []zabbix.Host{{HostID: "1", Status: "0", MaintenanceStatus: "0"}}
 		case "item.get":
 			if !slices.Equal(rpc.Params.ItemIDs, []string{"10"}) {
 				t.Errorf("metadata lookup failed to deduplicate item IDs: %v", rpc.Params.ItemIDs)
@@ -400,7 +402,7 @@ func TestMetrics_TrafficBatchDistinguishesWindowsAndModes(t *testing.T) {
 	}).Metrics()
 	results, err := m.TrafficBatch(t.Context(), []zabbix.TrafficQuery{
 		{HostID: "1", ItemID: "10", Till: 3600},
-		{HostID: "1", ItemID: "10", Till: 3600, UseTrends: true},
+		{HostID: "1", ItemID: "10", From: 3600, Till: 7199, UseTrends: true},
 		{HostID: "1", ItemID: "10", Till: 7200},
 	})
 	if err != nil || len(results) != 3 || calls.Load() != 5 {

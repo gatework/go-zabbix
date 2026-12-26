@@ -34,7 +34,7 @@ func TestMetrics_ElasticsearchResponses(t *testing.T) {
 		calls.Add(1)
 		switch rpc.Method {
 		case "host.get":
-			return []zabbix.Host{{HostID: "1"}}
+			return []zabbix.Host{{HostID: "1", Status: "0", MaintenanceStatus: "0"}}
 		case "item.get":
 			return []zabbix.Item{rateItem("1", id)}
 		case "trend.get":
@@ -56,7 +56,7 @@ func TestMetrics_ElasticsearchResponses(t *testing.T) {
 	}
 	results, err := client.Metrics().TrafficBatch(t.Context(), []zabbix.TrafficQuery{
 		{HostID: "1", ItemID: zabbix.ItemID(id), From: 3500, Till: 3600},
-		{HostID: "1", ItemID: zabbix.ItemID(id), From: 3500, Till: 3600, UseTrends: true},
+		{HostID: "1", ItemID: zabbix.ItemID(id), From: 3600, Till: 7199, UseTrends: true},
 	})
 	if err != nil || len(results) != 2 || calls.Load() != 6 {
 		t.Fatalf("series=%d calls=%d err=%v", len(results), calls.Load(), err)
@@ -179,7 +179,7 @@ func TestMetrics_TrafficBatchRejectsDuplicateSampleFields(t *testing.T) {
 			client := newMetricClient(t, func(_ context.Context, rpc metricRPC) any {
 				switch rpc.Method {
 				case "host.get":
-					return []zabbix.Host{{HostID: "1"}}
+					return []zabbix.Host{{HostID: "1", Status: "0", MaintenanceStatus: "0"}}
 				case "item.get":
 					return []zabbix.Item{rateItem("1", "10")}
 				default:

@@ -117,3 +117,12 @@ separate from a JSON-RPC API token or login-session bearer credential.
 
 **Chart image**: The PNG rendered by the Zabbix frontend for item IDs or a graph
 ID and an explicit time range. A graph API object describes configuration only.
+
+A **monitoring observation** ties explicitly selected items to one visible
+host, their discovery rules, triggers, unresolved problems and trigger events
+in a fixed time window. It preserves sample timestamps and alert scope.
+The caller decides which port the items represent and whether the evidence
+is fresh enough to proceed.
+
+A **complete trend hour** is a UTC hour wholly contained in an inclusive
+query window. History supplies the observations for any remaining seconds.

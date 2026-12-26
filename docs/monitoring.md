@@ -36,6 +36,33 @@ deduplicates by item ID and sorts by name then numeric ID before returning
 up to 200. `HasMore` reports a further eligible item in the merged candidates.
 A failed branch fails the search. A blank keyword uses one request.
 
+## Inspect a port before and after a change
+
+`Metrics().Observe(ctx, ObservationQuery{...})` accepts one positive host ID
+and up to 64 distinct positive item IDs. Empty selection performs no I/O.
+A missing or foreign item, conflicting identity, invalid trigger state,
+missing or invalid alert severity or changed credential generation discards
+the result. The operation makes up to five requests.
+
+1. `host.get` and `item.get` read the monitoring and maintenance flags, item
+   status and support state, key, tags, discovery metadata, master item,
+   SNMP OID, last value and its seconds and nanoseconds. Returned items
+   follow input order. Inspect the discovery rule's host, template and
+   discovery status when correlating an interface after rediscovery.
+2. `trigger.get` selects triggers containing a requested item. Inspect the
+   other expression items for cross-host dependencies. An empty trigger
+   set skips both alert calls.
+3. `problem.get` requests unresolved problems, including older incidents.
+   `event.get` uses the inclusive `From` and `Till` Unix seconds. An event
+   can have recovered before the query. Each list of triggers, problems or
+   events is capped at 200 with one extra row to detect `Partial`.
+
+Visible evidence depends on API permissions. Missing triggers or no open
+problems alone cannot prove a link is healthy. Requests are sequential
+and do not form a point-in-time snapshot. Compare each `LastClock` and
+`LastNS` to the readback time and a freshness limit. Poll with an application
+deadline when waiting for the next collection. Keep polling read-only.
+
 ## Fetch a period
 
 ```go
@@ -52,6 +79,9 @@ applications that need their own configuration or error mapping around the SDK.
 Use `HostID` and `ItemID` in that interface. Supply `RateUnitBitsPerSecond`
 or `RateUnitBytesPerSecond` and the actual Zabbix `State` on each
 `MonitoredItem`. A missing state or a state other than `"0"` prevents sampling.
+`MonitoredHost.Collecting()` requires an enabled host and either no maintenance
+or maintenance with data collection. Custom sources must supply those flags.
+Eligibility alone gives no information about sample age.
 
 | Operation | Bound and meaning |
 | --- | --- |
@@ -67,14 +97,26 @@ evidence. An observed zero remains zero. History buckets preserve the order
 of samples from the same second. They average observations and insert gap
 markers using the larger of five minutes and three times the median cadence.
 
-Trend points require whole UTC hours and positive counts. The plot uses
+A `UseTrends` query reads complete UTC hours from `trend.get` and each
+partial hour from `history.get`. A window with no complete hour makes one
+history request. For an inclusive range of 3500 through 7300 Unix seconds,
+the single complete hour covers 3600 through 7199. History supplies 3500
+through 3599 and 7200 through 7300. A peak outside the window cannot leak in.
+An unavailable boundary history leaves a visible gap.
+
+Trend points require whole UTC hours, positive counts and an average no
+higher than the maximum. The plot uses
 `value_avg` weighted by observation count, including repeated hours. The peak
 uses `value_max` before downsampling and includes the truncation probe.
 Both readers check item ownership across the entire response, even if a
 server returns more rows than the requested limit.
 
 `Partial` means the received observations cannot prove the complete period's
-peak. `trend.get` does not support sorting, so a truncated result cannot be
+peak. Its independent causes are `Truncated` (server limit exceeded),
+`Invalid` (invalid rate or aggregate) and `Missing` (empty interval, missing
+hour or history gap). `SampleCount` counts valid history rows and hourly
+aggregates, with the underlying aggregate count used for weighting.
+`trend.get` does not support sorting, so a truncated result cannot be
 called the newest 201 hours. Use the lower-level typed queries to partition
 longer windows when a complete export is required.
 
@@ -95,8 +137,9 @@ See the [four-series example](../example_migration_test.go).
    entry. The SDK only receives host IDs, item IDs, windows and sampling modes.
 2. One `host.get` and one `item.get` resolve the distinct eligible IDs. The SDK
    checks that each item belongs to its requested host. Each distinct valid
-   query then uses one bounded `history.get` or `trend.get`. Four independent
-   series therefore need at most six RPCs. At most four sample requests run
+   query then uses one bounded history read or a trend read with up to two
+   boundary history reads. Four independent history series need up to six
+   RPCs. Four mixed series need up to fourteen. At most four sample requests run
    concurrently per batch. Different windows or modes use separate reads.
 3. Check the returned error first. A shared lookup failure, cancellation or
    credential change discards the batch. The SDK pins a credential generation

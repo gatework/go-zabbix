@@ -540,3 +540,28 @@ func checkReplacementProtocolError(t *testing.T, err error, stage zabbix.Interfa
 		t.Fatalf("expected protocol error for %s during %s", method, stage)
 	}
 }
+
+func TestReplaceVerifiedRejectsInvalidEffectiveInterfaces(t *testing.T) {
+	t.Parallel()
+	for _, version := range []zabbix.Version{zabbix.Version74, zabbix.Version80} {
+		for _, tc := range []struct {
+			name               string
+			primary, secondary zabbix.HostInterfaceUpdateInput
+		}{
+			{name: "empty inherited DNS", primary: zabbix.HostInterfaceUpdateInput{UseIP: new(0)}},
+			{name: "empty active IP", primary: zabbix.HostInterfaceUpdateInput{IP: new(" ")}},
+			{name: "no default", primary: zabbix.HostInterfaceUpdateInput{Main: new(0)}},
+			{name: "duplicate default", secondary: zabbix.HostInterfaceUpdateInput{Main: new(1)}},
+		} {
+			t.Run(string(version)+"/"+tc.name, func(t *testing.T) {
+				t.Parallel()
+				rpc := replacementFixtureFor(t, version, observed(primary, secondary))
+				a, b := tc.primary, tc.secondary
+				a.InterfaceID, b.InterfaceID = new(zabbix.HostInterfaceID("41")), new(zabbix.HostInterfaceID("42"))
+				p := zabbix.HostInterfaceReplaceParams{HostID: "7", Interfaces: []zabbix.HostInterfaceUpdateInput{a, b}}
+				_, err := rpc.client.HostInterface().ReplaceVerified(t.Context(), p, []zabbix.HostInterfaceID{"41", "42"})
+				checkReplacementError(t, err, zabbix.InterfaceReplaceStagePreflight, nil)
+			})
+		}
+	}
+}

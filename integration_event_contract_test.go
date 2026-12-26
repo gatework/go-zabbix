@@ -48,6 +48,17 @@ func integrationProblemEvent(t *testing.T, c *Client, ctx context.Context) (Host
 				if related.TriggerID != triggerID || len(related.Items) != 1 || related.Items[0].ItemID != itemID || related.Items[0].HostID != hostID {
 					t.Fatal("unexpected trigger event ownership")
 				}
+				snapshot, err := c.Metrics().Observe(poll, ObservationQuery{
+					HostID: hostID, ItemIDs: []ItemID{itemID}, Till: time.Now().Add(time.Minute).Unix(),
+				})
+				integrationCheck(t, err)
+				if snapshot.Partial || snapshot.Host.HostID != hostID || len(snapshot.Items) != 1 ||
+					snapshot.Items[0].LastValue != "1" || snapshot.Items[0].LastClock == "" || snapshot.Items[0].LastNS == "" ||
+					len(snapshot.Triggers) != 1 || snapshot.Triggers[0].TriggerID != triggerID ||
+					len(snapshot.Problems) != 1 || snapshot.Problems[0].EventID != events[0].EventID ||
+					len(snapshot.Events) == 0 || snapshot.Events[0].ObjectID != EventObjectID(triggerID) {
+					t.Fatal("incomplete monitoring observation")
+				}
 				return hostID, events[0].EventID
 			}
 		}

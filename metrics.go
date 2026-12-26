@@ -42,9 +42,19 @@ func validMetricWindow(from, till int64) bool {
 
 // MonitoredHost is a validated device identity used for monitoring.
 type MonitoredHost struct {
-	ID   HostID `json:"id"`
-	Name string `json:"name"`
-	Host string `json:"host"`
+	ID                HostID `json:"id"`
+	Name              string `json:"name"`
+	Host              string `json:"host"`
+	Status            string `json:"status"`
+	MaintenanceStatus string `json:"maintenanceStatus"`
+	MaintenanceType   string `json:"maintenanceType"`
+}
+
+// Collecting reports whether monitoring is enabled and maintenance permits
+// data collection. An unknown state cannot establish sampling eligibility.
+func (h MonitoredHost) Collecting() bool {
+	return h.Status == "0" && (h.MaintenanceStatus == "0" ||
+		h.MaintenanceStatus == "1" && h.MaintenanceType == "0")
 }
 
 // MonitoredHostList is a bounded host search result; HasMore reports truncation.

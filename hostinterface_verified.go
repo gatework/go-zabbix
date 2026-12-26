@@ -5,6 +5,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // InterfaceError identifies a failure to verify host interfaces.
@@ -249,12 +250,17 @@ func (s HostInterfaceAPI) interfaceSnapshot(ctx context.Context, hostID HostID) 
 	}
 	items := hosts[0].Interfaces.Items
 	result := make(interfaceSnapshot, len(items))
+	endpoints := make([]interfaceConfig, 0, len(items))
 	for _, item := range items {
 		key := canonicalID(item.InterfaceID)
 		if _, duplicate := result[key]; duplicate || !item.validFor(string(hostID), s.client.version) {
 			return nil, InterfaceErrorMismatch
 		}
 		result[key] = item
+		endpoints = append(endpoints, item.config())
+	}
+	if err := validateEndpoints(endpoints); err != nil {
+		return nil, InterfaceErrorMismatch
 	}
 	return result, nil
 }
@@ -346,7 +352,7 @@ func (before interfaceSnapshot) desired(inputs []HostInterfaceUpdateInput, versi
 		}
 		want[i] = c
 	}
-	return want, nil
+	return want, validateEndpoints(want)
 }
 
 func (before interfaceSnapshot) verify(after interfaceSnapshot, inputs []HostInterfaceUpdateInput, want []interfaceConfig, ids []string) error {
@@ -382,6 +388,33 @@ func (before interfaceSnapshot) verify(after interfaceSnapshot, inputs []HostInt
 		v, found := after[id]
 		if !found || existed != (input.InterfaceID != nil) || v.config() != want[i] {
 			return InterfaceErrorMismatch
+		}
+	}
+	return nil
+}
+
+// validateEndpoints checks the complete effective set. A patch can change
+// the address selector without supplying a new address, or retain the old
+// primary while promoting a second interface of the same type.
+func validateEndpoints(endpoints []interfaceConfig) error {
+	primary := make(map[string]int)
+	for _, endpoint := range endpoints {
+		address := endpoint.ip
+		if endpoint.useIP == "0" {
+			address = endpoint.dns
+		}
+		if strings.TrimSpace(address) == "" {
+			return ValidationError("the selected interface address must not be empty")
+		}
+		count := primary[endpoint.kind]
+		if endpoint.main == "1" {
+			count++
+		}
+		primary[endpoint.kind] = count
+	}
+	for _, count := range primary {
+		if count != 1 {
+			return ValidationError("each interface type requires exactly one default")
 		}
 	}
 	return nil

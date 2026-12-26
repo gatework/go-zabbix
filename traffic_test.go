@@ -21,7 +21,7 @@ type trafficFixture struct {
 }
 
 func (s *trafficFixture) Host(context.Context, zabbix.HostID) (zabbix.MonitoredHost, error) {
-	return zabbix.MonitoredHost{ID: "1", Name: "router", Host: "router"}, nil
+	return zabbix.MonitoredHost{ID: "1", Name: "router", Host: "router", Status: "0", MaintenanceStatus: "0"}, nil
 }
 
 func (s *trafficFixture) Item(context.Context, zabbix.ItemID) (zabbix.MonitoredItem, error) {
@@ -68,8 +68,14 @@ func TestReadTraffic_GoAdminGolden(t *testing.T) {
 			source := &trafficFixture{samples: tc.Samples, trends: tc.Aggregates, item: zabbix.MonitoredItem{
 				ID: "10", HostID: "1", Status: "0", State: "0", ValueType: "0", Units: zabbix.RateUnit(tc.Units),
 			}}
+			// The legacy trend vectors are keyed by hour starts. Include the
+			// full last hour to test identical aggregates under inclusive bounds.
+			till := tc.Till
+			if tc.Trends {
+				till += 3599
+			}
 			got, err := zabbix.ReadTraffic(t.Context(), source, zabbix.TrafficQuery{
-				HostID: "1", ItemID: "10", From: tc.From, Till: tc.Till, UseTrends: tc.Trends,
+				HostID: "1", ItemID: "10", From: tc.From, Till: till, UseTrends: tc.Trends,
 			})
 			if err != nil {
 				t.Fatal(err)

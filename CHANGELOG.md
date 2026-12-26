@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+## v0.9.0 - 2026-12-26
+
+- Add bounded `Metrics.Observe` for item ownership, latest samples, triggers, unresolved problems and window events.
+- Require monitoring and maintenance flags in custom traffic sources. Use history at partial-hour boundaries and report missing, truncated and invalid data independently.
+- Reject merged interface sets with a blank selected address or no unique default for a represented type before writing.
+
 ## v0.8.0 - 2026-12-25
 
 - **Breaking**. Use resource-specific IDs, keyed maps and receipts. Build projections, exact filters and text searches with typed values. See the [migration guide](MIGRATION.md).

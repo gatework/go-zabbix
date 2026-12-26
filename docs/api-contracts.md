@@ -111,7 +111,10 @@ need server validation.
   `ItemPrototype().GetByHostGroups` resolves visible hosts before querying
   their prototypes. `Event().TriggerItems` checks the source before reading
   the trigger. `Metrics().ResolveRateBindings` checks host and item ownership
-  without fetching samples. A duplicate identity or conflicting ownership
+  without fetching samples. `Metrics().Observe` scopes each selected item to
+  one host, validates trigger membership and bounds alert reads by trigger
+  ID. Open problems include pre-existing incidents. Only events are time
+  bounded. A duplicate identity or conflicting ownership
   field stops the sequence. Verified interface replacement checks each
   snapshot, including readable SNMP details. The caller retains
   application-level access checks and coordinates concurrent writers.
@@ -137,7 +140,9 @@ need server validation.
 - An explicit empty field list permits a singleton to return `[]` and the
   APM services to return one `[]` per matching record. The SDK preserves the
   number of matches and keeps the ordinary object checks for other queries.
-- `ReplaceVerified` compares all applicable non-secret SNMP fields, with
+- `ReplaceVerified` requires a nonblank selected address and exactly one
+  default per represented interface type after merging retained settings.
+  It compares all applicable non-secret SNMP fields, with
   retries on 8.0. It retains acknowledged IDs on readback failure and lists
   submitted secret names in `UnverifiedFields()`. Only readable settings
   participate in matching new interfaces when the server returns host IDs.

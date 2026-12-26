@@ -42,7 +42,9 @@ func BenchmarkTrendPoints(b *testing.B) {
 			}
 			b.ReportAllocs()
 			for b.Loop() {
-				trendPoints(rows, 0, tc.hours*3600, 8)
+				g := newHourGrid(0, tc.hours*3600-1)
+				g.addTrends(rows, 0, tc.hours*3600-1, 8)
+				g.points()
 			}
 		})
 	}

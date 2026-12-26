@@ -22,7 +22,7 @@ func (m Metrics) Hosts(ctx context.Context, keyword string) (MonitoredHostList, 
 	}
 	rows, err := queryMetrics(ctx, m, func(ctx context.Context) ([]MonitoredHost, error) {
 		return getProjection(ctx, m.client, "host.get", HostGetParams{
-			Output:      Fields("hostid", "name", "host"),
+			Output:      metricHostOutput(),
 			Search:      Search{"name": Text(keyword), "host": Text(keyword)},
 			SearchByAny: true,
 			SortField:   []string{"name"},
@@ -136,7 +136,7 @@ func (m Metrics) searchItems(ctx context.Context, hostID HostID, field, keyword 
 func (m Metrics) hostsByID(ctx context.Context, ids []HostID) ([]MonitoredHost, error) {
 	return queryMetrics(ctx, m, func(ctx context.Context) ([]MonitoredHost, error) {
 		return getProjection(ctx, m.client, "host.get", HostGetParams{
-			Output: Fields("hostid", "name", "host"), HostIDs: ids, Limit: len(ids) + 1,
+			Output: metricHostOutput(), HostIDs: ids, Limit: len(ids) + 1,
 		}, decodeMonitoredHost)
 	})
 }
@@ -150,9 +150,13 @@ func (m Metrics) itemsByID(ctx context.Context, ids []ItemID) ([]MonitoredItem, 
 }
 
 func decodeMonitoredHost(raw []byte, row *MonitoredHost) error {
-	return decodeProtocolObject(raw, map[string]any{
-		"hostid": &row.ID, "name": &row.Name, "host": &row.Host,
-	})
+	var h Host
+	if err := decodeObservedHost(raw, &h); err != nil {
+		return err
+	}
+	*row = MonitoredHost{ID: h.HostID, Name: h.Name, Host: h.Host,
+		Status: h.Status, MaintenanceStatus: h.MaintenanceStatus, MaintenanceType: h.MaintenanceType}
+	return nil
 }
 
 func decodeMonitoredItem(raw []byte, row *MonitoredItem) error {

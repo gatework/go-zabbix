@@ -1,3 +1,23 @@
+# Migrating from v0.8.0 to v0.9.0
+
+- Populate `MonitoredHost.Status`, `MaintenanceStatus` and `MaintenanceType`
+  in custom traffic sources and fixtures. Normal operation requires status
+  `"0"` and maintenance status `"0"`. Active maintenance must explicitly
+  allow collection with type `"0"`. A visible binding can remain valid even
+  when `Sampleable` is false. Check timestamps separately.
+- `TrafficQuery` uses inclusive Unix seconds. Pass the last second of the
+  last complete hour for a pure trend range. A partial hour needs history
+  access. Budget up to three sample reads per unique trend query. Surface
+  `Missing`, `Invalid` and `Truncated` separately. Each sets `Partial`.
+  Keep stale current values separate from historical coverage.
+- `ReplaceVerified` checks the merged interface settings before writing.
+  Set a replacement primary if removing the current one. Supply the
+  selected IP or DNS address if the retained interface has no such value.
+- Use `Observe` with one host and distinct item IDs for read-only checks
+  before and after changes. The event bounds do not constrain unresolved
+  problems or latest item values. Verify `LastClock` and `LastNS` against
+  the application readback time and inspect the resulting ownership chain.
+
 # Migrating from v0.7.0
 
 Version v0.8.0 breaks Go source compatibility. Keep the import path, Go 1.26
@@ -257,6 +277,17 @@ preserve input order and duplicates. A shared failure discards the results.
 Check each `Err` before using `Host` and `Item`. A valid binding can have
 `Sampleable == false`. Use `TrafficBatch` for the actual series. See the
 [consumer examples](example_migration_test.go).
+
+## Read monitoring evidence
+
+```go
+func evidence(ctx context.Context, client *zabbix.Client, from, till int64) (zabbix.Observation, error) {
+	return client.Metrics().Observe(ctx, zabbix.ObservationQuery{
+		HostID: "10084", ItemIDs: []zabbix.ItemID{"42001", "42002", "42003"},
+		From: from, Till: till,
+	})
+}
+```
 
 ## Changes in failure handling
 

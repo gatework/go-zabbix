@@ -17,12 +17,12 @@ and [Codex with the official Zabbix MCP server](docs/mcp.md).
 Run this command in your application's Go module.
 
 ```sh
-go get github.com/gatework/go-zabbix@v0.8.0
+go get github.com/gatework/go-zabbix@v0.9.0
 ```
 
-To develop against a local checkout next to your application, use
-`go work init . ../go-zabbix` or add it to an existing workspace with
-`go work use ../go-zabbix`.
+Version v0.9.0 introduces `Metrics.Observe`. Custom traffic sources must
+provide host monitoring and maintenance flags. Check the
+[migration guide](MIGRATION.md) before upgrading.
 
 ## Read hosts with an API token
 
@@ -145,8 +145,35 @@ Each lookup makes at most two API requests and fails if the credentials change b
 | Method | Inputs and results |
 | --- | --- |
 | `client.ItemPrototype().GetByHostGroups(ctx, groupIDs)` | Resolves `[]zabbix.HostGroupID` to visible hosts and returns `[]zabbix.ItemPrototype`. Empty input or no visible hosts returns an empty result without an unrestricted lookup. |
-| `client.Metrics().ResolveRateBindings(ctx, bindings)` | Checks up to 64 `zabbix.RateBinding{HostID: "10084", ItemID: "42001"}` pairs and returns `[]zabbix.RateBindingResult` in input order. Check each result's `Err` before using `Host` and `Item`. `Sampleable` reports current availability without reading samples. |
+| `client.Metrics().ResolveRateBindings(ctx, bindings)` | Checks up to 64 `zabbix.RateBinding{HostID: "10084", ItemID: "42001"}` pairs and returns `[]zabbix.RateBindingResult` in input order. Check each result's `Err` before using `Host` and `Item`. `Sampleable` reports collection eligibility without reading samples. |
 | `client.Event().TriggerItems(ctx, id)` | Resolves one `zabbix.EventID` to a `zabbix.TriggerItemsResult` containing `EventID`, `TriggerID` and `Items` (`[]zabbix.Item`). The application selects the relevant items. |
+
+## Observe one monitored port
+
+Pass the exact item IDs already authorized for one host. The SDK obtains host
+and maintenance state, item metadata and latest values, related triggers,
+unresolved problems and trigger events within the inclusive window.
+
+```go
+func observe(ctx context.Context, client *zabbix.Client, from, till time.Time) error {
+    o, err := client.Metrics().Observe(ctx, zabbix.ObservationQuery{
+        HostID: "10084", ItemIDs: []zabbix.ItemID{"42001", "42002", "42003"},
+        From: from.Unix(), Till: till.Unix(),
+    })
+    if err != nil {
+        return err
+    }
+    fmt.Println(o.Host.Status, o.Host.MaintenanceStatus, o.Partial, len(o.Problems), len(o.Events))
+    for _, item := range o.Items {
+        fmt.Println(item.ItemID, item.Status, item.State, item.LastClock, item.LastNS)
+    }
+    return nil
+}
+```
+
+Latest values can predate the window. Inspect discovery ownership, coverage
+and each sample timestamp before deciding whether a port recovered. A trigger
+can reference more than one host. See the [monitoring guide](docs/monitoring.md).
 
 ## Device traffic and alert images
 
@@ -179,7 +206,9 @@ func showTraffic(ctx context.Context, client *zabbix.Client, from, till time.Tim
 }
 ```
 
-These four series use at most six RPCs. A missing item affects its own
+These four history series use at most six RPCs. With `UseTrends`, complete
+UTC hours come from trends and up to two boundary fragments from history.
+`Truncated`, `Invalid` or `Missing` each imply `Partial`. A missing item affects its own
 result. Shared lookup errors, cancellation or a credential change discard
 the batch. The [monitoring guide](docs/monitoring.md) describes the limits.
 
@@ -313,7 +342,9 @@ and `Autoregistration().Update` return only an error.
 
 Omitting an interface during replacement can remove it. Use
 `HostInterface().ReplaceVerified(ctx, params, expectedIDs)` to check the full
-editable set, perform one write and verify the result. Zabbix 7.4 acknowledges
+editable set, perform one write and verify the result. Before writing, the
+combined settings must select a nonblank address on each interface and
+exactly one default per represented interface type. Zabbix 7.4 acknowledges
 interface IDs via `hostinterface.replacehostinterfaces`. Zabbix 8.0 acknowledges
 the host via `host.update`. `ObservedIDs()` returns verified IDs in lexical order.
 The SDK compares readable SNMP settings. `UnverifiedFields()` lists submitted

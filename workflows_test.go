@@ -22,7 +22,7 @@ func TestRateBindings(t *testing.T) {
 			if !slices.Equal(req.Params.HostIDs, []string{"1", "2", "3"}) {
 				t.Fatal("unbounded host lookup")
 			}
-			return []zabbix.Host{{HostID: "1"}, {HostID: "2"}}
+			return []zabbix.Host{{HostID: "1", Status: "0", MaintenanceStatus: "0"}, {HostID: "2", Status: "0", MaintenanceStatus: "0"}}
 		case "item.get":
 			if !slices.Equal(req.Params.ItemIDs, []string{"10", "11", "12", "13", "14", "15"}) {
 				t.Fatal("unbounded item lookup")
@@ -137,7 +137,7 @@ func TestScopedReadFailures(t *testing.T) {
 					}
 					switch req.Method {
 					case "host.get":
-						return []zabbix.Host{{HostID: "1"}}
+						return []zabbix.Host{{HostID: "1", Status: "0", MaintenanceStatus: "0"}}
 					case "item.get":
 						return []zabbix.Item{rateItem("1", "10")}
 					case "event.get":

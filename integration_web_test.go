@@ -90,7 +90,9 @@ func integrationTrafficSample(t *testing.T, client *Client, ctx context.Context,
 				HostID: hostID, ItemID: itemID, From: till.Add(-time.Hour).Unix(), Till: till.Unix(),
 			})
 			integrationCheck(t, err)
-			if series.SampleCount == 1 && !series.Partial && series.CurrentBPS != nil &&
+			// One fresh sample proves the latest reading but leaves almost
+			// the entire hour without evidence.
+			if series.SampleCount == 1 && series.Partial && series.Missing && !series.Truncated && !series.Invalid && series.CurrentBPS != nil &&
 				*series.CurrentBPS == 12345 && series.PeakBPS != nil && *series.PeakBPS == 12345 {
 				return
 			}
