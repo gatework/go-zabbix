@@ -1,5 +1,20 @@
 # SDK verification
 
+## v0.9.0
+
+The isolated 7.4.16 and 8.0.1 stacks exercised a trapper discovery rule
+inherited from a disposable template. Both returned the discovered item's
+prototype, tags, owning host and parent rule. A separate trigger test checked
+the latest sample clock and nanoseconds, open problem and window event.
+`TestIntegrationTrafficBatch` uses complete trend hours and
+`TestIntegrationWebCharts` checks partial history. These fixtures exercise
+API relationships without polling a switch.
+
+The offline tests include incorrect ownership, credential rotation,
+truncation, invalid rates, stale values, edge history and merged interface
+defaults. `FuzzTrafficPoints` passed an eight-second run on Go 1.27.5 with
+two workers. The [monitoring guide](monitoring.md) defines the new semantics.
+
 ## v0.8.0
 
 Local checks on 2026-12-25 used macOS arm64 and `GOWORK=off`. See the

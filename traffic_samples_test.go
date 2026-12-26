@@ -16,7 +16,7 @@ func TestMetrics_TrafficBatchUsesIndependentProbes(t *testing.T) {
 	m := newMetricClient(t, func(_ context.Context, rpc metricRPC) any {
 		switch rpc.Method {
 		case "host.get":
-			return []zabbix.Host{{HostID: "1"}}
+			return []zabbix.Host{{HostID: "1", Status: "0", MaintenanceStatus: "0"}}
 		case "item.get":
 			return []zabbix.Item{rateItem("1", "10"), rateItem("1", "11")}
 		case "history.get":
@@ -40,7 +40,7 @@ func TestMetrics_TrafficBatchUsesIndependentProbes(t *testing.T) {
 	}).Metrics()
 	got, err := m.TrafficBatch(t.Context(), []zabbix.TrafficQuery{
 		{HostID: "1", ItemID: "10", Till: 12000},
-		{HostID: "1", ItemID: "11", Till: 200 * 3600, UseTrends: true},
+		{HostID: "1", ItemID: "11", Till: 201*3600 - 1, UseTrends: true},
 	})
 	if err != nil || len(got) != 2 {
 		t.Fatalf("series=%d err=%v", len(got), err)
@@ -127,7 +127,8 @@ func TestReadTraffic_TrendHours(t *testing.T) {
 	if err != nil || got.SampleCount != 0 || got.PeakBPS != nil || len(got.Points) != 0 {
 		t.Errorf("off-hour sample counted: %+v, err=%v", got, err)
 	}
-	for _, till := range []int64{3601, 1000 * 3600} {
+	query.From = 3600
+	for _, till := range []int64{7199, 1000 * 3600} {
 		query.Till = till
 		got, err = zabbix.ReadTraffic(t.Context(), source, query)
 		if err != nil || len(got.Points) == 0 || got.Points[0].BPS == nil || *got.Points[0].BPS != 25 ||
@@ -185,7 +186,7 @@ func FuzzTrafficPoints(f *testing.F) {
 				count++
 				peak = max(peak, value*8)
 			}
-			if trends {
+			if trends && clock/3600*3600+3599 <= until {
 				source.trends = append(source.trends, zabbix.MetricTrend{Clock: clock / 3600 * 3600, Avg: raw, Max: raw, Count: 1})
 			} else {
 				source.samples = append(source.samples, zabbix.MetricSample{Clock: clock, Value: raw})

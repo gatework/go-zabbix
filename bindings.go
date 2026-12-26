@@ -108,7 +108,7 @@ func (m Metrics) resolveItems(ctx context.Context, bindings []RateBinding, resul
 			continue
 		}
 		results[i].Item = item
-		results[i].Sampleable = item.State == "0"
+		results[i].Sampleable = results[i].Host.Collecting() && item.State == "0"
 	}
 	return nil
 }

@@ -56,3 +56,25 @@ func ExampleWebClient_Chart() {
 	// Pass data to the application's notification attachment adapter.
 	fmt.Println("PNG bytes:", len(data))
 }
+
+func ExampleMetrics_Observe() {
+	client, err := zabbix.New("https://monitor.example/api_jsonrpc.php", zabbix.Version80, zabbix.WithAPIToken("configured-api-token"))
+	if err != nil {
+		panic(err)
+	}
+	defer client.CloseIdleConnections()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	now := time.Now()
+	o, err := client.Metrics().Observe(ctx, zabbix.ObservationQuery{
+		HostID: "10084", ItemIDs: []zabbix.ItemID{"42001", "42002", "42003"},
+		From: now.Add(-5 * time.Minute).Unix(), Till: now.Unix(),
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(o.Host.Status, o.Host.MaintenanceStatus, o.Partial, len(o.Problems), len(o.Events))
+	for _, item := range o.Items {
+		fmt.Println(item.ItemID, item.Status, item.State, item.LastClock, item.LastNS)
+	}
+}

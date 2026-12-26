@@ -84,29 +84,66 @@ func chronologicalHistory(rows []MetricSample, from, till int64) ([]MetricSample
 	return ordered, false
 }
 
-// Buckets average actual samples. A gap larger than max(5 minutes, 3 x median
-// cadence) gets a null marker in an empty bucket, keeping the plot bounded.
-// The 12,001-row query needs O(n) scratch space and O(n log n) comparisons.
-func historyPoints(rows []MetricSample, from, till int64, multiplier float64) ([]TrafficPoint, *float64, int) {
-	width := max(int64(1), (till-from+maxTrafficPoints-1)/maxTrafficPoints)
-	var buckets [maxTrafficPoints]historyBucket
-	var peak *float64
-	valid := 0
-	previous := int64(-1)
+type historyRange struct {
+	rows             []MetricSample
+	reverse, missing bool
+	gap              int64
+}
+
+func (h historyRange) at(i int) MetricSample {
+	if h.reverse {
+		i = len(h.rows) - 1 - i
+	}
+	return h.rows[i]
+}
+
+// A gap larger than max(5 minutes, 3 x median cadence) is incomplete
+// coverage even when downsampling leaves no room for a null marker.
+func inspectHistory(rows []MetricSample, from, till int64) historyRange {
 	ordered, reverse := chronologicalHistory(rows, from, till)
+	h := historyRange{rows: ordered, reverse: reverse, gap: 300}
 	if len(ordered) == 0 {
-		return []TrafficPoint{}, nil, 0
+		h.missing = true
+		return h
 	}
 	intervals := make([]int64, 0, len(ordered)-1)
-	for i := range ordered {
-		if reverse {
-			i = len(ordered) - 1 - i
+	previous := h.at(0).Clock
+	longest := previous - from
+	for i := 1; i < len(ordered); i++ {
+		clock := h.at(i).Clock
+		if clock > previous {
+			intervals = append(intervals, clock-previous)
+			longest = max(longest, clock-previous)
 		}
-		row := ordered[i]
-		if previous >= 0 && row.Clock > previous {
-			intervals = append(intervals, row.Clock-previous)
-		}
-		previous = row.Clock
+		previous = clock
+	}
+	if len(intervals) != 0 {
+		slices.Sort(intervals)
+		h.gap = max(h.gap, 3*intervals[len(intervals)/2])
+	}
+	h.missing = max(longest, till-previous) > h.gap
+	return h
+}
+
+type historyPlot struct {
+	points           []TrafficPoint
+	peak             *float64
+	count            int
+	missing, invalid bool
+}
+
+// Bucket actual samples, keeping both value and coverage information.
+// The 12,001-row query needs O(n) scratch space and O(n log n) comparisons.
+func historyPoints(rows []MetricSample, from, till int64, multiplier float64) historyPlot {
+	width := max(int64(1), (till-from+maxTrafficPoints-1)/maxTrafficPoints)
+	var buckets [maxTrafficPoints]historyBucket
+	h := inspectHistory(rows, from, till)
+	plot := historyPlot{points: make([]TrafficPoint, 0, min(maxTrafficPoints, 2*len(h.rows)+1)), missing: h.missing}
+	if len(h.rows) == 0 {
+		return plot
+	}
+	for i := range h.rows {
+		row := h.at(i)
 		index := min((row.Clock-from)/width, maxTrafficPoints-1)
 		b := &buckets[index]
 		if !b.seen {
@@ -116,84 +153,31 @@ func historyPoints(rows []MetricSample, from, till int64, multiplier float64) ([
 		value, ok := parseRate(row.Value, multiplier)
 		if !ok {
 			b.invalid = true
+			plot.invalid = true
 			continue
 		}
 		b.count++
 		b.mean += (value - b.mean) / float64(b.count)
-		valid++
-		peak = recordPeak(peak, value)
+		plot.count++
+		plot.peak = recordPeak(plot.peak, value)
 	}
-	gap := int64(300)
-	if len(intervals) != 0 {
-		slices.Sort(intervals)
-		gap = max(gap, 3*intervals[len(intervals)/2])
-	}
-	points := make([]TrafficPoint, 0, min(maxTrafficPoints, 2*len(ordered)+1))
 	lastClock, lastIndex := from, -1
 	for index, b := range buckets {
 		if !b.seen {
 			continue
 		}
-		if b.first-lastClock > gap && index > lastIndex+1 {
-			points = append(points, TrafficPoint{Clock: from + int64(lastIndex+1)*width})
+		if b.first-lastClock > h.gap && index > lastIndex+1 {
+			plot.points = append(plot.points, TrafficPoint{Clock: from + int64(lastIndex+1)*width})
 		}
 		point := TrafficPoint{Clock: b.first}
 		if b.count > 0 && !b.invalid {
 			point.BPS = new(b.mean)
 		}
-		points = append(points, point)
+		plot.points = append(plot.points, point)
 		lastClock, lastIndex = b.last, index
 	}
-	if till-lastClock > gap && lastIndex < maxTrafficPoints-1 {
-		points = append(points, TrafficPoint{Clock: till})
+	if till-lastClock > h.gap && lastIndex < maxTrafficPoints-1 {
+		plot.points = append(plot.points, TrafficPoint{Clock: till})
 	}
-	return points, peak, valid
-}
-
-type trendBucket struct {
-	mean, weight float64
-	invalid      bool
-}
-
-// Zabbix provides no ordering guarantee. Indexing the bounded time grid makes
-// plotting linear in received rows plus plotted points. Combine all rows
-// sharing a bucket by observation count, including repeated hours.
-func trendPoints(rows []MetricTrend, from, till int64, multiplier float64) ([]TrafficPoint, *float64, int) {
-	first := (from + trendHour - 1) / trendHour * trendHour
-	step := max(int64(1), ((till-first)/trendHour+maxTrafficPoints)/maxTrafficPoints) * trendHour
-	var buckets [maxTrafficPoints]trendBucket
-	var peak *float64
-	valid := 0
-	observed := false
-	for _, row := range rows {
-		if row.Clock < first || row.Clock > till || row.Clock%trendHour != 0 || row.Count <= 0 {
-			continue
-		}
-		observed = true
-		if maximum, ok := parseRate(row.Max, multiplier); ok {
-			peak = recordPeak(peak, maximum)
-		}
-		b := &buckets[(row.Clock-first)/step]
-		avg, ok := parseRate(row.Avg, multiplier)
-		if !ok {
-			b.invalid = true
-			continue
-		}
-		valid++
-		weight := float64(row.Count)
-		b.weight += weight
-		b.mean += (avg - b.mean) * (weight / b.weight)
-	}
-	if !observed {
-		return []TrafficPoint{}, peak, valid
-	}
-	points := make([]TrafficPoint, (till-first)/step+1)
-	for i := range points {
-		b := buckets[i]
-		points[i].Clock = first + int64(i)*step
-		if b.weight > 0 && !b.invalid {
-			points[i].BPS = new(b.mean)
-		}
-	}
-	return points, peak, valid
+	return plot
 }

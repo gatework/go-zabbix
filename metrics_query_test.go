@@ -95,7 +95,7 @@ func TestMetricsHostAndItemLookupsAreBoundedAndRejectWrongOwnership(t *testing.T
 		t.Fatalf("host bound: %+v %v", hosts, err)
 	}
 	assertMetricsRequest(t, requests, "host.get", `{
-		"output":["hostid","name","host"],"search":{"name":"router","host":"router"},
+		"output":["hostid","name","host","status","maintenance_status","maintenance_type"],"search":{"name":"router","host":"router"},
 		"searchByAny":true,"sortfield":["name"],"limit":51
 	}`)
 	p, requests = metricsFixture(t, map[string]any{"result": []map[string]string{
@@ -155,7 +155,7 @@ func TestMetricsHostAndItemBindings(t *testing.T) {
 		t.Fatalf("host = %+v, %v", host, err)
 	}
 	assertMetricsRequest(t, requests, "host.get", `{
-		"output":["hostid","name","host"],"hostids":["1"],"limit":2
+		"output":["hostid","name","host","status","maintenance_status","maintenance_type"],"hostids":["1"],"limit":2
 	}`)
 	p, requests = metricsFixture(t, map[string]any{"result": []map[string]string{
 		{

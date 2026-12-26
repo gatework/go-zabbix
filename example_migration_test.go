@@ -30,7 +30,7 @@ func exampleProvider(calls *atomic.Int32) *zabbix.Client {
 		case "host.get":
 			hosts := make([]zabbix.Host, 0, len(rpc.Params.HostIDs))
 			for _, id := range rpc.Params.HostIDs {
-				hosts = append(hosts, zabbix.Host{HostID: zabbix.HostID(id)})
+				hosts = append(hosts, zabbix.Host{HostID: zabbix.HostID(id), Status: "0", MaintenanceStatus: "0"})
 			}
 			return hosts
 		case "item.get":

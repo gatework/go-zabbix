@@ -369,7 +369,7 @@ ModuleCountParams	excludeSearch,filter,moduleids,search,searchByAny,searchWildca
 ModuleCreateParams	config,id,relative_path,status	-	-
 ModuleGetParams	excludeSearch,filter,limit,moduleids,output,search,searchByAny,searchWildcardsEnabled,sortfield,sortorder,startSearch	-	-
 ModuleUpdateParams	config,id,moduleid,relative_path,status	-	-
-MonitoredHost	host,id,name	-	-
+MonitoredHost	host,id,maintenanceStatus,maintenanceType,name,status	-	-
 MonitoredHostList	hasMore,items	-	-
 MonitoredItem	hostId,id,key,name,units	-	-
 MonitoredItemList	hasMore,items	-	-
@@ -527,7 +527,7 @@ TokenGenerated	token,tokenid	-	-
 TokenGetParams	excludeSearch,expired_at,filter,limit,output,search,searchByAny,searchWildcardsEnabled,sortfield,sortorder,startSearch,token,tokenids,userids,valid_at	-	-
 TokenUpdateParams	description,expires_at,name,status,tokenid	-	-
 TrafficPoint	bps,clock	-	-
-TrafficSeries	current_bps,host,item,last_sample_at,partial,peak_bps,points,sample_count,stale	-	-
+TrafficSeries	current_bps,host,invalid,item,last_sample_at,missing,partial,peak_bps,points,sample_count,stale,truncated	-	-
 Trend	clock,itemid,num,value_avg,value_max,value_min	-	-
 TrendCountParams	itemids,time_from,time_till	-	-
 TrendGetParams	itemids,limit,output,time_from,time_till	-	-

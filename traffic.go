@@ -24,7 +24,7 @@ type TrafficSource interface {
 var _ TrafficSource = Metrics{}
 
 // TrafficQuery selects one item's rate on a particular host over Unix seconds.
-// UseTrends requests hourly aggregates; otherwise individual history is used.
+// UseTrends requests full UTC hours from trends and any edges from history.
 // All bounds are explicit so retries and alert attachments use the same period.
 type TrafficQuery struct {
 	HostID    HostID
@@ -57,6 +57,9 @@ type TrafficSeries struct {
 	LastSampleAt *int64         `json:"last_sample_at"`
 	SampleCount  int            `json:"sample_count"`
 	Partial      bool           `json:"partial"`
+	Truncated    bool           `json:"truncated"`
+	Invalid      bool           `json:"invalid"`
+	Missing      bool           `json:"missing"`
 	Stale        bool           `json:"stale"`
 }
 
@@ -128,7 +131,7 @@ func emptySeries() TrafficSeries {
 }
 
 func bindSeries(q TrafficQuery, host MonitoredHost, item MonitoredItem) (TrafficSeries, error) {
-	if host.ID != q.HostID || item.ID != q.ItemID || !item.IsRateFor(q.HostID) || item.State != "0" {
+	if !host.Collecting() || host.ID != q.HostID || item.ID != q.ItemID || !item.IsRateFor(q.HostID) || item.State != "0" {
 		return emptySeries(), MetricErrorUnavailable
 	}
 	series := emptySeries()
@@ -144,6 +147,8 @@ func (s *TrafficSeries) setLatest(till int64) {
 		if till-clock <= 300 {
 			if rate, ok := parseRate(s.Item.LastValue, s.multiplier()); ok {
 				s.CurrentBPS = new(rate)
+			} else {
+				s.Invalid = true
 			}
 		}
 	}
@@ -154,27 +159,26 @@ func (s *TrafficSeries) readSamples(ctx context.Context, source MetricReader, qu
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if query.UseTrends {
-		rows, partial, err := source.Trends(ctx, s.Item.ID, query.From, query.Till)
-		s.Partial = partial
+	first := (query.From + trendHour - 1) / trendHour * trendHour
+	end := (query.Till + 1) / trendHour * trendHour
+	if query.UseTrends && first < end {
+		if err := s.readTrendWindow(ctx, source, query, first, end); err != nil {
+			return err
+		}
+	} else {
+		rows, partial, err := source.History(ctx, s.Item.ID, s.Item.ValueType, query.From, query.Till)
 		if err != nil {
 			return err
 		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		s.Points, s.PeakBPS, s.SampleCount = trendPoints(rows, query.From, query.Till, s.multiplier())
-		return ctx.Err()
+		s.Truncated = partial
+		history := historyPoints(rows, query.From, query.Till, s.multiplier())
+		s.Points, s.PeakBPS, s.SampleCount = history.points, history.peak, history.count
+		s.Missing, s.Invalid = history.missing, s.Invalid || history.invalid
 	}
-	rows, partial, err := source.History(ctx, s.Item.ID, s.Item.ValueType, query.From, query.Till)
-	s.Partial = partial
-	if err != nil {
-		return err
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	s.Points, s.PeakBPS, s.SampleCount = historyPoints(rows, query.From, query.Till, s.multiplier())
+	s.Partial = s.Truncated || s.Missing || s.Invalid
 	return ctx.Err()
 }
 
