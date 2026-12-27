@@ -13,23 +13,20 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - go: '1.26.x'
-            extra: build integration-compile
-          - go: '1.27.x'
-            extra: build integration-compile integration integration-apm integration-mcp
+    name: Linux amd64 / Go 1.27
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@v7.0.0
         with:
-          go-version: ${{ matrix.go }}
+          go-version: '1.27.x'
           check-latest: true
           # Runtime dependencies remain standard-library-only.
           cache: false
+      - name: Verify Go 1.27 on Linux amd64
+        run: |
+          case "$(go env GOVERSION)" in go1.27.*) ;; *) exit 1 ;; esac
+          test "$(go env GOHOSTOS)/$(go env GOHOSTARCH)" = linux/amd64
       - name: Check shared standard and project contracts
-        run: make check CHECK_EXTRA='${{ matrix.extra }}'
+        run: make check CHECK_EXTRA='build integration-compile integration integration-apm integration-mcp'

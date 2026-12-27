@@ -1,3 +1,11 @@
+# Migrating from v0.10.0 to v0.11.0
+
+Upgrade the build toolchain to Go 1.27.x before updating this module. Run
+`go get github.com/gatework/go-zabbix@v0.11.0` and `go mod tidy` in the consuming
+module. Check its Go directive and rerun tests. The exported API and support for
+Zabbix 7.4 and 8.0 are unchanged. Applications that still build with Go 1.26
+can stay on v0.10.0.
+
 # Migrating from v0.9.0 to v0.10.0
 
 Use keyed literals when constructing `RequestError`, `MonitoredItem`,

@@ -25,6 +25,6 @@ go_bin=$("${GO:-go}" env GOROOT)/bin/go
 export GOWORK=off GOTOOLCHAIN=local GOPROXY=off
 cd "$work"
 printf 'module example.invalid/sdk-consumer\n' > go.mod
-"$go_bin" mod edit -go=1.26.0 -require=github.com/gatework/go-zabbix@v0.0.0 \
+"$go_bin" mod edit -go=1.27.0 -require=github.com/gatework/go-zabbix@v0.0.0 \
     -replace="github.com/gatework/go-zabbix=$root"
 "$go_bin" build -mod=readonly ./...

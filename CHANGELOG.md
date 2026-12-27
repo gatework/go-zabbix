@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.11.0 - 2026-12-26
+
+- Raise the minimum Go version to 1.27.0. Use the same baseline for CI, examples and go-standards v1.3.0 checks.
+- Keep both Zabbix server lines and the v0.10.0 SDK API. See the [migration guide](MIGRATION.md).
+
 ## v0.10.0 - 2026-12-26
 
 - Distinguish request stages and mark unconfirmed typed mutations while preserving error causes. Emit a bounded debug event on RPC completion.

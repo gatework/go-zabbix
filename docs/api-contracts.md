@@ -172,7 +172,7 @@ need server validation.
 
 ## Verification
 
-Use an isolated Go module (`GOWORK=off`) with Go 1.26 or 1.27, Bash, Docker
+Use an isolated Go module (`GOWORK=off`) with Go 1.27.x, Bash, Docker
 Compose v2 with `!reset` support, curl and the standard development tools.
 Docker targets create their own databases. They perform destructive tests.
 Never substitute a development or production database.
@@ -186,7 +186,7 @@ Never substitute a development or production database.
 | `make mcp-up`, `make mcp-codex`, `make mcp-down` | Optional [real Codex app-server test](mcp.md) for all seven read tools with isolated state |
 
 See the [local verification record](verification.md) for results and image digests.
-Only the 1.27 CI job runs the Docker suites. The Codex smoke test is local.
+Linux amd64 CI runs the Docker suites with Go 1.27.x. The Codex smoke test is local.
 The matrices describe API coverage. Live tests exercise selected scenarios.
 External LDAP, SAML, MFA, enrolled devices and Elasticsearch are not provisioned
 by these stacks. Their fixture coverage is separate from live verification.
