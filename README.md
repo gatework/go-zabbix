@@ -3,7 +3,7 @@
 A standard-library-only Go SDK for the [Zabbix 7.4](https://www.zabbix.com/documentation/7.4/en/manual/api)
 and [8.0](https://www.zabbix.com/documentation/8.0/en/manual/api) JSON-RPC APIs.
 The module is `github.com/gatework/go-zabbix`, the package is `zabbix` and the
-minimum Go version is **1.26**.
+minimum Go version is **1.27**.
 
 Upgrading from **v0.7.0** to **v0.8.0** requires code changes. Resource IDs,
 query selectors, filters, mutation inputs and receipts now have distinct Go
@@ -17,7 +17,7 @@ and [Codex with the official Zabbix MCP server](docs/mcp.md).
 Run this command in your application's Go module.
 
 ```sh
-go get github.com/gatework/go-zabbix@v0.10.0
+go get github.com/gatework/go-zabbix@v0.11.0
 ```
 
 Version v0.9.0 introduces `Metrics.Observe`. Custom traffic sources must
@@ -416,10 +416,8 @@ The change profile is disabled.
 
 ## Verification
 
-Use a patched Go toolchain for release builds. The tested versions are
-Go 1.26.12 and 1.27.5. The local Go 1.27.4 standard library failed the
-[vulnerability check](docs/verification.md#release-toolchain). To select the
-tested 1.27 compiler without changing the machine default, run
+Use a patched Go 1.27.x toolchain for verification and release builds.
+To select a specific compiler without changing the machine default, run
 `make GOTOOLCHAIN=go1.27.5 check`.
 
 ```sh

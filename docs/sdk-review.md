@@ -4,7 +4,7 @@
 
 The review started from the v0.5.0 checkout with the local engineering and
 web logout changes in place. The module remains a single standard-library
-package with Go 1.26 as its minimum. See the [migration table](../MIGRATION.md)
+package with Go 1.27 as its minimum. See the [migration table](../MIGRATION.md)
 before upgrading.
 
 ## Scope and ownership
@@ -69,7 +69,7 @@ GOWORK=off go test -run '^$' -bench . -benchmem -cpu 1 -benchtime=300ms -count=1
 See [the local verification record](verification.md) for toolchains, fixture
 versions and results.
 
-- Run `make check` with Go 1.26 and 1.27, then `make integration` using Docker.
+- Run `make check` with Go 1.27.x, then `make integration` using Docker.
   The latter starts and removes its own Zabbix 7.4/PostgreSQL project.
   [Traffic tests](../integration_metrics_test.go) seed closed hours for new
   items only in that project because Zabbix aggregates trends asynchronously.
