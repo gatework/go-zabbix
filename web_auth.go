@@ -75,7 +75,7 @@ func (w *WebClient) submitLogin(ctx context.Context, hc *http.Client, username, 
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := hc.Do(req)
 	if err != nil {
-		return requestError("web.login", ErrorKindTransport, err)
+		return requestErrorAt("web.login", ErrorKindTransport, RequestStageDispatch, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusFound && resp.StatusCode != http.StatusSeeOther {

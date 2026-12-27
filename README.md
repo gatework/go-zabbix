@@ -17,7 +17,7 @@ and [Codex with the official Zabbix MCP server](docs/mcp.md).
 Run this command in your application's Go module.
 
 ```sh
-go get github.com/gatework/go-zabbix@v0.9.0
+go get github.com/gatework/go-zabbix@v0.10.0
 ```
 
 Version v0.9.0 introduces `Metrics.Observe`. Custom traffic sources must
@@ -37,6 +37,7 @@ package main
 
 import (
     "context"
+    "errors"
     "fmt"
     "log"
     "os"
@@ -67,6 +68,9 @@ func listHosts() error {
         SelectInterfaces: zabbix.Count(),
         Limit:            10,
     })
+    if errors.Is(err, context.DeadlineExceeded) {
+        return fmt.Errorf("list hosts timed out: %w", err)
+    }
     if err != nil {
         return err
     }
@@ -279,7 +283,7 @@ option for the same setting wins.
 | `WithTLSConfig(config)` | Clone a custom TLS configuration |
 | `WithInsecureSkipVerify(true)` | Explicitly disable certificate verification |
 | `WithUserAgent(value)` | Set the request User-Agent |
-| `WithLogger(logger)` | Log method and request ID at debug level |
+| `WithLogger(logger)` | Log one safe debug event per dispatched RPC |
 | `WithMaxResponseBytes(n)` | Set a positive response-size limit |
 
 ## Write only the intended changes
@@ -354,7 +358,10 @@ cannot establish that these credentials work on the device.
 
 ## Errors and raw calls
 
-`RequestError` records the method and error kind while preserving its cause.
+In v0.10.0, `RequestError` records the method, stage and error kind
+while preserving its cause. `Stage` distinguishes a local failure before
+HTTP dispatch (`preflight`), a failed HTTP call (`dispatch`) and a failure
+while handling a reply or receipt (`response`).
 `ValidationError` indicates invalid local input. `ErrorKindProtocol` covers
 ambiguous results such as duplicate identity keys or inconsistent receipts.
 `HTTPStatusError` carries the HTTP status. `APIError` carries the Zabbix
@@ -368,7 +375,27 @@ a missing or mismatched traffic binding can make a metric unavailable.
 
 `Client.Call` accepts extensions and unmodeled parameters. It retains the
 common timeout, response limit, envelope checks and atomic output decoding.
-The caller owns parameter validation and the response shape.
+The caller owns parameter validation, the response shape and the outcome
+of a raw write. Arbitrary extension names appear as `raw` in default logs
+and error text. An injected logger gets one debug event per HTTP dispatch.
+Its duration and status describe the JSON-RPC exchange. A typed receipt may
+still fail subsequent validation.
+
+For typed mutations, check for an uncertain outcome before deciding on any
+further action. Reconcile the affected object through a read. Even a valid
+acknowledgement requires separate runtime evidence to establish recovery.
+
+```go
+func updateGroup(ctx context.Context, client *zabbix.Client, group zabbix.HostGroupID) error {
+    _, err := client.HostGroup().Update(ctx, zabbix.HostGroupUpdateParams{
+        GroupID: group, Name: new("edge"),
+    })
+    if errors.Is(err, zabbix.ErrWriteUnconfirmed) {
+        return fmt.Errorf("verify group state before any further change: %w", err)
+    }
+    return err
+}
+```
 
 ```go
 func readMaintenance(ctx context.Context, client *zabbix.Client) ([]zabbix.Maintenance, error) {

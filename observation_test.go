@@ -165,3 +165,52 @@ func TestMetrics_ObserveAtomic(t *testing.T) {
 		})
 	}
 }
+
+func TestMetricsObservationCoverage(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name                       string
+		triggers, problems, events int
+	}{
+		{"full", 200, 200, 200}, {"triggers", 201, 0, 0}, {"problems", 1, 201, 0}, {"events", 1, 0, 201}, {"all", 201, 201, 201},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			m := newMetricClient(t, func(_ context.Context, rpc metricRPC) any {
+				switch rpc.Method {
+				case "host.get":
+					return []zabbix.Host{{HostID: "1"}}
+				case "item.get":
+					return []zabbix.Item{rateItem("1", "10")}
+				case "trigger.get":
+					rows := make([]zabbix.Trigger, tc.triggers)
+					for i := range rows {
+						rows[i] = zabbix.Trigger{TriggerID: zabbix.TriggerID(strconv.Itoa(i + 1)), Status: "0", State: "0", Value: "0", Priority: "0", Items: []zabbix.Item{{HostID: "1", ItemID: "10"}}}
+					}
+					return rows
+				case "problem.get", "event.get":
+					if len(rpc.Params.ObjectIDs) != min(200, tc.triggers) {
+						t.Fatal("trigger probe escaped into alert lookup")
+					}
+					n := tc.problems
+					if rpc.Method == "event.get" {
+						n = tc.events
+					}
+					rows := make([]zabbix.Event, n)
+					for i := range rows {
+						rows[i] = zabbix.Event{EventID: zabbix.EventID(strconv.Itoa(i + 1)), Source: "0", Object: "0", ObjectID: "1", Clock: "1", Value: "0", Severity: "0"}
+					}
+					return rows
+				}
+				return errors.New("unexpected method")
+			}).Metrics()
+			got, err := m.Observe(t.Context(), zabbix.ObservationQuery{HostID: "1", ItemIDs: []zabbix.ItemID{"10"}, Till: 2})
+			triggers, problems, events := got.Truncation()
+			if err != nil || triggers != (tc.triggers > 200) || problems != (tc.problems > 200) || events != (tc.events > 200) ||
+				got.Coverage.AlertScopeIncomplete != triggers || got.Partial != (triggers || problems || events) ||
+				len(got.Triggers) != min(200, tc.triggers) || len(got.Problems) != min(200, tc.problems) || len(got.Events) != min(200, tc.events) {
+				t.Fatalf("coverage=%+v, partial=%v, err=%v", got.Coverage, got.Partial, err)
+			}
+		})
+	}
+}

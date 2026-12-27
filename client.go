@@ -111,7 +111,14 @@ type rpcRequest struct {
 // it is replaced only after successful typed decoding. It is the escape hatch
 // for methods this library does not yet wrap with a typed helper.
 func (c *Client) Call(ctx context.Context, method string, params, out any) error {
-	return c.do(ctx, method, params, out, true)
+	err := c.do(ctx, method, params, out, true)
+	// A raw caller owns the operation contract, even for a known name.
+	if req, ok := errors.AsType[*RequestError](err); ok && req.WriteUnconfirmed {
+		raw := *req
+		raw.WriteUnconfirmed = false
+		return &raw
+	}
+	return err
 }
 
 func (c *Client) do(ctx context.Context, method string, params, out any, authenticate bool) error {
@@ -134,14 +141,14 @@ func (c *Client) checkRequest(ctx context.Context, method string) error {
 		return requestError(method, ErrorKindInvalidParams, ValidationError("context must not be nil"))
 	}
 	if err := ctx.Err(); err != nil {
-		return requestError(method, ErrorKindTransport, err)
+		return requestErrorAt(method, ErrorKindTransport, RequestStagePreflight, err)
 	}
 	return nil
 }
 
 // doWithToken binds a request to an explicit credential snapshot. Login uses an
 // empty token; Logout and compensating cleanup use the exact session they own.
-func (c *Client) doWithToken(ctx context.Context, method string, params, out any, token string, useCookies bool) error {
+func (c *Client) doWithToken(ctx context.Context, method string, params, out any, token string, useCookies bool) (resultErr error) {
 	if err := c.checkRequest(ctx, method); err != nil {
 		return err
 	}
@@ -167,7 +174,6 @@ func (c *Client) doWithToken(ctx context.Context, method string, params, out any
 	if token != "" {
 		httpReq.Header.Set("Authorization", "Bearer "+token)
 	}
-	c.logger.DebugContext(ctx, "zabbix request", "method", method, "id", reqBody.ID)
 	hc := c.httpClient
 	if !useCookies && hc.Jar != nil {
 		// Suppress both Cookie and Set-Cookie without touching a shared client.
@@ -175,16 +181,29 @@ func (c *Client) doWithToken(ctx context.Context, method string, params, out any
 		anonymous.Jar = nil
 		hc = &anonymous
 	}
+	if err := ctx.Err(); err != nil {
+		return requestErrorAt(method, ErrorKindTransport, RequestStagePreflight, err)
+	}
+	var status int
+	if c.logger.Enabled(ctx, slog.LevelDebug) {
+		started := time.Now()
+		defer func() { c.logExchange(ctx, method, reqBody.ID, started, status, resultErr) }()
+	}
 	httpResp, err := hc.Do(httpReq)
 	if err != nil {
-		return requestError(method, ErrorKindTransport, err)
+		return requestErrorAt(method, ErrorKindTransport, RequestStageDispatch, err)
 	}
+	status = httpResp.StatusCode
 	defer httpResp.Body.Close()
 	if httpResp.StatusCode != http.StatusOK {
 		return requestError(method, ErrorKindHTTP, &HTTPStatusError{StatusCode: httpResp.StatusCode})
 	}
-	reader := responseReader{limited: io.LimitedReader{R: httpResp.Body, N: c.maxBytes}}
-	result, err := decodeRPCResponse(&reader, reqBody.ID)
+	return c.decodeResponse(method, reqBody.ID, httpResp.Body, out)
+}
+
+func (c *Client) decodeResponse(method string, id int64, body io.Reader, out any) error {
+	reader := responseReader{limited: io.LimitedReader{R: body, N: c.maxBytes}}
+	result, err := decodeRPCResponse(&reader, id)
 	if readErr := reader.finish(method, c.maxBytes); readErr != nil {
 		return readErr
 	}
@@ -202,6 +221,7 @@ func (c *Client) doWithToken(ctx context.Context, method string, params, out any
 		return nil
 	}
 	if out != nil {
+		destination := reflect.ValueOf(out)
 		decoded := reflect.New(destination.Type().Elem())
 		if err := json.Unmarshal(result, decoded.Interface()); err != nil {
 			return resultError(method, err)

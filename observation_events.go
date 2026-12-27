@@ -7,7 +7,7 @@ import (
 	"strconv"
 )
 
-func (o *Observation) loadTriggers(ctx context.Context, c *Client, q ObservationQuery) error {
+func loadObservationTriggers(ctx context.Context, c *Client, q ObservationQuery, o *Observation) error {
 	rows, err := getProjection(ctx, c, "trigger.get", TriggerGetParams{
 		ItemIDs: q.ItemIDs, Output: Fields("triggerid", "description", "priority", "status", "state", "value"),
 		SelectItems: Fields("itemid", "hostid"), Limit: observationLimit + 1,
@@ -22,7 +22,8 @@ func (o *Observation) loadTriggers(ctx context.Context, c *Client, q Observation
 		}
 		seen[t.TriggerID] = true
 	}
-	o.Partial = len(rows) > observationLimit
+	o.Coverage.TriggersTruncated = len(rows) > observationLimit
+	o.Coverage.AlertScopeIncomplete = o.Coverage.TriggersTruncated
 	o.Triggers = rows[:min(len(rows), observationLimit)]
 	return nil
 }
@@ -56,7 +57,7 @@ func (q ObservationQuery) ownsTrigger(t Trigger) bool {
 	return match
 }
 
-func (o *Observation) loadEvents(ctx context.Context, c *Client, q ObservationQuery) error {
+func loadObservationEvents(ctx context.Context, c *Client, q ObservationQuery, o *Observation) error {
 	ids := make([]EventObjectID, len(o.Triggers))
 	for i, trigger := range o.Triggers {
 		ids[i] = EventObjectID(trigger.TriggerID)
@@ -94,7 +95,8 @@ func (o *Observation) loadEvents(ctx context.Context, c *Client, q ObservationQu
 			return MetricErrorInvalidData
 		}
 	}
-	o.Partial = o.Partial || len(problems) > observationLimit || len(events) > observationLimit
+	o.Coverage.ProblemsTruncated = len(problems) > observationLimit
+	o.Coverage.EventsTruncated = len(events) > observationLimit
 	o.Problems = problems[:min(len(problems), observationLimit)]
 	o.Events = events[:min(len(events), observationLimit)]
 	return nil
@@ -105,7 +107,8 @@ func validAlert(ids []EventObjectID, id EventID, owner EventObjectID, source, ob
 		return false
 	}
 	seen[id] = true
-	return clock != "" && validObservationTime(clock, ns)
+	_, _, ok := parseObservationTime(clock, ns)
+	return clock != "" && ok
 }
 
 func decodeObservedTrigger(raw []byte, t *Trigger) error {

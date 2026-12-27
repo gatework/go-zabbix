@@ -229,7 +229,7 @@ func (c *Client) login(ctx context.Context, username, password string, userData 
 	}
 	c.mu.Unlock()
 	cleanupErr := c.cleanupSession(ctx, sessionID, previous)
-	return nil, requestError("user.login", ErrorKindAuthentication, errors.Join(AuthenticationErrorStateChanged, cleanupErr))
+	return nil, requestErrorAt("user.login", ErrorKindAuthentication, RequestStageResponse, errors.Join(AuthenticationErrorStateChanged, cleanupErr))
 }
 
 func (c *Client) cleanupSession(ctx context.Context, token, previous string) error {
@@ -270,7 +270,7 @@ func (c *Client) Logout(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.installed != installed {
-		return requestError("user.logout", ErrorKindAuthentication, AuthenticationErrorStateChanged)
+		return requestErrorAt("user.logout", ErrorKindAuthentication, RequestStageResponse, AuthenticationErrorStateChanged)
 	}
 	c.installCredentialsLocked(credentials{})
 	return nil

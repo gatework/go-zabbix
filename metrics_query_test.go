@@ -110,7 +110,7 @@ func TestMetricsHostAndItemLookupsAreBoundedAndRejectWrongOwnership(t *testing.T
 		t.Fatalf("unsafe items: %+v %v", items, err)
 	}
 	assertMetricsRequest(t, requests, "item.get", `{
-		"output":["itemid","hostid","name","key_","units","value_type","status","state","lastvalue","lastclock"],
+		"output":["itemid","hostid","name","key_","units","value_type","status","state","lastvalue","lastclock","lastns"],
 		"hostids":["1"],"filter":{"value_type":["0","3"],"status":"0","units":["bps","Bps"]},
 		"sortfield":["name","itemid"],"limit":201
 	}`)
@@ -139,7 +139,7 @@ func TestMetrics_ItemsRetainsProbeUntilAfterFiltering(t *testing.T) {
 	// searches keep the exact filters conjunctive before the limit.
 	for _, field := range []string{"name", "key_"} {
 		assertMetricsRequest(t, requests, "item.get", fmt.Sprintf(`{
-			"output":["itemid","hostid","name","key_","units","value_type","status","state","lastvalue","lastclock"],
+			"output":["itemid","hostid","name","key_","units","value_type","status","state","lastvalue","lastclock","lastns"],
 			"hostids":["1"],"filter":{"value_type":["0","3"],"status":"0","units":["bps","Bps"]},
 			"search":{"%s":"Receive"},"sortfield":["name","itemid"],"limit":201
 		}`, field))
@@ -172,7 +172,7 @@ func TestMetricsHostAndItemBindings(t *testing.T) {
 		t.Fatalf("item = %+v, %v; want %+v", item, err, want)
 	}
 	assertMetricsRequest(t, requests, "item.get", `{
-		"output":["itemid","hostid","name","key_","units","value_type","status","state","lastvalue","lastclock"],
+		"output":["itemid","hostid","name","key_","units","value_type","status","state","lastvalue","lastclock","lastns"],
 		"itemids":["10"],"limit":2
 	}`)
 	for _, tc := range []struct {

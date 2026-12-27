@@ -101,7 +101,10 @@ need server validation.
 - A keyed row can omit its ID when the projection excludes it. If present,
   it must agree with the key. A duplicate or conflicting identity invalidates
   the whole map. Ambiguous token and history push outcomes are protocol
-  errors. Check the server state before retrying a write.
+  errors. Check the server state before retrying a write. A typed mutation
+  missing reliable acknowledgement or rejection after HTTP dispatch matches
+  `ErrWriteUnconfirmed`. The method inventory and [stage tests](../request_stage_test.go)
+  cover mutation classification. Raw extensions retain caller-defined semantics.
 - In both [7.4.16](https://github.com/zabbix/zabbix/blob/7.4.16/ui/include/classes/api/services/CCorrelation.php#L470-L509)
   and [8.0.1](https://github.com/zabbix/zabbix/blob/8.0.1/ui/include/classes/api/services/CCorrelation.php#L470-L509)
   a new-event host group condition carries `groupid`. Correlation operations
@@ -115,7 +118,9 @@ need server validation.
   one host, validates trigger membership and bounds alert reads by trigger
   ID. Open problems include pre-existing incidents. Only events are time
   bounded. A duplicate identity or conflicting ownership
-  field stops the sequence. Verified interface replacement checks each
+  field stops the sequence. The monitoring projection requests `lastclock`
+  and `lastns` together on both lines. `Observation.Coverage` records each
+  independent list limit and the scope of alert reads. Verified interface replacement checks each
   snapshot, including readable SNMP details. The caller retains
   application-level access checks and coordinates concurrent writers.
 - On both lines, `user.login` with user data requires an unambiguous session

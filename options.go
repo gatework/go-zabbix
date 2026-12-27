@@ -67,8 +67,9 @@ func WithUserAgent(ua string) Option {
 	return func(cfg *clientConfig) { cfg.userAgent = ua }
 }
 
-// WithLogger installs a logger for request method and ID at debug level.
-// A nil logger discards logs. URLs, credentials and payloads are never logged.
+// WithLogger emits one debug event for each dispatched JSON-RPC exchange.
+// A nil logger discards events. Fields include the method label, request ID,
+// duration, HTTP status, stage and error category. No payload or URL is logged.
 func WithLogger(logger *slog.Logger) Option {
 	return func(cfg *clientConfig) { cfg.logger = logger }
 }

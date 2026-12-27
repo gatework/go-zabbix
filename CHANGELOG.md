@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.10.0 - 2026-12-26
+
+- Distinguish request stages and mark unconfirmed typed mutations while preserving error causes. Emit a bounded debug event on RPC completion.
+- Reject conflicting monitoring identities and malformed sample timestamps. Preserve the newest sample across searches and distinguish future clocks from unsampled items.
+- Filter direct metric reads to their inclusive windows after validating ownership. Retain the original truncation signal and expose individual observation coverage flags. Review [caller changes](MIGRATION.md) for the expanded public structs.
+- Wait for PostgreSQL to accept TCP connections in the disposable integration stack so the temporary initialization process cannot signal readiness.
 
 ## v0.9.0 - 2026-12-26
 

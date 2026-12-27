@@ -59,7 +59,7 @@ func (w *WebClient) Chart(ctx context.Context, request ChartRequest) ([]byte, er
 	req.Header.Set("Accept", "image/png")
 	resp, err := hc.Do(req)
 	if err != nil {
-		return nil, requestError("web.chart", ErrorKindTransport, err)
+		return nil, requestErrorAt("web.chart", ErrorKindTransport, RequestStageDispatch, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden ||

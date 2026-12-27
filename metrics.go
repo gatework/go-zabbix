@@ -35,9 +35,11 @@ func queryMetrics[T any](ctx context.Context, m Metrics, query func(context.Cont
 	return rows, err
 }
 
+const maxMetricClock = 9223372036854775
+
 // Unix seconds must also be safe to represent as epoch milliseconds in consumers.
 func validMetricWindow(from, till int64) bool {
-	return from >= 0 && till >= from && till <= 9223372036854775
+	return from >= 0 && till >= from && till <= maxMetricClock
 }
 
 // MonitoredHost is a validated device identity used for monitoring.
@@ -87,6 +89,7 @@ type MonitoredItem struct {
 	State     string   `json:"-"`
 	LastValue string   `json:"-"`
 	LastClock int64    `json:"-"`
+	LastNS    int64    `json:"-"`
 }
 
 // IsRateFor reports whether the enabled numeric item measures a rate on hostID.
@@ -122,5 +125,5 @@ func validMetricText(value string, maxLength int) bool {
 }
 
 func metricItemOutput() Selection {
-	return Fields("itemid", "hostid", "name", "key_", "units", "value_type", "status", "state", "lastvalue", "lastclock")
+	return Fields("itemid", "hostid", "name", "key_", "units", "value_type", "status", "state", "lastvalue", "lastclock", "lastns")
 }
