@@ -9,7 +9,9 @@ services:
     volumes:
       - postgresql-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U zabbix -d zabbix"]
+      # The temporary initdb server only listens on a Unix socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U zabbix -d zabbix"]
+      start_period: 120s
       interval: 5s
       timeout: 5s
       retries: 10

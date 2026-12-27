@@ -100,5 +100,5 @@ func (c *Client) call(ctx context.Context, method string, params, out any) error
 		}
 		params = body
 	}
-	return c.Call(ctx, method, params, out)
+	return c.do(ctx, method, params, out, true)
 }

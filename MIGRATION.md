@@ -1,3 +1,35 @@
+# Migrating from v0.9.0 to v0.10.0
+
+Use keyed literals when constructing `RequestError`, `MonitoredItem`,
+`Observation` or `TrafficSeries`. New exported fields change their shapes.
+Go 1.26 and both server lines remain supported.
+
+- Read `RequestError.Stage` separately from `Kind`. A cancellation before
+  HTTP dispatch is a preflight failure. After dispatch, transport failures,
+  non-200 responses, unreadable envelopes and invalid receipts on typed
+  mutations match `errors.Is(err, zabbix.ErrWriteUnconfirmed)`. Never replay
+  these writes automatically. A valid JSON-RPC rejection has its own
+  `ErrorKindAPI`. A missing marker alone never proves a retry safe.
+- Classify raw `Call` outcomes yourself, even for familiar method names.
+  The SDK also leaves session lifecycle and diagnostics outside business
+  mutation classification. `ReplaceVerified` keeps the acknowledged receipt
+  on readback failure. Check `InterfaceReplaceError.Stage` separately.
+- Replace start-only log matching with the debug event `zabbix rpc completed`.
+  Extension method names are masked in default text. Keep the original
+  `RequestError.Method` and `Err` inside trusted diagnostic boundaries.
+- `Metrics.Items` now rejects a changed owner, key, unit or value type
+  for one ID. Fixtures expecting exact field lists must include `lastns`.
+  Invalid item timestamps return `MetricErrorInvalidData`. `TrafficSeries.Future`
+  distinguishes observations newer than `Till` from an unsampled item.
+- Direct `Metrics.History` and `Metrics.Trends` results are filtered to
+  the inclusive window. Truncation still reflects the raw row count.
+  Check `Observation.Coverage` for the specific truncated lists and
+  incomplete trigger scope. `Partial` remains their aggregate.
+- Before emitting machine-readable results, map each `TrafficResult.Err`
+  or `RateBindingResult.Err` to an explicit application status. Direct JSON
+  skips those errors. Extract receipt IDs and field names via their methods.
+  See [monitoring](docs/monitoring.md) for the full read semantics.
+
 # Migrating from v0.8.0 to v0.9.0
 
 - Populate `MonitoredHost.Status`, `MaintenanceStatus` and `MaintenanceType`

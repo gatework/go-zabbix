@@ -23,7 +23,7 @@ func ExampleMetrics_Traffic() {
 	if err != nil {
 		panic(err)
 	}
-	fmt.Println(series.SampleCount, series.Partial)
+	fmt.Println(series.SampleCount, series.Partial, series.Stale, series.Future)
 }
 
 func ExampleWebClient_Chart() {
@@ -74,6 +74,9 @@ func ExampleMetrics_Observe() {
 		panic(err)
 	}
 	fmt.Println(o.Host.Status, o.Host.MaintenanceStatus, o.Partial, len(o.Problems), len(o.Events))
+	if o.Coverage.AlertScopeIncomplete {
+		fmt.Println("alert scope limited to the first 200 triggers")
+	}
 	for _, item := range o.Items {
 		fmt.Println(item.ItemID, item.Status, item.State, item.LastClock, item.LastNS)
 	}

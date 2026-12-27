@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-// ErrorKind identifies the stage or class of a failed request.
+// ErrorKind identifies the class of a failed request.
 type ErrorKind string
 
 // Request failure categories.
@@ -88,7 +88,11 @@ func (e ValidationError) Error() string { return "zabbix: " + cmp.Or(string(e), 
 type RequestError struct {
 	Method string
 	Kind   ErrorKind
-	Err    error
+	Stage  RequestStage
+	// WriteUnconfirmed has the same meaning as errors.Is(err, ErrWriteUnconfirmed)
+	// on this request. A false value alone never authorizes a retry.
+	WriteUnconfirmed bool
+	Err              error
 }
 
 func (e *RequestError) Error() string {
@@ -115,12 +119,20 @@ func (e *RequestError) Error() string {
 	if e.Method == "" {
 		return "zabbix: " + detail
 	}
-	return "zabbix: " + e.Method + ": " + detail
+	return "zabbix: " + methodLabel(e.Method) + ": " + detail
 }
 
 func (e *RequestError) Unwrap() error { return e.Err }
 
 func requestError(method string, kind ErrorKind, err error) error {
+	stage := RequestStageResponse
+	if kind == ErrorKindInvalidParams || kind == ErrorKindAuthentication {
+		stage = RequestStagePreflight
+	}
+	return requestErrorAt(method, kind, stage, err)
+}
+
+func requestErrorAt(method string, kind ErrorKind, stage RequestStage, err error) error {
 	// Keep third-party marshaler errors discoverable without using their
 	// potentially sensitive text as a validation message.
 	if kind == ErrorKindInvalidParams {
@@ -128,7 +140,10 @@ func requestError(method string, kind ErrorKind, err error) error {
 			err = errors.Join(ValidationError("invalid request parameters"), err)
 		}
 	}
-	return &RequestError{Method: method, Kind: kind, Err: err}
+	return &RequestError{
+		Method: method, Kind: kind, Stage: stage, Err: err,
+		WriteUnconfirmed: stage != RequestStagePreflight && kind != ErrorKindAPI && typedMutation(method),
+	}
 }
 
 // HTTPStatusError reports a non-200 HTTP status without retaining a response body.

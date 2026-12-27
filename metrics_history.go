@@ -31,13 +31,13 @@ func (m Metrics) History(ctx context.Context, id ItemID, valueType string, from,
 	partial := len(rows) > 12000
 	// Keep the probe for peaks, but validate every returned row even if
 	// the server ignored the requested limit.
-	result := make([]MetricSample, min(len(rows), 12001))
-	for i, r := range rows {
+	result := make([]MetricSample, 0, min(len(rows), 12001))
+	for _, r := range rows {
 		if !r.Clock.set || r.Clock.seconds < 0 || ItemID(r.ItemID.text) != id {
 			return nil, partial, MetricErrorInvalidData
 		}
-		if i < len(result) {
-			result[i] = MetricSample{Clock: r.Clock.seconds, Value: r.Value.text}
+		if r.Clock.seconds >= from && r.Clock.seconds <= till && len(result) < cap(result) {
+			result = append(result, MetricSample{Clock: r.Clock.seconds, Value: r.Value.text})
 		}
 	}
 	return result, partial, nil
@@ -66,15 +66,15 @@ func (m Metrics) Trends(ctx context.Context, id ItemID, from, till int64) ([]Met
 	}
 	partial := len(rows) > 200
 	// Apply the same full-response validation and probe policy as History.
-	result := make([]MetricTrend, min(len(rows), 201))
-	for i, r := range rows {
+	result := make([]MetricTrend, 0, min(len(rows), 201))
+	for _, r := range rows {
 		clock, err := strconv.ParseInt(r.Clock, 10, 64)
 		count, e := strconv.ParseInt(r.Num, 10, 64)
 		if err != nil || e != nil || clock < 0 || count < 0 || r.ItemID != id {
 			return nil, partial, MetricErrorInvalidData
 		}
-		if i < len(result) {
-			result[i] = MetricTrend{Clock: clock, Avg: r.ValueAvg, Max: r.ValueMax, Count: count}
+		if clock >= from && clock <= till && len(result) < cap(result) {
+			result = append(result, MetricTrend{Clock: clock, Avg: r.ValueAvg, Max: r.ValueMax, Count: count})
 		}
 	}
 	return result, partial, nil

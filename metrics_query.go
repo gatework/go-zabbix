@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -61,21 +60,30 @@ func (m Metrics) Items(ctx context.Context, hostID HostID, keyword string) (Moni
 		fields = []string{"name", "key_"}
 		ctx = m.client.bindCredentials(ctx)
 	}
-	items := []MonitoredItem{}
-	seen := make(map[ItemID]struct{})
+	byID := make(map[ItemID]MonitoredItem)
 	for _, field := range fields {
 		rows, err := m.searchItems(ctx, hostID, field, keyword)
 		if err != nil {
 			return empty, err
 		}
-		// A probe can be the first usable match after validation and
-		// deduplication. Only truncate the merged set of eligible items.
+		// Compare identities before filtering. A changed owner on the second
+		// lookup must invalidate the first result, even when outside the filter.
 		for _, item := range rows[:min(len(rows), metricItemLimit+1)] {
-			_, duplicate := seen[item.ID]
-			if duplicate || !item.IsRateFor(hostID) || !validMonitoredItem(item) {
-				continue
+			if old, found := byID[item.ID]; found {
+				if old.HostID != item.HostID || old.Key != item.Key || old.Units != item.Units || old.ValueType != item.ValueType {
+					return empty, MetricErrorInvalidData
+				}
+				// State follows the later lookup. Samples can arrive out of order.
+				if old.LastClock > item.LastClock || old.LastClock == item.LastClock && old.LastNS > item.LastNS {
+					item.LastClock, item.LastNS, item.LastValue = old.LastClock, old.LastNS, old.LastValue
+				}
 			}
-			seen[item.ID] = struct{}{}
+			byID[item.ID] = item
+		}
+	}
+	items := make([]MonitoredItem, 0, len(byID))
+	for _, item := range byID {
+		if item.IsRateFor(hostID) && validMonitoredItem(item) {
 			items = append(items, item)
 		}
 	}
@@ -160,16 +168,18 @@ func decodeMonitoredHost(raw []byte, row *MonitoredHost) error {
 }
 
 func decodeMonitoredItem(raw []byte, row *MonitoredItem) error {
-	var lastClock string
+	var lastClock, lastNS string
 	if err := decodeProtocolObject(raw, map[string]any{
 		"itemid": &row.ID, "hostid": &row.HostID, "name": &row.Name, "key_": &row.Key,
 		"units": &row.Units, "value_type": &row.ValueType, "status": &row.Status,
-		"state": &row.State, "lastvalue": &row.LastValue, "lastclock": &lastClock,
+		"state": &row.State, "lastvalue": &row.LastValue, "lastclock": &lastClock, "lastns": &lastNS,
 	}); err != nil {
 		return err
 	}
-	if clock, err := strconv.ParseInt(lastClock, 10, 64); err == nil && clock > 0 {
-		row.LastClock = clock
+	var ok bool
+	row.LastClock, row.LastNS, ok = parseObservationTime(lastClock, lastNS)
+	if !ok || !validLastSample(row.LastClock, row.LastNS) {
+		return MetricErrorInvalidData
 	}
 	return nil
 }

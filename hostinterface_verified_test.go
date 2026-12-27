@@ -536,7 +536,8 @@ func checkReplacementProtocolError(t *testing.T, err error, stage zabbix.Interfa
 	t.Helper()
 	checkReplacementError(t, err, stage, nil)
 	req, ok := errors.AsType[*zabbix.RequestError](err)
-	if !ok || req.Kind != zabbix.ErrorKindProtocol || req.Method != method || strings.Contains(req.Error(), "private") {
+	if !ok || req.Kind != zabbix.ErrorKindProtocol || req.Method != method || strings.Contains(req.Error(), "private") ||
+		errors.Is(err, zabbix.ErrWriteUnconfirmed) != (stage == zabbix.InterfaceReplaceStageWrite) {
 		t.Fatalf("expected protocol error for %s during %s", method, stage)
 	}
 }

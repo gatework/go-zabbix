@@ -48,6 +48,8 @@ type TrafficPoint struct {
 // TrafficSeries retains the identities, observed peak and completeness of a query.
 // PeakBPS is a peak among received observations, not proof of the full-period peak
 // when Partial is true. LastSampleAt is in Unix seconds and independent of trends.
+// Future indicates an item sample later than Till. In that case LastSampleAt
+// and CurrentBPS are nil and Item.LastClock holds the original sample time.
 type TrafficSeries struct {
 	Host         MonitoredHost  `json:"host"`
 	Item         MonitoredItem  `json:"item"`
@@ -61,6 +63,7 @@ type TrafficSeries struct {
 	Invalid      bool           `json:"invalid"`
 	Missing      bool           `json:"missing"`
 	Stale        bool           `json:"stale"`
+	Future       bool           `json:"future"`
 }
 
 // Traffic revalidates ownership, then reads one rate series. All requests use
@@ -134,6 +137,9 @@ func bindSeries(q TrafficQuery, host MonitoredHost, item MonitoredItem) (Traffic
 	if !host.Collecting() || host.ID != q.HostID || item.ID != q.ItemID || !item.IsRateFor(q.HostID) || item.State != "0" {
 		return emptySeries(), MetricErrorUnavailable
 	}
+	if !validLastSample(item.LastClock, item.LastNS) {
+		return emptySeries(), MetricErrorInvalidData
+	}
 	series := emptySeries()
 	series.Host, series.Item = host, item
 	series.setLatest(q.Till)
@@ -152,6 +158,7 @@ func (s *TrafficSeries) setLatest(till int64) {
 			}
 		}
 	}
+	s.Future = clock > till
 	s.Stale = clock > 0 && till-clock > 300
 }
 

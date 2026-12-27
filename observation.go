@@ -26,6 +26,22 @@ type Observation struct {
 	Problems []Problem
 	Events   []Event
 	Partial  bool
+	Coverage ObservationCoverage
+}
+
+// ObservationCoverage reports truncation of visible rows. If triggers were
+// omitted, both alert lookups covered only the retained trigger IDs, even
+// when neither alert list reached its own limit.
+type ObservationCoverage struct {
+	TriggersTruncated    bool
+	ProblemsTruncated    bool
+	EventsTruncated      bool
+	AlertScopeIncomplete bool
+}
+
+// Truncation reports whether each list exceeded its independent row limit.
+func (o Observation) Truncation() (triggers, problems, events bool) {
+	return o.Coverage.TriggersTruncated, o.Coverage.ProblemsTruncated, o.Coverage.EventsTruncated
 }
 
 const observationLimit = 200
@@ -46,20 +62,21 @@ func (m Metrics) Observe(ctx context.Context, q ObservationQuery) (Observation, 
 		return Observation{}, MetricErrorInvalidQuery
 	}
 	ctx = m.client.bindCredentials(ctx)
-	if err := out.loadItems(ctx, m.client, q); err != nil {
+	if err := loadObservationItems(ctx, m.client, q, &out); err != nil {
 		return Observation{}, err
 	}
-	if err := out.loadTriggers(ctx, m.client, q); err != nil {
+	if err := loadObservationTriggers(ctx, m.client, q, &out); err != nil {
 		return Observation{}, err
 	}
 	if len(out.Triggers) > 0 {
-		if err := out.loadEvents(ctx, m.client, q); err != nil {
+		if err := loadObservationEvents(ctx, m.client, q, &out); err != nil {
 			return Observation{}, err
 		}
 	}
 	if err := m.check(ctx); err != nil {
 		return Observation{}, err
 	}
+	out.Partial = out.Coverage.TriggersTruncated || out.Coverage.ProblemsTruncated || out.Coverage.EventsTruncated
 	return out, nil
 }
 
@@ -78,7 +95,7 @@ func (q ObservationQuery) valid() bool {
 
 // Only this projection is used for the monitoring workflow. The read models
 // contain more fields, including credentials that should never be requested.
-func (o *Observation) loadItems(ctx context.Context, c *Client, q ObservationQuery) error {
+func loadObservationItems(ctx context.Context, c *Client, q ObservationQuery, o *Observation) error {
 	hosts, err := getProjection(ctx, c, "host.get", HostGetParams{
 		HostIDs: []HostID{q.HostID}, Output: metricHostOutput(), Limit: 2,
 	}, decodeObservedHost)
@@ -128,19 +145,27 @@ func validObservedItem(item *Item) bool {
 	if d := item.DiscoveryData.Value; d != nil && !positiveDecimalID(d.ParentItemID) {
 		return false
 	}
-	return validObservationTime(item.LastClock, item.LastNS)
+	clock, ns, ok := parseObservationTime(item.LastClock, item.LastNS)
+	return ok && validLastSample(clock, ns)
 }
 
-func validObservationTime(clock, ns string) bool {
-	if clock != "" {
-		v, err := strconv.ParseUint(clock, 10, 63)
-		if err != nil || v > 9223372036854775 {
-			return false
-		}
+// A latest item clock of zero means the item has never been sampled.
+// An event timestamp, in contrast, can refer to the first Unix second.
+func validLastSample(clock, ns int64) bool {
+	return clock >= 0 && clock <= maxMetricClock && ns >= 0 && ns < 1e9 && (clock != 0 || ns == 0)
+}
+
+func parseObservationTime(clock, ns string) (seconds, nanos int64, ok bool) {
+	if clock == "" {
+		return 0, 0, ns == ""
 	}
-	if ns != "" {
-		n, err := strconv.ParseUint(ns, 10, 32)
-		return err == nil && n < 1e9 && clock != ""
+	v, err := strconv.ParseUint(clock, 10, 63)
+	if err != nil || v > maxMetricClock {
+		return 0, 0, false
 	}
-	return true
+	if ns == "" {
+		return int64(v), 0, true
+	}
+	n, err := strconv.ParseUint(ns, 10, 32)
+	return int64(v), int64(n), err == nil && n < 1e9
 }

@@ -35,6 +35,10 @@ The SDK keeps up to 201 candidates from each branch, verifies the bindings,
 deduplicates by item ID and sorts by name then numeric ID before returning
 up to 200. `HasMore` reports a further eligible item in the merged candidates.
 A failed branch fails the search. A blank keyword uses one request.
+Conflicting host IDs, keys, units or value types for the same ID invalidate
+the search, even if filtering would remove the later row. Monitoring state
+follows the later lookup. The newest sample by seconds and nanoseconds wins,
+with ties resolved in favor of the later lookup.
 
 ## Inspect a port before and after a change
 
@@ -56,6 +60,12 @@ the result. The operation makes up to five requests.
    `event.get` uses the inclusive `From` and `Till` Unix seconds. An event
    can have recovered before the query. Each list of triggers, problems or
    events is capped at 200 with one extra row to detect `Partial`.
+
+Inspect `Observation.Truncation()` for trigger, problem and event limits
+in that order. `Coverage.AlertScopeIncomplete` indicates that only the retained
+triggers were queried for problems and events. The alert lists can each fit
+within their own limits and still omit incidents for discarded triggers.
+`Partial` remains the union of all three truncation flags.
 
 Visible evidence depends on API permissions. Missing triggers or no open
 problems alone cannot prove a link is healthy. Requests are sequential
@@ -108,8 +118,10 @@ Trend points require whole UTC hours, positive counts and an average no
 higher than the maximum. The plot uses
 `value_avg` weighted by observation count, including repeated hours. The peak
 uses `value_max` before downsampling and includes the truncation probe.
-Both readers check item ownership across the entire response, even if a
-server returns more rows than the requested limit.
+Both readers check item ownership and timestamps across the entire response,
+including rows outside the requested window and beyond the probe. Direct
+`Metrics.History` and `Metrics.Trends` return only rows within the inclusive
+window. The truncation flag uses the original response count.
 
 `Partial` means the received observations cannot prove the complete period's
 peak. Its independent causes are `Truncated` (server limit exceeded),
@@ -123,7 +135,12 @@ longer windows when a complete export is required.
 `CurrentBPS` uses the item's last observation only when it is at most five
 minutes old relative to `Till`; it is independent of trend aggregation.
 `LastSampleAt` is retained for older samples, and `Stale` reports known old data.
-Unknown/future last clocks do not supply a current value. `SampleCount == 0`
+An absent or zero last clock means unsampled. Nonempty invalid clocks,
+nanoseconds outside 0–999999999 and nanoseconds without a clock invalidate
+the read. `MonitoredItem.LastNS` preserves subsecond ordering. A sample after
+`Till` sets `Future` and supplies no current value. Historical queries can
+legitimately have newer observations. Latest-sample age and period coverage
+are independent. `SampleCount == 0`
 means no valid received rate observations. On a sample-fetch failure, a series
 may retain validated identity/latest-sample metadata; always handle the error.
 
