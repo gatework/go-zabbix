@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.11.1 - 2026-12-27
+
+- Adopt go-standards v1.4.0 to verify module isolation and architecture coverage. No changes to Zabbix requests, permissions or supported protocol versions.
+
 ## v0.11.0 - 2026-12-26
 
 - Raise the minimum Go version to 1.27.0. Use the same baseline for CI, examples and go-standards v1.3.0 checks.
