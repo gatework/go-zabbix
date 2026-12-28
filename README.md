@@ -17,7 +17,7 @@ and [Codex with the official Zabbix MCP server](docs/mcp.md).
 Run this command in your application's Go module.
 
 ```sh
-go get github.com/gatework/go-zabbix@v0.11.0
+go get github.com/gatework/go-zabbix@v0.11.1
 ```
 
 Version v0.9.0 introduces `Metrics.Observe`. Custom traffic sources must

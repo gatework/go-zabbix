@@ -1,6 +1,6 @@
 # go-zabbix
 
-Follow [the gatework Go engineering standard](https://github.com/gatework/go-standards/blob/v1.3.0/STANDARD.md) (go-standards/STANDARD.md); this file adds SDK-specific rules. Use golang-how-to for Go work.
+Follow [the gatework Go engineering standard](https://github.com/gatework/go-standards/blob/v1.4.0/STANDARD.md) (go-standards/STANDARD.md); this file adds SDK-specific rules. Use golang-how-to for Go work.
 
 - Keep this standard-library-only Zabbix 7.4 and 8.0 SDK in the root `zabbix` package. Namespace files expose API operations; shared request, authentication and ownership logic belongs in client/auth/options files.
 - Read [CLAUDE.md](CLAUDE.md), [GLOSSARY.md](GLOSSARY.md) and the relevant versioned row of [the contract matrix](docs/api-contracts.md) before protocol changes.
