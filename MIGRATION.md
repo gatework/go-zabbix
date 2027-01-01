@@ -1,3 +1,36 @@
+# Migrating from v0.11.1 to v0.12.0
+
+This is a source-breaking release. Keep the module path and Go 1.27. Update
+custom readers, mocks and callers together. The low-level `client.History()`
+and `client.Trend()` APIs are unchanged.
+
+| Before | After |
+| --- | --- |
+| `m.History(ctx, id, kind, from, till)` | `m.History(ctx, zabbix.HistoryQuery{ItemID: id, ValueType: zabbix.MetricValueType(kind), Window: window})` |
+| `m.Trends(ctx, id, from, till)` | `m.Trends(ctx, zabbix.TrendQuery{ItemID: id, Window: window})` |
+| `rows, partial, err` | Check `err` first, then use `result.Samples` or `result.Trends` and `result.Truncated` |
+| `MonitoredItem.ValueType` as string | Use `MetricValueFloat` or `MetricValueUnsigned`. Convert external codes with `MetricValueType(code)` and check `Numeric()` before reading. An empty code is unknown. |
+
+Implement `History(context.Context, HistoryQuery) (HistoryResult, error)`
+and `Trends(context.Context, TrendQuery) (TrendResult, error)` on custom
+`MetricReader` and `TrafficSource` implementations. The [compiled example](README.md#read-numeric-history)
+shows the window and result fields. Keep UTC hour starts for trends and
+inclusive Unix seconds for both bounds. Preserve the extra row and truncation
+flag even when a window removes observations. A failed read publishes no rows.
+
+For port monitoring, use `Metrics.InterfaceItems` when the index is known.
+Retain the stored host and item IDs and recheck each binding after discovery.
+A custom template can still use `Item().Get`. See [monitoring](docs/monitoring.md).
+Tests and proxies must return distinct IDs within one search response and
+honor the requested row limit, including the probe. Shared trigger items need
+one owner. A problem and its corresponding event must agree on trigger and
+timestamp. Recovery has its own event ID. A changed severity or acknowledgement is allowed.
+
+Deploy with `go get github.com/gatework/go-zabbix@v0.12.0`, run `go mod tidy`
+and test the consuming module. To roll back, restore the previous caller
+code, go.mod and go.sum together, then rerun the tests. No stored-data or
+server migration is required.
+
 # Migrating from v0.10.0 to v0.11.0
 
 Upgrade the build toolchain to Go 1.27.x before updating this module. Run

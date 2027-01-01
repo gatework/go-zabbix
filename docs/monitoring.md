@@ -7,7 +7,26 @@ their database records, permissions, circuit endpoints and notification delivery
 
 ## Bind the physical interface
 
-Search `Metrics().Hosts(ctx, keyword)`, then
+For a known host and ifIndex, `Metrics().InterfaceItems(ctx, hostID, ifIndex)`
+issues one `item.get` with five exact keys. This avoids scanning the first 200
+matches on a large switch. `ParseInterfaceItemKey` recognizes the same keys.
+
+| Role | Template keys for ifIndex 7 | Eligible storage |
+| --- | --- | --- |
+| Inbound | `net.if.in[ifInOctets.7]`, `net.if.in[ifHCInOctets.7]` | Numeric bps or Bps |
+| Outbound | `net.if.out[ifOutOctets.7]`, `net.if.out[ifHCOutOctets.7]` | Numeric bps or Bps |
+| OperStatus | `net.if.status[ifOperStatus.7]` | Unsigned, no units |
+
+The three lists contain visible candidates, including disabled and unsupported
+items. Both counter widths can coexist. A conflicting owner, repeated ID or
+key, incompatible unit or value type fails the whole read. An empty list can
+also mean a missing permission or a different template. Use `IsRateFor` and
+`ResolveRateBindings` before sampling a selected rate. `RateUnit.ParseBPS`
+preserves observed zero and rejects unknown units, overflow and invalid
+decimals. `Item.LatestSampleTime` distinguishes an absent observation from an
+invalid timestamp and retains nanoseconds in UTC.
+
+For free-text discovery, search `Metrics().Hosts(ctx, keyword)`, then
 `Metrics().Items(ctx, hostID, interfaceKeyword)`. Persist the selected host ID
 and inbound/outbound item IDs along with the application's interface label.
 `HostInterface` is an SNMP/agent access endpoint, not an Ethernet port. Item names
@@ -97,8 +116,8 @@ Eligibility alone gives no information about sample age.
 | --- | --- |
 | Hosts | 50 records; a 51st detects `HasMore` |
 | Items | 200 records; a 201st detects `HasMore` |
-| History | 12,001 received samples; over 12,000 means `Partial` |
-| Trends | 201 received hourly aggregates; over 200 means `Partial` |
+| History | 12,001 received samples; over 12,000 means `HistoryResult.Truncated` |
+| Trends | 201 received hourly aggregates; over 200 means `TrendResult.Truncated` |
 | Plot | At most 720 points; missing/invalid values remain nil |
 
 `Bps` values are multiplied by eight. Accept decimal rates, including scientific
@@ -106,6 +125,8 @@ notation. Negative, non-finite or unrepresentable observations are missing
 evidence. An observed zero remains zero. History buckets preserve the order
 of samples from the same second. They average observations and insert gap
 markers using the larger of five minutes and three times the median cadence.
+Only positive intervals contribute. With an even count, the median is the
+mean of the two middle intervals, including any fractional second.
 
 A `UseTrends` query reads complete UTC hours from `trend.get` and each
 partial hour from `history.get`. A window with no complete hour makes one

@@ -5,9 +5,8 @@ and [8.0](https://www.zabbix.com/documentation/8.0/en/manual/api) JSON-RPC APIs.
 The module is `github.com/gatework/go-zabbix`, the package is `zabbix` and the
 minimum Go version is **1.27**.
 
-Upgrading from **v0.7.0** to **v0.8.0** requires code changes. Resource IDs,
-query selectors, filters, mutation inputs and receipts now have distinct Go
-types. The [migration guide](MIGRATION.md) covers caller changes.
+**v0.12.0 changes the metric reader API.** See the [migration guide](MIGRATION.md)
+for new query and result types and changes to custom traffic sources.
 See [API coverage and version differences](docs/api-contracts.md),
 [the module review](docs/domain-review.md), [compiled examples](example_versions_test.go)
 and [Codex with the official Zabbix MCP server](docs/mcp.md).
@@ -17,7 +16,7 @@ and [Codex with the official Zabbix MCP server](docs/mcp.md).
 Run this command in your application's Go module.
 
 ```sh
-go get github.com/gatework/go-zabbix@v0.11.1
+go get github.com/gatework/go-zabbix@v0.12.0
 ```
 
 Version v0.9.0 introduces `Metrics.Observe`. Custom traffic sources must
@@ -152,6 +151,26 @@ Each lookup makes at most two API requests and fails if the credentials change b
 | `client.Metrics().ResolveRateBindings(ctx, bindings)` | Checks up to 64 `zabbix.RateBinding{HostID: "10084", ItemID: "42001"}` pairs and returns `[]zabbix.RateBindingResult` in input order. Check each result's `Err` before using `Host` and `Item`. `Sampleable` reports collection eligibility without reading samples. |
 | `client.Event().TriggerItems(ctx, id)` | Resolves one `zabbix.EventID` to a `zabbix.TriggerItemsResult` containing `EventID`, `TriggerID` and `Items` (`[]zabbix.Item`). The application selects the relevant items. |
 
+## Read numeric history
+
+When you know the SNMP ifIndex, use `client.Metrics().InterfaceItems(ctx, hostID, ifIndex)`
+to list exact inbound, outbound and operational status candidates. Select a
+rate item explicitly and revalidate the binding before a traffic read.
+
+```go
+func readHistory(ctx context.Context, m zabbix.Metrics, item zabbix.MonitoredItem, from, till time.Time) error {
+    result, err := m.History(ctx, zabbix.HistoryQuery{
+        ItemID: item.ID, ValueType: item.ValueType,
+        Window: zabbix.MetricWindow{From: from.Unix(), Till: till.Unix()},
+    })
+    if err != nil {
+        return err
+    }
+    fmt.Println(len(result.Samples), result.Truncated)
+    return nil
+}
+```
+
 ## Observe one monitored port
 
 Pass the exact item IDs already authorized for one host. The SDK obtains host
@@ -169,7 +188,11 @@ func observe(ctx context.Context, client *zabbix.Client, from, till time.Time) e
     }
     fmt.Println(o.Host.Status, o.Host.MaintenanceStatus, o.Partial, len(o.Problems), len(o.Events))
     for _, item := range o.Items {
-        fmt.Println(item.ItemID, item.Status, item.State, item.LastClock, item.LastNS)
+        at, sampled, err := item.LatestSampleTime()
+        if err != nil {
+            return err
+        }
+        fmt.Println(item.ItemID, item.Status, item.State, sampled, at)
     }
     return nil
 }

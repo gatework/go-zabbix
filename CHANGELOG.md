@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.12.0 - 2027-01-01
+
+- **Breaking.** Replace positional metric reads and boolean return values with query and result types. Migrate custom readers and typed metric values using the [migration guide](MIGRATION.md).
+- Resolve inbound, outbound and operational status candidates by host and ifIndex in one request. Parse IF-MIB keys, sample times and rates independently of a client.
+- Reject ambiguous search identities, oversized search responses, conflicting shared trigger dependencies and inconsistent event identities. Validate the timestamp range before window filtering.
+- Correct the median cadence for even interval counts. A gap may now mark a series incomplete even when the observed peak is unchanged.
+
 ## v0.11.1 - 2026-12-27
 
 - Adopt go-standards v1.4.0 to verify module isolation and architecture coverage. No changes to Zabbix requests, permissions or supported protocol versions.
