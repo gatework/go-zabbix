@@ -92,6 +92,13 @@ average, minimum and maximum.
 
 **Monitored host**: A validated host identity returned by the bounded monitoring queries.
 
+**Metric window**: Inclusive Unix seconds. Both endpoints may be zero. The
+history and trend readers retain a probe row to signal truncation.
+
+**Interface item key**: A template key carrying an IF-MIB role and an ifIndex.
+The index is local to a device and can change after rediscovery. A high-capacity
+counter is a candidate alongside the ordinary counter for the same direction.
+
 **Monitored item**: A validated item identity and latest observation. A network
 interface is identified by its host and traffic item IDs, not `hostinterfaceid`,
 which identifies an SNMP/agent connection endpoint.

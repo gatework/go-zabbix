@@ -2,6 +2,7 @@ package zabbix
 
 import (
 	"context"
+	"math"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -24,7 +25,7 @@ func (m Metrics) check(ctx context.Context) error {
 	return m.client.checkCredentials(ctx)
 }
 
-func queryMetrics[T any](ctx context.Context, m Metrics, query func(context.Context) ([]T, error)) ([]T, error) {
+func (m Metrics) query[T any](ctx context.Context, query func(context.Context) ([]T, error)) ([]T, error) {
 	if err := m.check(ctx); err != nil {
 		return nil, err
 	}
@@ -35,7 +36,7 @@ func queryMetrics[T any](ctx context.Context, m Metrics, query func(context.Cont
 	return rows, err
 }
 
-const maxMetricClock = 9223372036854775
+const maxMetricClock = math.MaxInt64 / 1000
 
 // Unix seconds must also be safe to represent as epoch milliseconds in consumers.
 func validMetricWindow(from, till int64) bool {
@@ -77,25 +78,56 @@ const (
 // Valid reports whether the SDK can normalize this unit to bits per second.
 func (u RateUnit) Valid() bool { return u == RateUnitBitsPerSecond || u == RateUnitBytesPerSecond }
 
-// MonitoredItem is a numeric-rate candidate with its latest observation.
+// ParseBPS converts a nonnegative decimal observation to bits per second.
+// Missing, malformed and unrepresentable values return false. Zero is valid.
+func (u RateUnit) ParseBPS(text string) (float64, bool) {
+	if !u.Valid() {
+		return 0, false
+	}
+	return parseRate(text, u.multiplier())
+}
+
+func (u RateUnit) multiplier() float64 {
+	if u == RateUnitBytesPerSecond {
+		return 8
+	}
+	return 1
+}
+
+// MetricValueType is the storage type reported by a monitored item.
+// Its zero value is unknown. Only numeric types support metric history.
+type MetricValueType string
+
+// Numeric storage types preserve the protocol codes, including explicit "0".
+const (
+	MetricValueFloat    MetricValueType = "0"
+	MetricValueUnsigned MetricValueType = "3"
+)
+
+// Numeric reports whether a metric can be read from a numeric history table.
+func (v MetricValueType) Numeric() bool {
+	return v == MetricValueFloat || v == MetricValueUnsigned
+}
+
+// MonitoredItem is a monitoring candidate with its latest observation.
 type MonitoredItem struct {
-	ID        ItemID   `json:"id"`
-	HostID    HostID   `json:"hostId"`
-	Name      string   `json:"name"`
-	Key       string   `json:"key"`
-	Units     RateUnit `json:"units"`
-	ValueType string   `json:"-"`
-	Status    string   `json:"-"`
-	State     string   `json:"-"`
-	LastValue string   `json:"-"`
-	LastClock int64    `json:"-"`
-	LastNS    int64    `json:"-"`
+	ID        ItemID          `json:"id"`
+	HostID    HostID          `json:"hostId"`
+	Name      string          `json:"name"`
+	Key       string          `json:"key"`
+	Units     RateUnit        `json:"units"`
+	ValueType MetricValueType `json:"-"`
+	Status    string          `json:"-"`
+	State     string          `json:"-"`
+	LastValue string          `json:"-"`
+	LastClock int64           `json:"-"`
+	LastNS    int64           `json:"-"`
 }
 
 // IsRateFor reports whether the enabled numeric item measures a rate on hostID.
 // Unsupported state is checked separately when fetching traffic.
 func (i MonitoredItem) IsRateFor(hostID HostID) bool {
-	return i.HostID == hostID && (i.ValueType == "0" || i.ValueType == "3") && i.Status == "0" && i.Units.Valid()
+	return i.HostID == hostID && i.ValueType.Numeric() && i.Status == "0" && i.Units.Valid()
 }
 
 // MonitoredItemList is a bounded rate-item search result.

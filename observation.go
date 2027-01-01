@@ -2,7 +2,9 @@ package zabbix
 
 import (
 	"context"
+	"math"
 	"strconv"
+	"time"
 )
 
 // ObservationQuery selects up to 64 distinct items on one host. From and Till
@@ -145,14 +147,39 @@ func validObservedItem(item *Item) bool {
 	if d := item.DiscoveryData.Value; d != nil && !positiveDecimalID(d.ParentItemID) {
 		return false
 	}
-	clock, ns, ok := parseObservationTime(item.LastClock, item.LastNS)
-	return ok && validLastSample(clock, ns)
+	_, _, err := item.LatestSampleTime()
+	return err == nil
+}
+
+// LatestSampleTime returns the latest observation time in UTC. A missing or
+// zero clock returns a zero time and false. Invalid timestamps return an error.
+func (i *Item) LatestSampleTime() (time.Time, bool, error) {
+	if i == nil {
+		return time.Time{}, false, MetricErrorInvalidData
+	}
+	clock, ns, ok := parseObservationTime(i.LastClock, i.LastNS)
+	if !ok || !validLastSample(clock, ns) {
+		return time.Time{}, false, MetricErrorInvalidData
+	}
+	if clock == 0 {
+		return time.Time{}, false, nil
+	}
+	return time.Unix(clock, ns).UTC(), true, nil
 }
 
 // A latest item clock of zero means the item has never been sampled.
 // An event timestamp, in contrast, can refer to the first Unix second.
 func validLastSample(clock, ns int64) bool {
-	return clock >= 0 && clock <= maxMetricClock && ns >= 0 && ns < 1e9 && (clock != 0 || ns == 0)
+	return validObservationTime(clock, ns) && (clock != 0 || ns == 0)
+}
+
+// The final representable Unix second contains only part of a second's
+// worth of valid milliseconds. Check the remainder before conversion.
+func validObservationTime(clock, ns int64) bool {
+	if clock < 0 || clock > maxMetricClock || ns < 0 || ns >= 1e9 {
+		return false
+	}
+	return clock < maxMetricClock || ns/1e6 <= math.MaxInt64%1000
 }
 
 func parseObservationTime(clock, ns string) (seconds, nanos int64, ok bool) {
@@ -167,5 +194,5 @@ func parseObservationTime(clock, ns string) (seconds, nanos int64, ok bool) {
 		return int64(v), 0, true
 	}
 	n, err := strconv.ParseUint(ns, 10, 32)
-	return int64(v), int64(n), err == nil && n < 1e9
+	return int64(v), int64(n), err == nil && validObservationTime(int64(v), int64(n))
 }

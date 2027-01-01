@@ -113,9 +113,9 @@ func TestMetrics_StorageResponsesRejectMalformedRows(t *testing.T) {
 				if rows != nil {
 					t.Fatalf("partial history = %+v", rows)
 				}
-				points, partial, cause := client.Metrics().History(t.Context(), "1", "3", 0, 3600)
-				if failure, ok := errors.AsType[*zabbix.RequestError](cause); !ok || failure.Kind != zabbix.ErrorKindDecode || partial || points != nil {
-					t.Fatalf("malformed metrics history = %v, partial=%v, error=%v", points, partial, cause)
+				points, cause := client.Metrics().History(t.Context(), zabbix.HistoryQuery{ItemID: "1", ValueType: zabbix.MetricValueUnsigned, Window: zabbix.MetricWindow{From: 0, Till: 3600}})
+				if failure, ok := errors.AsType[*zabbix.RequestError](cause); !ok || failure.Kind != zabbix.ErrorKindDecode || points.Truncated || points.Samples != nil {
+					t.Fatalf("malformed metrics history = %v, partial=%v, error=%v", points, points.Truncated, cause)
 				}
 			}
 			if failure, ok := errors.AsType[*zabbix.RequestError](err); !ok || failure.Kind != zabbix.ErrorKindDecode {
@@ -133,10 +133,10 @@ func TestMetrics_RejectsUnownedSamples(t *testing.T) {
 			m := newMetricClient(t, func(context.Context, metricRPC) any {
 				return []zabbix.Trend{{ItemID: "10", Clock: "0", Num: "1"}, {ItemID: zabbix.ItemID(id), Clock: "3600", Num: "1"}}
 			}).Metrics()
-			if rows, _, err := m.History(t.Context(), "10", "0", 0, 3600); !errors.Is(err, zabbix.MetricErrorInvalidData) || rows != nil {
+			if rows, err := m.History(t.Context(), zabbix.HistoryQuery{ItemID: "10", ValueType: zabbix.MetricValueFloat, Window: zabbix.MetricWindow{From: 0, Till: 3600}}); !errors.Is(err, zabbix.MetricErrorInvalidData) || rows.Samples != nil {
 				t.Fatalf("unexpected history with wrong source = %+v, %v", rows, err)
 			}
-			if rows, _, err := m.Trends(t.Context(), "10", 0, 3600); !errors.Is(err, zabbix.MetricErrorInvalidData) || rows != nil {
+			if rows, err := m.Trends(t.Context(), zabbix.TrendQuery{ItemID: "10", Window: zabbix.MetricWindow{From: 0, Till: 3600}}); !errors.Is(err, zabbix.MetricErrorInvalidData) || rows.Trends != nil {
 				t.Fatalf("unexpected trends with wrong source = %+v, %v", rows, err)
 			}
 		})
@@ -153,11 +153,11 @@ func TestMetrics_RejectsUnownedRowsBeyondProbe(t *testing.T) {
 		rows[len(rows)-1].ItemID = "11"
 		return rows
 	}).Metrics()
-	if rows, partial, err := m.History(t.Context(), "10", "0", 0, 3600); !errors.Is(err, zabbix.MetricErrorInvalidData) || !partial || rows != nil {
-		t.Errorf("history with unowned tail: rows=%d partial=%v err=%v", len(rows), partial, err)
+	if rows, err := m.History(t.Context(), zabbix.HistoryQuery{ItemID: "10", ValueType: zabbix.MetricValueFloat, Window: zabbix.MetricWindow{From: 0, Till: 3600}}); !errors.Is(err, zabbix.MetricErrorInvalidData) || !rows.Truncated || rows.Samples != nil {
+		t.Errorf("history with unowned tail: rows=%d partial=%v err=%v", len(rows.Samples), rows.Truncated, err)
 	}
-	if rows, partial, err := m.Trends(t.Context(), "10", 0, 3600); !errors.Is(err, zabbix.MetricErrorInvalidData) || !partial || rows != nil {
-		t.Errorf("trends with unowned tail: rows=%d partial=%v err=%v", len(rows), partial, err)
+	if rows, err := m.Trends(t.Context(), zabbix.TrendQuery{ItemID: "10", Window: zabbix.MetricWindow{From: 0, Till: 3600}}); !errors.Is(err, zabbix.MetricErrorInvalidData) || !rows.Truncated || rows.Trends != nil {
+		t.Errorf("trends with unowned tail: rows=%d partial=%v err=%v", len(rows.Trends), rows.Truncated, err)
 	}
 }
 

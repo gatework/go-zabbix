@@ -214,7 +214,8 @@ func TestMetricsHistoryCapValueTypesAndTrendQuery(t *testing.T) {
 			}
 			result[12000]["value"] = "900"
 			p, requests := metricsFixture(t, map[string]any{"result": result})
-			rows, partial, err := p.History(t.Context(), "10", valueType, 0, 20000)
+			rowsResult, err := p.History(t.Context(), zabbix.HistoryQuery{ItemID: "10", ValueType: zabbix.MetricValueType(valueType), Window: zabbix.MetricWindow{From: 0, Till: 20000}})
+			rows, partial := rowsResult.Samples, rowsResult.Truncated
 			if err != nil || len(rows) != 12001 || !partial || rows[12000].Value != "900" {
 				t.Fatalf("history cap: %d %v %v", len(rows), partial, err)
 			}
@@ -228,7 +229,8 @@ func TestMetricsHistoryCapValueTypesAndTrendQuery(t *testing.T) {
 		{"itemid": "10", "clock": "1000", "num": "3", "value_avg": "12.5", "value_max": "900"},
 		{"itemid": "10", "clock": "0", "num": "1", "value_avg": "2", "value_max": "3"},
 	}})
-	rows, partial, err := p.Trends(t.Context(), "10", 0, 2000)
+	rowsResult, err := p.Trends(t.Context(), zabbix.TrendQuery{ItemID: "10", Window: zabbix.MetricWindow{From: 0, Till: 2000}})
+	rows, partial := rowsResult.Trends, rowsResult.Truncated
 	if err != nil || partial || len(rows) != 2 || rows[0] != (zabbix.MetricTrend{Clock: 1000, Count: 3, Avg: "12.5", Max: "900"}) || rows[1].Clock != 0 {
 		t.Fatalf("trend observations changed: %+v %v %v", rows, partial, err)
 	}
@@ -244,7 +246,8 @@ func TestMetricsTrendProbeRemainsAvailableForPeak(t *testing.T) {
 	}
 	result[200]["value_max"] = "900"
 	p, _ := metricsFixture(t, map[string]any{"result": result})
-	rows, partial, err := p.Trends(t.Context(), "10", 0, 200*3600)
+	rowsResult, err := p.Trends(t.Context(), zabbix.TrendQuery{ItemID: "10", Window: zabbix.MetricWindow{From: 0, Till: 200 * 3600}})
+	rows, partial := rowsResult.Trends, rowsResult.Truncated
 	if err != nil || !partial || len(rows) != 201 || rows[200].Max != "900" {
 		t.Fatalf("trend probe lost: length=%d partial=%v error=%v", len(rows), partial, err)
 	}
@@ -252,7 +255,8 @@ func TestMetricsTrendProbeRemainsAvailableForPeak(t *testing.T) {
 
 func TestMetricsEmptySeriesPreserveZeroTimeBounds(t *testing.T) {
 	p, requests := metricsFixture(t, map[string]any{"result": json.RawMessage(`[]`)})
-	samples, partial, err := p.History(t.Context(), "10", "0", 0, 0)
+	samplesResult, err := p.History(t.Context(), zabbix.HistoryQuery{ItemID: "10", ValueType: zabbix.MetricValueFloat, Window: zabbix.MetricWindow{From: 0, Till: 0}})
+	samples, partial := samplesResult.Samples, samplesResult.Truncated
 	if err != nil || partial || samples == nil || len(samples) != 0 {
 		t.Fatalf("empty history = %+v, %v, %v", samples, partial, err)
 	}
@@ -260,9 +264,9 @@ func TestMetricsEmptySeriesPreserveZeroTimeBounds(t *testing.T) {
 		"output":["itemid","clock","value"],"itemids":["10"],"history":0,"time_from":0,"time_till":0,
 		"sortfield":["clock"],"sortorder":["DESC"],"limit":12001
 	}`)
-	trends, partial, err := p.Trends(t.Context(), "10", 0, 0)
-	if err != nil || partial || trends == nil || len(trends) != 0 {
-		t.Fatalf("empty trends = %+v, %v, %v", trends, partial, err)
+	trends, err := p.Trends(t.Context(), zabbix.TrendQuery{ItemID: "10", Window: zabbix.MetricWindow{From: 0, Till: 0}})
+	if err != nil || trends.Truncated || trends.Trends == nil || len(trends.Trends) != 0 {
+		t.Fatalf("empty trends = %+v, %v, %v", trends, trends.Truncated, err)
 	}
 	assertMetricsRequest(t, requests, "trend.get", `{
 		"output":["itemid","clock","num","value_avg","value_max"],"itemids":["10"],"time_from":0,"time_till":0,"limit":201
@@ -276,6 +280,8 @@ func TestMetricsSampleTimesAndCountsRejectMalformedValues(t *testing.T) {
 		trend  bool
 	}{
 		{name: "history invalid clock", result: `[{"itemid":"10","clock":"invalid","value":"1"}]`},
+		{name: "history clock beyond milliseconds", result: `[{"itemid":"10","clock":"9223372036854776","value":"1"}]`},
+		{name: "trend clock beyond milliseconds", result: `[{"itemid":"10","clock":"9223372036854776","num":"1"}]`, trend: true},
 		{name: "history negative clock", result: `[{"itemid":"10","clock":"-1","value":"1"}]`},
 		{name: "trend negative clock", result: `[{"itemid":"10","clock":"-1","num":"1"}]`, trend: true},
 		{name: "trend invalid count", result: `[{"itemid":"10","clock":"0","num":"invalid"}]`, trend: true},
@@ -285,9 +291,9 @@ func TestMetricsSampleTimesAndCountsRejectMalformedValues(t *testing.T) {
 			p, _ := metricsFixture(t, map[string]any{"result": json.RawMessage(tc.result)})
 			var err error
 			if tc.trend {
-				_, _, err = p.Trends(t.Context(), "10", 0, 1000)
+				_, err = p.Trends(t.Context(), zabbix.TrendQuery{ItemID: "10", Window: zabbix.MetricWindow{From: 0, Till: 1000}})
 			} else {
-				_, _, err = p.History(t.Context(), "10", "0", 0, 1000)
+				_, err = p.History(t.Context(), zabbix.HistoryQuery{ItemID: "10", ValueType: zabbix.MetricValueFloat, Window: zabbix.MetricWindow{From: 0, Till: 1000}})
 			}
 			if !errors.Is(err, zabbix.MetricErrorInvalidData) {
 				t.Fatalf("malformed observation error = %v", err)

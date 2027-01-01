@@ -3,6 +3,7 @@ package zabbix
 import (
 	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -19,7 +20,7 @@ func (m Metrics) Hosts(ctx context.Context, keyword string) (MonitoredHostList, 
 	if keyword == "" || !validMetricText(keyword, 128) {
 		return empty, MetricErrorInvalidQuery
 	}
-	rows, err := queryMetrics(ctx, m, func(ctx context.Context) ([]MonitoredHost, error) {
+	rows, err := m.query(ctx, func(ctx context.Context) ([]MonitoredHost, error) {
 		return getProjection(ctx, m.client, "host.get", HostGetParams{
 			Output:      metricHostOutput(),
 			Search:      Search{"name": Text(keyword), "host": Text(keyword)},
@@ -31,13 +32,17 @@ func (m Metrics) Hosts(ctx context.Context, keyword string) (MonitoredHostList, 
 	if err != nil {
 		return empty, err
 	}
-	n := min(len(rows), metricHostLimit)
-	items := rows[:n:n]
-	for _, host := range items {
-		if !validMonitoredHost(host) {
+	if len(rows) > metricHostLimit+1 {
+		return empty, MetricErrorInvalidData
+	}
+	seen := make(map[HostID]bool, len(rows))
+	for _, host := range rows {
+		if !validMonitoredHost(host) || seen[host.ID] {
 			return empty, MetricErrorInvalidData
 		}
+		seen[host.ID] = true
 	}
+	items := slices.Clip(rows[:min(len(rows), metricHostLimit)])
 	return MonitoredHostList{Items: items, HasMore: len(rows) > metricHostLimit}, nil
 }
 
@@ -66,24 +71,13 @@ func (m Metrics) Items(ctx context.Context, hostID HostID, keyword string) (Moni
 		if err != nil {
 			return empty, err
 		}
-		// Compare identities before filtering. A changed owner on the second
-		// lookup must invalidate the first result, even when outside the filter.
-		for _, item := range rows[:min(len(rows), metricItemLimit+1)] {
-			if old, found := byID[item.ID]; found {
-				if old.HostID != item.HostID || old.Key != item.Key || old.Units != item.Units || old.ValueType != item.ValueType {
-					return empty, MetricErrorInvalidData
-				}
-				// State follows the later lookup. Samples can arrive out of order.
-				if old.LastClock > item.LastClock || old.LastClock == item.LastClock && old.LastNS > item.LastNS {
-					item.LastClock, item.LastNS, item.LastValue = old.LastClock, old.LastNS, old.LastValue
-				}
-			}
-			byID[item.ID] = item
+		if err := mergeItemSearch(byID, rows); err != nil {
+			return empty, err
 		}
 	}
 	items := make([]MonitoredItem, 0, len(byID))
-	for _, item := range byID {
-		if item.IsRateFor(hostID) && validMonitoredItem(item) {
+	for item := range maps.Values(byID) {
+		if item.IsRateFor(hostID) {
 			items = append(items, item)
 		}
 	}
@@ -92,7 +86,33 @@ func (m Metrics) Items(ctx context.Context, hostID HostID, keyword string) (Moni
 		return empty, err
 	}
 	n := min(len(items), metricItemLimit)
-	return MonitoredItemList{Items: items[:n:n], HasMore: len(items) > n}, nil
+	return MonitoredItemList{Items: slices.Clip(items[:n]), HasMore: len(items) > n}, nil
+}
+
+// An item may match both searches, but must occur only once in each.
+// Check identities before filtering so a changed owner cannot go unnoticed.
+func mergeItemSearch(byID map[ItemID]MonitoredItem, rows []MonitoredItem) error {
+	if len(rows) > metricItemLimit+1 {
+		return MetricErrorInvalidData
+	}
+	seen := make(map[ItemID]bool, len(rows))
+	for _, item := range rows {
+		if !validMonitoredItem(item) || seen[item.ID] {
+			return MetricErrorInvalidData
+		}
+		seen[item.ID] = true
+		if old, found := byID[item.ID]; found {
+			if old.HostID != item.HostID || old.Key != item.Key || old.Units != item.Units || old.ValueType != item.ValueType {
+				return MetricErrorInvalidData
+			}
+			// State follows the later lookup. Samples can arrive out of order.
+			if old.LastClock > item.LastClock || old.LastClock == item.LastClock && old.LastNS > item.LastNS {
+				item.LastClock, item.LastNS, item.LastValue = old.LastClock, old.LastNS, old.LastValue
+			}
+		}
+		byID[item.ID] = item
+	}
+	return nil
 }
 
 // Host resolves exactly one visible host.
@@ -136,13 +156,13 @@ func (m Metrics) searchItems(ctx context.Context, hostID HostID, field, keyword 
 	if field != "" {
 		params.Search = Search{field: Text(keyword)}
 	}
-	return queryMetrics(ctx, m, func(ctx context.Context) ([]MonitoredItem, error) {
+	return m.query(ctx, func(ctx context.Context) ([]MonitoredItem, error) {
 		return getProjection(ctx, m.client, "item.get", params, decodeMonitoredItem)
 	})
 }
 
 func (m Metrics) hostsByID(ctx context.Context, ids []HostID) ([]MonitoredHost, error) {
-	return queryMetrics(ctx, m, func(ctx context.Context) ([]MonitoredHost, error) {
+	return m.query(ctx, func(ctx context.Context) ([]MonitoredHost, error) {
 		return getProjection(ctx, m.client, "host.get", HostGetParams{
 			Output: metricHostOutput(), HostIDs: ids, Limit: len(ids) + 1,
 		}, decodeMonitoredHost)
@@ -150,7 +170,7 @@ func (m Metrics) hostsByID(ctx context.Context, ids []HostID) ([]MonitoredHost, 
 }
 
 func (m Metrics) itemsByID(ctx context.Context, ids []ItemID) ([]MonitoredItem, error) {
-	return queryMetrics(ctx, m, func(ctx context.Context) ([]MonitoredItem, error) {
+	return m.query(ctx, func(ctx context.Context) ([]MonitoredItem, error) {
 		return getProjection(ctx, m.client, "item.get", ItemGetParams{
 			Output: metricItemOutput(), ItemIDs: ids, Limit: len(ids) + 1,
 		}, decodeMonitoredItem)

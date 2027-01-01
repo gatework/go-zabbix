@@ -7,11 +7,14 @@ import "context"
 // boundaries to give every second to exactly one reader.
 func (s *TrafficSeries) readTrendWindow(ctx context.Context, source MetricReader, q TrafficQuery, first, end int64) error {
 	grid := newHourGrid(q.From, q.Till)
-	rows, truncated, err := source.Trends(ctx, s.Item.ID, first, end-1)
+	result, err := source.Trends(ctx, TrendQuery{
+		ItemID: s.Item.ID, Window: MetricWindow{From: first, Till: end - 1},
+	})
 	if err != nil {
 		return err
 	}
-	grid.addTrends(rows, first, end-1, s.multiplier())
+	truncated := result.Truncated
+	grid.addTrends(result.Trends, first, end-1, s.Item.Units.multiplier())
 	for _, edge := range [][2]int64{{q.From, first - 1}, {end, q.Till}} {
 		if edge[0] > edge[1] {
 			continue
@@ -19,12 +22,15 @@ func (s *TrafficSeries) readTrendWindow(ctx context.Context, source MetricReader
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		history, cut, err := source.History(ctx, s.Item.ID, s.Item.ValueType, edge[0], edge[1])
+		history, err := source.History(ctx, HistoryQuery{
+			ItemID: s.Item.ID, ValueType: s.Item.ValueType,
+			Window: MetricWindow{From: edge[0], Till: edge[1]},
+		})
 		if err != nil {
 			return err
 		}
-		truncated = truncated || cut
-		grid.addHistory(history, edge[0], edge[1], s.multiplier())
+		truncated = truncated || history.Truncated
+		grid.addHistory(history.Samples, edge[0], edge[1], s.Item.Units.multiplier())
 	}
 	if err := ctx.Err(); err != nil {
 		return err

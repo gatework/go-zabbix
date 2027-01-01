@@ -40,8 +40,8 @@ func BenchmarkMetricsHistory(b *testing.B) {
 	b.SetBytes(int64(len(data)))
 	b.ReportAllocs()
 	for b.Loop() {
-		values, partial, err := client.Metrics().History(b.Context(), "42001", "3", 1793000400, 1793012400)
-		if err != nil || !partial || len(values) != len(rows) {
+		values, err := client.Metrics().History(b.Context(), HistoryQuery{ItemID: "42001", ValueType: MetricValueUnsigned, Window: MetricWindow{From: 1793000400, Till: 1793012400}})
+		if err != nil || !values.Truncated || len(values.Samples) != len(rows) {
 			b.Fatal("unexpected history result", err)
 		}
 	}

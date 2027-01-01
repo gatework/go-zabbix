@@ -119,7 +119,10 @@ func inspectHistory(rows []MetricSample, from, till int64) historyRange {
 	}
 	if len(intervals) != 0 {
 		slices.Sort(intervals)
-		h.gap = max(h.gap, 3*intervals[len(intervals)/2])
+		// Keep a half-second median until after scaling. The validated
+		// window bounds keep the sum and product within int64.
+		left, right := intervals[(len(intervals)-1)/2], intervals[len(intervals)/2]
+		h.gap = max(h.gap, 3*(left+right)/2)
 	}
 	h.missing = max(longest, till-previous) > h.gap
 	return h

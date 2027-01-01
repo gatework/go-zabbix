@@ -16,6 +16,11 @@ and `device.onboard` are outside the public inventory.
 219 methods are shared. The union contains 241 methods. SDK helpers such as
 `Count`, `GetMap` and `ReplaceVerified` do not count as separate server methods.
 
+On both lines, `Metrics.InterfaceItems` uses `item.get` with a single host ID
+and an array of exact `filter.key_` values. It adds no upstream operation.
+[Integration coverage](../integration_interface_items_test.go) checks that
+keys and hosts stay scoped even when another host has the same item key.
+
 ## Reading and maintaining the matrices
 
 - [Methods](../testdata/contracts/methods.tsv) lists each method, API line,

@@ -198,7 +198,7 @@ func TestMetricsObservationCoverage(t *testing.T) {
 					}
 					rows := make([]zabbix.Event, n)
 					for i := range rows {
-						rows[i] = zabbix.Event{EventID: zabbix.EventID(strconv.Itoa(i + 1)), Source: "0", Object: "0", ObjectID: "1", Clock: "1", Value: "0", Severity: "0"}
+						rows[i] = zabbix.Event{EventID: zabbix.EventID(strconv.Itoa(i + 1)), Source: "0", Object: "0", ObjectID: "1", Clock: "1", Value: "1", Severity: "0"}
 					}
 					return rows
 				}
