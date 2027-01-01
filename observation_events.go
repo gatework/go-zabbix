@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
-	"strconv"
 )
 
 func loadObservationTriggers(ctx context.Context, c *Client, q ObservationQuery, o *Observation) error {
@@ -16,15 +15,16 @@ func loadObservationTriggers(ctx context.Context, c *Client, q ObservationQuery,
 		return err
 	}
 	seen := make(map[TriggerID]bool, len(rows))
+	owners := make(map[ItemID]HostID)
 	for _, t := range rows {
-		if !metricIdentifier.MatchString(string(t.TriggerID)) || seen[t.TriggerID] || !q.ownsTrigger(t) || !validTriggerState(t) {
+		if !metricIdentifier.MatchString(string(t.TriggerID)) || seen[t.TriggerID] || !q.ownsTrigger(t, owners) || !validTriggerState(t) {
 			return MetricErrorInvalidData
 		}
 		seen[t.TriggerID] = true
 	}
 	o.Coverage.TriggersTruncated = len(rows) > observationLimit
 	o.Coverage.AlertScopeIncomplete = o.Coverage.TriggersTruncated
-	o.Triggers = rows[:min(len(rows), observationLimit)]
+	o.Triggers = slices.Clip(rows[:min(len(rows), observationLimit)])
 	return nil
 }
 
@@ -38,8 +38,8 @@ func validTriggerState(t Trigger) bool {
 }
 
 // A trigger can span hosts. At least one selected item must occur in its
-// expression, and every occurrence of a selected ID must agree on its owner.
-func (q ObservationQuery) ownsTrigger(t Trigger) bool {
+// expression. Any shared dependency must have one owner across all triggers.
+func (q ObservationQuery) ownsTrigger(t Trigger, owners map[ItemID]HostID) bool {
 	match := false
 	seen := make(map[ItemID]bool, len(t.Items))
 	for _, item := range t.Items {
@@ -47,6 +47,10 @@ func (q ObservationQuery) ownsTrigger(t Trigger) bool {
 			return false
 		}
 		seen[item.ItemID] = true
+		if host, ok := owners[item.ItemID]; ok && host != item.HostID {
+			return false
+		}
+		owners[item.ItemID] = item.HostID
 		if slices.Contains(q.ItemIDs, item.ItemID) {
 			if item.HostID != q.HostID {
 				return false
@@ -72,12 +76,14 @@ func loadObservationEvents(ctx context.Context, c *Client, q ObservationQuery, o
 	if err != nil {
 		return err
 	}
-	seen := make(map[EventID]bool)
+	open := make(map[EventID]alertIdentity, len(problems))
 	for _, p := range problems {
-		if !alertSeverity(p.Severity) || (p.REventID != "" && p.REventID != "0") ||
-			!validAlert(ids, p.EventID, p.ObjectID, p.Source, p.Object, p.Clock, p.NS, seen) {
+		identity, ok := identifyAlert(ids, p.EventID, p.ObjectID, p.Source, p.Object, p.Clock, p.NS)
+		_, duplicate := open[p.EventID]
+		if !ok || duplicate || !alertSeverity(p.Severity) || (p.REventID != "" && p.REventID != "0") {
 			return MetricErrorInvalidData
 		}
+		open[p.EventID] = identity
 	}
 	events, err := getProjection(ctx, c, "event.get", EventGetParams{
 		Source: new(EventSourceTrigger), Object: new(0), ObjectIDs: ids, TimeFrom: &q.From, TimeTill: &q.Till,
@@ -87,28 +93,39 @@ func loadObservationEvents(ctx context.Context, c *Client, q ObservationQuery, o
 	if err != nil {
 		return err
 	}
-	clear(seen)
+	seen := make(map[EventID]bool, len(events))
 	for _, e := range events {
-		at, err := strconv.ParseInt(e.Clock, 10, 64)
-		if err != nil || at < q.From || at > q.Till || !alertSeverity(e.Severity) || (e.Value != "0" && e.Value != "1") ||
-			!validAlert(ids, e.EventID, e.ObjectID, e.Source, e.Object, e.Clock, e.NS, seen) {
+		identity, ok := identifyAlert(ids, e.EventID, e.ObjectID, e.Source, e.Object, e.Clock, e.NS)
+		if !ok || seen[e.EventID] || identity.seconds < q.From || identity.seconds > q.Till ||
+			!alertSeverity(e.Severity) || (e.Value != "0" && e.Value != "1") {
 			return MetricErrorInvalidData
 		}
+		if problem, found := open[e.EventID]; found && (identity != problem || e.Value != "1") {
+			return MetricErrorInvalidData
+		}
+		seen[e.EventID] = true
 	}
 	o.Coverage.ProblemsTruncated = len(problems) > observationLimit
 	o.Coverage.EventsTruncated = len(events) > observationLimit
-	o.Problems = problems[:min(len(problems), observationLimit)]
-	o.Events = events[:min(len(events), observationLimit)]
+	o.Problems = slices.Clip(problems[:min(len(problems), observationLimit)])
+	o.Events = slices.Clip(events[:min(len(events), observationLimit)])
 	return nil
 }
 
-func validAlert(ids []EventObjectID, id EventID, owner EventObjectID, source, object, clock, ns string, seen map[EventID]bool) bool {
-	if seen[id] || !metricIdentifier.MatchString(string(id)) || source != "0" || object != "0" || !slices.Contains(ids, owner) {
-		return false
+// A problem can recover or change severity between reads. Its original
+// trigger and timestamp must still identify the same problem event.
+// Recovery has a separate ID and never changes the original event's value.
+type alertIdentity struct {
+	trigger        EventObjectID
+	seconds, nanos int64
+}
+
+func identifyAlert(ids []EventObjectID, id EventID, owner EventObjectID, source, object, clock, ns string) (alertIdentity, bool) {
+	if !metricIdentifier.MatchString(string(id)) || source != "0" || object != "0" || !slices.Contains(ids, owner) {
+		return alertIdentity{}, false
 	}
-	seen[id] = true
-	_, _, ok := parseObservationTime(clock, ns)
-	return clock != "" && ok
+	seconds, nanos, ok := parseObservationTime(clock, ns)
+	return alertIdentity{trigger: owner, seconds: seconds, nanos: nanos}, clock != "" && ok
 }
 
 func decodeObservedTrigger(raw []byte, t *Trigger) error {

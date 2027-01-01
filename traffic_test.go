@@ -29,12 +29,12 @@ func (s *trafficFixture) Item(context.Context, zabbix.ItemID) (zabbix.MonitoredI
 	return s.item, nil
 }
 
-func (s *trafficFixture) History(context.Context, zabbix.ItemID, string, int64, int64) ([]zabbix.MetricSample, bool, error) {
-	return s.samples, s.partial, nil
+func (s *trafficFixture) History(context.Context, zabbix.HistoryQuery) (zabbix.HistoryResult, error) {
+	return zabbix.HistoryResult{Samples: s.samples, Truncated: s.partial}, nil
 }
 
-func (s *trafficFixture) Trends(context.Context, zabbix.ItemID, int64, int64) ([]zabbix.MetricTrend, bool, error) {
-	return s.trends, s.partial, nil
+func (s *trafficFixture) Trends(context.Context, zabbix.TrendQuery) (zabbix.TrendResult, error) {
+	return zabbix.TrendResult{Trends: s.trends, Truncated: s.partial}, nil
 }
 
 func TestReadTraffic_GoAdminGolden(t *testing.T) {
@@ -137,7 +137,7 @@ func TestMetrics_ZeroValueAndTimeBounds(t *testing.T) {
 	for _, bounds := range [][2]int64{{-1, 1}, {2, 1}, {0, 9223372036854776}} {
 		t.Run(fmt.Sprint(bounds), func(t *testing.T) {
 			t.Parallel()
-			if _, _, err := client.Metrics().History(t.Context(), "1", "0", bounds[0], bounds[1]); !errors.Is(err, zabbix.MetricErrorInvalidQuery) {
+			if _, err := client.Metrics().History(t.Context(), zabbix.HistoryQuery{ItemID: "1", ValueType: zabbix.MetricValueFloat, Window: zabbix.MetricWindow{From: bounds[0], Till: bounds[1]}}); !errors.Is(err, zabbix.MetricErrorInvalidQuery) {
 				t.Fatalf("invalid bounds = %v", err)
 			}
 		})

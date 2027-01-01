@@ -96,9 +96,10 @@ func TestMetricsDirectReadWindowPreservesProbe(t *testing.T) {
 			}
 			return rows
 		}).Metrics()
-		history, hCut, hErr := m.History(t.Context(), "10", "3", 3600, 7199)
-		trends, tCut, tErr := m.Trends(t.Context(), "10", 3600, 7199)
-		if !hCut || !tCut {
+		hr, hErr := m.History(t.Context(), zabbix.HistoryQuery{ItemID: "10", ValueType: zabbix.MetricValueUnsigned, Window: zabbix.MetricWindow{From: 3600, Till: 7199}})
+		tr, tErr := m.Trends(t.Context(), zabbix.TrendQuery{ItemID: "10", Window: zabbix.MetricWindow{From: 3600, Till: 7199}})
+		history, trends := hr.Samples, tr.Trends
+		if !hr.Truncated || !tr.Truncated {
 			t.Fatal("truncation lost after filtering")
 		}
 		if foreign {

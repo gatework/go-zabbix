@@ -11,8 +11,8 @@ type MetricLookup interface {
 
 // MetricReader reads bounded history and trend observations, including truncation.
 type MetricReader interface {
-	History(ctx context.Context, id ItemID, valueType string, from, till int64) ([]MetricSample, bool, error)
-	Trends(ctx context.Context, id ItemID, from, till int64) ([]MetricTrend, bool, error)
+	History(ctx context.Context, q HistoryQuery) (HistoryResult, error)
+	Trends(ctx context.Context, q TrendQuery) (TrendResult, error)
 }
 
 // TrafficSource supplies the read-only capabilities needed to resolve a rate series.
@@ -151,7 +151,7 @@ func (s *TrafficSeries) setLatest(till int64) {
 	if clock > 0 && clock <= till {
 		s.LastSampleAt = &clock
 		if till-clock <= 300 {
-			if rate, ok := parseRate(s.Item.LastValue, s.multiplier()); ok {
+			if rate, ok := s.Item.Units.ParseBPS(s.Item.LastValue); ok {
 				s.CurrentBPS = new(rate)
 			} else {
 				s.Invalid = true
@@ -173,25 +173,21 @@ func (s *TrafficSeries) readSamples(ctx context.Context, source MetricReader, qu
 			return err
 		}
 	} else {
-		rows, partial, err := source.History(ctx, s.Item.ID, s.Item.ValueType, query.From, query.Till)
+		result, err := source.History(ctx, HistoryQuery{
+			ItemID: s.Item.ID, ValueType: s.Item.ValueType,
+			Window: MetricWindow{From: query.From, Till: query.Till},
+		})
 		if err != nil {
 			return err
 		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		s.Truncated = partial
-		history := historyPoints(rows, query.From, query.Till, s.multiplier())
+		s.Truncated = result.Truncated
+		history := historyPoints(result.Samples, query.From, query.Till, s.Item.Units.multiplier())
 		s.Points, s.PeakBPS, s.SampleCount = history.points, history.peak, history.count
 		s.Missing, s.Invalid = history.missing, s.Invalid || history.invalid
 	}
 	s.Partial = s.Truncated || s.Missing || s.Invalid
 	return ctx.Err()
-}
-
-func (s *TrafficSeries) multiplier() float64 {
-	if s.Item.Units == RateUnitBytesPerSecond {
-		return 8
-	}
-	return 1
 }
