@@ -106,6 +106,15 @@ func TestMetricsObserveRecoveryProbe(t *testing.T) {
 	if err != nil || !got.Coverage.EventsTruncated || len(got.Events) != 200 {
 		t.Fatalf("lost shared recovery, events = %d, err = %v", len(got.Events), err)
 	}
+	report, err := got.Incidents()
+	if err != nil || !report.Partial || !report.Coverage.EventsTruncated || len(report.Incidents) != 200 || len(report.UnpairedOK) != 0 {
+		t.Fatalf("lost event truncation, incidents = %d, err = %v", len(report.Incidents), err)
+	}
+	for _, issue := range report.Incidents {
+		if issue.State != zabbix.IncidentRecoveryReferenced || issue.RecoveryID != "300" || issue.Recovery != nil {
+			t.Fatal("inferred recovery details from an omitted probe")
+		}
+	}
 	events[200].ObjectID = "22"
 	got, err = observeAlerts(t, []zabbix.Problem{}, events)
 	if !errors.Is(err, zabbix.MetricErrorInvalidData) || got.Host.HostID != "" {

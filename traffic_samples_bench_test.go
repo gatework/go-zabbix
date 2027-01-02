@@ -27,10 +27,12 @@ func BenchmarkTrendPoints(b *testing.B) {
 		name  string
 		rows  int
 		hours int64
+		kind  MetricValueType
 	}{
-		{"week", 168, 168},
-		{"probe", 201, 201},
-		{"weighted", 201, 1440},
+		{"week", 168, 168, MetricValueFloat},
+		{"probe", 201, 201, MetricValueFloat},
+		{"weighted", 201, 1440, MetricValueFloat},
+		{"unsigned", 201, 1440, MetricValueUnsigned},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			rows := make([]MetricTrend, tc.rows)
@@ -43,7 +45,7 @@ func BenchmarkTrendPoints(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				g := newHourGrid(0, tc.hours*3600-1)
-				g.addTrends(rows, 0, tc.hours*3600-1, 8)
+				g.addTrends(rows, 0, tc.hours*3600-1, tc.kind, RateUnitBytesPerSecond)
 				g.points()
 			}
 		})

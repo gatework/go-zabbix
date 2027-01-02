@@ -1,3 +1,17 @@
+# Domain design review for v0.14.0
+
+We traced one authorized selection from host maintenance and item sampling through trigger dependencies to problem events and their recoveries. The new reports reuse the observation and perform no additional reads or writes. See the [assessment guide](assessment.md).
+
+| Risk | Decision and checks |
+| --- | --- |
+| A stale value can coexist with a normal trigger. A shared expression can involve another host. | `observation_assessment_test.go` checks maintenance, item status, sample age, trigger scope and truncation independently. |
+| A problem can predate the event window or recover between reads. | `observation_incidents_test.go` covers orphan OK rows, shared recoveries, distinct read flags and missing timestamp precision. Checks reuse the original ownership and chronology rules, including the truncation probe. |
+| A single overlap bound can silently return unrelated events. | `event_window_test.go` checks five entry points. `integration_event_window_test.go` observes a real fixture problem from its first second through the recovery boundary. |
+| A cause update can name the same event twice with different decimal spellings. | Preflight compares canonical IDs across the batch, preserving valid wire spellings. |
+| Conversion to floating point could hide an out-of-range or fractional unsigned maximum. | `traffic_trend_test.go` exercises the range boundary, exponent scaling, mixed valid and invalid rows and fractional averages. |
+
+A complete set of returned rows still reflects the API account's visibility. Applications retain ownership of item selection, service policy and the interpretation of stale or missing evidence.
+
 # Domain design review for v0.13.0
 
 We checked the [versioned operation inventory](api-contracts.md), parameter,

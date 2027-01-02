@@ -1,5 +1,11 @@
 # SDK verification
 
+## v0.14.0 candidate
+
+- Go 1.27.5 on macOS arm64 passed `make check`, including generated contracts, compiled examples and shuffled race tests. Integration-tagged vet and lint, unit tests on Go 1.27.0 and short fuzz runs for eight targets used `GOWORK=off`. `apidiff` reported additions only against v0.13.0.
+- The disposable 7.4.16 and 8.0.1 fixtures exercised coverage of an unsampled LLD item, a selected trigger with an open problem, explicit closure and recovery correlation, and the inclusive problem overlap window. The APM and [MCP fixtures](mcp.md) passed. The upstream MCP fixture still accepted replay. Applications must enforce their own approval lifecycle.
+- Temporary net-mcp v0.32.0 and Motor v0.7.0 copies exercised the two SDKs together. A separate consumer used synthetic monitoring reports and checked for extra requests. No production configuration or device data was used.
+
 ## v0.13.0 candidate
 
 - Local macOS arm64 checks passed with `GOWORK=off`, Go 1.27.5, `make check`, integration-tagged vet and lint, Go 1.27.0 unit tests and short fuzz runs for all eight targets. The generated contracts and compiled README and migration examples are included in the checks.

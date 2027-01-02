@@ -28,6 +28,48 @@ func (v MetricValueType) sampleBPS(unit RateUnit, text string) (float64, bool) {
 	return 0, false
 }
 
+// An unsigned maximum represents an actual observation. Some backends encode
+// it as a decimal or exponent. Check integrality before float64 rounding can
+// hide a fractional part or a value just beyond the uint64 range.
+func unsignedTrendPeakBPS(unit RateUnit, text string) (float64, bool) {
+	if !strings.ContainsAny(text, ".eE+") {
+		return MetricValueUnsigned.sampleBPS(unit, text)
+	}
+	text, _ = strings.CutPrefix(text, "+")
+	var shift int64
+	if i := strings.IndexAny(text, "eE"); i >= 0 {
+		exponent, err := strconv.ParseInt(text[i+1:], 10, 32)
+		if err != nil {
+			return 0, false
+		}
+		text, shift = text[:i], exponent
+	}
+	whole, fraction, _ := strings.Cut(text, ".")
+	if whole == "" && fraction == "" {
+		return 0, false
+	}
+	whole = strings.TrimLeft(whole, "0")
+	fraction = strings.TrimRight(fraction, "0")
+	shift -= int64(len(fraction))
+	if fraction == "" {
+		// Only trailing zeros can cancel a negative exponent.
+		significant := strings.TrimRight(whole, "0")
+		shift += int64(len(whole) - len(significant))
+		whole = significant
+	} else if whole == "" {
+		fraction = strings.TrimLeft(fraction, "0")
+	}
+	if whole == "" && fraction == "" {
+		return MetricValueUnsigned.sampleBPS(unit, "0")
+	}
+	// Bound the normalized decimal before appending any exponent zeros.
+	const zeros = "00000000000000000000"
+	if shift < 0 || shift > int64(len(zeros)) || len(whole)+len(fraction) > len(zeros)-int(shift) {
+		return 0, false
+	}
+	return MetricValueUnsigned.sampleBPS(unit, whole+fraction+zeros[:shift])
+}
+
 // Parse hot-path samples by value. Only rates retained in the final series
 // need pointers to distinguish missing evidence from an observed zero.
 func parseRate(text string, multiplier float64) (float64, bool) {

@@ -3,6 +3,7 @@ package zabbix
 import (
 	"context"
 	"encoding/json"
+	"math"
 )
 
 // EventAPI wraps the "event" API namespace.
@@ -87,9 +88,11 @@ type Event struct {
 	Acknowledges  Relation[EventUpdate] `json:"acknowledges,omitzero"`
 }
 
-// EventGetParams are the parameters for event.get.
 // EventGetParams queries the list form of event.get.
 // Use Fields or Extend for projections. RelationSelection also supports Count.
+// ProblemTimeFrom and ProblemTimeTill together select an inclusive interval
+// of problem activity for triggers (default) or services (source 4, object 6).
+// TimeFrom and TimeTill independently filter the event's own timestamp.
 type EventGetParams struct {
 	Action                *int       `json:"action,omitempty"`
 	ActionUserIDs         []UserID   `json:"action_userids,omitzero"`
@@ -133,6 +136,26 @@ type EventGetParams struct {
 	SelectAcknowledges     RelationSelection `json:"selectAcknowledges,omitempty"`
 }
 
+// The server silently skips the overlap predicate unless both bounds and a
+// supported source/object pair are present. Omitted selectors default to zero.
+func checkProblemWindow(from, till *int64, source *EventSource, object *int) error {
+	if from == nil && till == nil {
+		return nil
+	}
+	if from == nil || till == nil {
+		return ValidationError("problem_time_from and problem_time_till must be supplied together")
+	}
+	if *from < 0 || *till > math.MaxInt32 || *from > *till {
+		return ValidationError("problem time bounds must be ordered and within 0..2147483647")
+	}
+	trigger := (source == nil || *source == EventSourceTrigger) && (object == nil || *object == 0)
+	service := source != nil && *source == EventSourceService && object != nil && *object == 6
+	if !trigger && !service {
+		return ValidationError("a problem time window requires trigger or service events")
+	}
+	return nil
+}
+
 // EventUpdate is an acknowledgement, message, severity change, suppression, or
 // rank change selected by event.get or problem.get using selectAcknowledges.
 type EventUpdate struct {
@@ -174,7 +197,7 @@ func (s EventAPI) GetMap(ctx context.Context, params EventGetParams) (map[EventI
 // EventAcknowledgeParams specifies effects on one or more problem events.
 // A nil Acknowledged leaves the acknowledgement unchanged. False removes it.
 // A SuppressUntil of zero suppresses indefinitely. CauseEventID makes each
-// selected event a symptom of that cause.
+// selected event a symptom of that cause. The cause must be outside EventIDs.
 type EventAcknowledgeParams struct {
 	EventIDs      []EventID `json:"eventids"`
 	Acknowledged  *bool     `json:"-"`
@@ -237,9 +260,19 @@ func (p EventAcknowledgeParams) validate() error {
 	if len(p.EventIDs) == 0 {
 		return ValidationError("event.acknowledge requires event ids")
 	}
+	var cause string
+	if p.CauseEventID != nil {
+		if err := requireWriteID(*p.CauseEventID, "EventAcknowledgeParams.CauseEventID"); err != nil {
+			return err
+		}
+		cause = canonicalID(*p.CauseEventID)
+	}
 	for _, id := range p.EventIDs {
 		if err := requireWriteID(id, "EventAcknowledgeParams.EventIDs"); err != nil {
 			return err
+		}
+		if cause != "" && canonicalID(id) == cause {
+			return ValidationError("an event cannot be its own cause")
 		}
 	}
 	if p.Message != nil && *p.Message == "" {
@@ -252,11 +285,6 @@ func (p EventAcknowledgeParams) validate() error {
 	}
 	if p.SuppressUntil != nil && *p.SuppressUntil < 0 {
 		return ValidationError("suppress_until must not be negative")
-	}
-	if p.CauseEventID != nil {
-		if err := requireWriteID(*p.CauseEventID, "EventAcknowledgeParams.CauseEventID"); err != nil {
-			return err
-		}
 	}
 	return p.Action().validate()
 }

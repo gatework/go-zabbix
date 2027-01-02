@@ -5,6 +5,10 @@ behavior.
 
 ## Language
 
+**Internal trigger coverage** means that a visible, enabled trigger with a normal expression state uses only selected items. A trigger can be in PROBLEM while providing coverage.
+
+**Incident** links one original problem event to its independent reads and any explicitly referenced recovery. A visible OK without a matching reference stays unpaired.
+
 **SNMP endpoint** is a host interface used to connect to the device.
 The **ifIndex** identifies a monitored network interface on that device.
 An **interface binding** ties one item on the host to the exact IF-MIB

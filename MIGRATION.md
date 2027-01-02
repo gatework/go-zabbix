@@ -1,3 +1,13 @@
+# Migrating from v0.13.x to v0.14.0
+
+Keep the module path, Go 1.27 and the existing reader interfaces. Review these behavior changes even if the application builds unchanged.
+
+1. Use `TimeFrom` and/or `TimeTill` for the event's own creation time. For a problem overlapping an interval, send **both** `ProblemTimeFrom` and `ProblemTimeTill`, ordered and within 0 through 2147483647 Unix seconds. Use the default trigger selectors or explicitly select service source 4 and object 6. The list, map, count and both grouping forms fail locally with `ValidationError` for invalid overlap filters. See the [compiled example](example_event_window_test.go).
+2. Exclude the proposed cause from `EventAcknowledgeParams.EventIDs`. Matching decimal IDs including leading-zero variants invalidate the whole request before I/O.
+3. Check `TrafficSeries.Invalid` and `Partial` before reporting a peak. Unsigned trend maxima must represent an exact uint64 even when supplied in decimal or exponent notation. Floating-point maxima and fractional averages remain valid.
+4. Use `o.AssessCoverage(asOf, maxAge)` on a successful observation with a nonzero reference time and a positive limit. Use `o.Incidents()` to join by original event ID. Keep the individual reads and the coverage flags. Store the original query alongside any saved observation. Both methods recheck the retained evidence and return no partial report on validation failure.
+5. Two reads of a problem can have different timestamp precision. Only compare nanoseconds when both supplied them. For recovery ordering the SDK checks the most precise available problem time. A missing recovery row can indicate a window or visibility limit. See [coverage and incident states](docs/assessment.md).
+
 # Migrating from v0.12.x to v0.13.0
 
 Keep the same module path and Go 1.27. Switch unkeyed `TrafficQuery` and
