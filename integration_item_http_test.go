@@ -9,25 +9,25 @@ import (
 
 func TestIntegrationItemHTTPRoundTrip(t *testing.T) {
 	c, ctx := loginClient(t)
-	hostID, _, _ := integrationHost(t, c, ctx)
+	hostID, _, _ := integrationHost(ctx, t, c)
 	// The item remains disabled, so these tests need no HTTP poller or target.
 	ids, err := c.Item().Create(ctx, ItemCreateParams{
 		HostID: hostID, Name: "HTTP fixture", Key: "sdk.http.fixture", Type: 19, ValueType: 4,
-		Status: integrationValue(1), Delay: integrationValue("1m"), URL: integrationValue("https://example.invalid/metrics"),
+		Status: new(1), Delay: new("1m"), URL: new("https://example.invalid/metrics"),
 		QueryFields:   []ItemHTTPFieldInput{{Name: "tag", Value: "first"}, {Name: "tag", Value: ""}},
 		Headers:       []ItemHTTPFieldInput{{Name: "X-Tag", Value: "first"}, {Name: "X-Tag", Value: ""}},
-		RequestMethod: integrationValue(1), PostType: integrationValue(2), Posts: integrationValue(`{"value":"before"}`),
-		Timeout: integrationValue("5s"), StatusCodes: integrationValue("200-299"),
-		FollowRedirects: integrationValue(0), RetrieveMode: integrationValue(2), OutputFormat: integrationValue(1),
-		HTTPProxy: integrationValue("http://proxy.invalid:3128"), AuthType: integrationValue(1),
-		Username: integrationValue("fixture-user"), Password: integrationValue("fixture-password"),
-		VerifyPeer: integrationValue(1), VerifyHost: integrationValue(1),
-		SSLCertFile: integrationValue("fixture.crt"), SSLKeyFile: integrationValue("fixture.key"),
-		SSLKeyPassword: integrationValue("fixture-key-password"), AllowTraps: integrationValue(1),
-		TrapperHosts: integrationValue("192.0.2.1"),
+		RequestMethod: new(1), PostType: new(2), Posts: new(`{"value":"before"}`),
+		Timeout: new("5s"), StatusCodes: new("200-299"),
+		FollowRedirects: new(0), RetrieveMode: new(2), OutputFormat: new(1),
+		HTTPProxy: new("http://proxy.invalid:3128"), AuthType: new(1),
+		Username: new("fixture-user"), Password: new("fixture-password"),
+		VerifyPeer: new(1), VerifyHost: new(1),
+		SSLCertFile: new("fixture.crt"), SSLKeyFile: new("fixture.key"),
+		SSLKeyPassword: new("fixture-key-password"), AllowTraps: new(1),
+		TrapperHosts: new("192.0.2.1"),
 		Preprocessing: []ItemPreprocessingInput{
-			{Type: 12, Params: integrationValue("$.value"), OnFailure: PreprocessingFallback("")},
-			{Type: 25, Params: integrationValue("a\nb")},
+			{Type: 12, Params: new("$.value"), OnFailure: PreprocessingFallback("")},
+			{Type: 25, Params: new("a\nb")},
 		},
 	})
 	itemID := integrationID(t, ids, err)
@@ -62,7 +62,7 @@ func TestIntegrationItemHTTPRoundTrip(t *testing.T) {
 		t.Fatalf("stored HTTP item = %+v, want %+v", items, want)
 	}
 
-	itemReceipt, err := c.Item().Update(ctx, ItemUpdateParams{ItemID: itemID, Posts: integrationValue(`{"value":"after"}`)})
+	itemReceipt, err := c.Item().Update(ctx, ItemUpdateParams{ItemID: itemID, Posts: new(`{"value":"after"}`)})
 	if got := integrationID(t, itemReceipt, err); got != itemID {
 		t.Fatalf("updated item ID = %s, want %s", got, itemID)
 	}

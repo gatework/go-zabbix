@@ -15,16 +15,16 @@ const fixtureSources = "127.0.0.1,::1,192.168.0.0/16,172.16.0.0/12,10.0.0.0/8"
 
 // integrationProblemEvent creates only disposable fixture data. The server's
 // configuration cache may take a minute to see a new trapper item.
-func integrationProblemEvent(t *testing.T, c *Client, ctx context.Context) (HostID, EventID) {
+func integrationProblemEvent(ctx context.Context, t *testing.T, c *Client) (HostID, EventID) {
 	t.Helper()
-	hostID, hostName, _ := integrationHost(t, c, ctx)
+	hostID, hostName, _ := integrationHost(ctx, t, c)
 	ids, err := c.Item().Create(ctx, ItemCreateParams{
 		HostID: hostID, Name: "SDK trapper", Key: "sdk.problem", Type: 2, ValueType: 3, TrapperHosts: new(fixtureSources),
 	})
 	itemID := integrationID(t, ids, err)
 	triggerReceipt, err := c.Trigger().Create(ctx, TriggerCreateParams{
 		Description: "SDK problem", Expression: fmt.Sprintf("last(/%s/sdk.problem)>0", hostName),
-		Priority: new(SeverityAverage), ManualClose: integrationValue(1),
+		Priority: new(SeverityAverage), ManualClose: new(1),
 	})
 	triggerID := integrationID(t, triggerReceipt, err)
 	poll, cancel := context.WithTimeout(ctx, 90*time.Second)
@@ -38,7 +38,7 @@ func integrationProblemEvent(t *testing.T, c *Client, ctx context.Context) (Host
 		lastItemError = pushed[0].Error
 		if lastItemError == "" {
 			events, err := c.Event().Get(poll, EventGetParams{
-				ObjectIDs: []EventObjectID{EventObjectID(triggerID)}, Source: new(EventSourceTrigger), Object: integrationValue(0),
+				ObjectIDs: []EventObjectID{EventObjectID(triggerID)}, Source: new(EventSourceTrigger), Object: new(0),
 				Value: []int{1}, Output: Fields("eventid"),
 			})
 			integrationCheck(t, err)
@@ -72,7 +72,7 @@ func integrationProblemEvent(t *testing.T, c *Client, ctx context.Context) (Host
 
 func TestIntegrationEventZeroValues(t *testing.T) {
 	c, ctx := loginClient(t)
-	_, eventID := integrationProblemEvent(t, c, ctx)
+	_, eventID := integrationProblemEvent(ctx, t, c)
 	ids, err := c.Event().Acknowledge(ctx, EventAcknowledgeParams{
 		EventIDs: []EventID{eventID}, Severity: new(SeverityNotClassified),
 	})
@@ -80,7 +80,7 @@ func TestIntegrationEventZeroValues(t *testing.T) {
 		t.Fatalf("acknowledged event = %s, want %s", got, eventID)
 	}
 	_, err = c.Event().Acknowledge(ctx, EventAcknowledgeParams{
-		EventIDs: []EventID{eventID}, SuppressUntil: integrationValue(int64(0)),
+		EventIDs: []EventID{eventID}, SuppressUntil: new(int64(0)),
 	})
 	integrationCheck(t, err)
 	events, err := c.Event().Get(ctx, EventGetParams{

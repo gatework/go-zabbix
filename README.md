@@ -5,8 +5,9 @@ and [8.0](https://www.zabbix.com/documentation/8.0/en/manual/api) JSON-RPC APIs.
 The module is `github.com/gatework/go-zabbix`, the package is `zabbix` and the
 minimum Go version is **1.27**.
 
-**v0.12.0 changes the metric reader API.** See the [migration guide](MIGRATION.md)
-for new query and result types and changes to custom traffic sources.
+**v0.13.0** adds [interface and discovery evidence](docs/interface-evidence.md).
+See the [migration guide](MIGRATION.md) for changes to traffic coverage,
+unsigned samples and write outcomes.
 See [API coverage and version differences](docs/api-contracts.md),
 [the module review](docs/domain-review.md), [compiled examples](example_versions_test.go)
 and [Codex with the official Zabbix MCP server](docs/mcp.md).
@@ -16,12 +17,11 @@ and [Codex with the official Zabbix MCP server](docs/mcp.md).
 Run this command in your application's Go module.
 
 ```sh
-go get github.com/gatework/go-zabbix@v0.12.0
+go get github.com/gatework/go-zabbix@v0.13.0
 ```
 
-Version v0.9.0 introduces `Metrics.Observe`. Custom traffic sources must
-provide host monitoring and maintenance flags. Check the
-[migration guide](MIGRATION.md) before upgrading.
+Custom traffic sources must provide host monitoring and maintenance flags.
+Supply the verified key for queries that set `ExpectedInterface`.
 
 ## Read hosts with an API token
 
@@ -187,6 +187,17 @@ func observe(ctx context.Context, client *zabbix.Client, from, till time.Time) e
         return err
     }
     fmt.Println(o.Host.Status, o.Host.MaintenanceStatus, o.Partial, len(o.Problems), len(o.Events))
+    // Check the binding saved when this port was selected.
+    sample, err := o.InterfaceSample(zabbix.InterfaceBinding{
+        HostID: "10084", ItemID: "42003",
+        Key: zabbix.InterfaceItemKey{IfIndex: 7, Role: zabbix.InterfaceItemOperStatus},
+    })
+    if err != nil {
+        return err
+    }
+    if sample.OperStatus.Valid() {
+        fmt.Println(sample.At, sample.OperStatus)
+    }
     for _, item := range o.Items {
         at, sampled, err := item.LatestSampleTime()
         if err != nil {
@@ -197,6 +208,11 @@ func observe(ctx context.Context, client *zabbix.Client, from, till time.Time) e
     return nil
 }
 ```
+
+Use `client.HostInterface().MatchSNMP(ctx, hostID, address)` to check the
+host's management IP and `client.Metrics().DiscoverySource(ctx, hostID, itemID)`
+to verify a rule and its direct template. [Examples](docs/interface-evidence.md)
+cover DNS, multiple endpoints and local discovery.
 
 Latest values can predate the window. Inspect discovery ownership, coverage
 and each sample timestamp before deciding whether a port recovered. A trigger
@@ -218,6 +234,13 @@ func showTraffic(ctx context.Context, client *zabbix.Client, from, till time.Tim
         {HostID: "10085", ItemID: "42003", From: from.Unix(), Till: till.Unix()},
         {HostID: "10085", ItemID: "42004", From: from.Unix(), Till: till.Unix()},
     }
+    // These two items were bound to high-capacity counters on port 7.
+    queries[0].ExpectedInterface = zabbix.InterfaceItemKey{
+        IfIndex: 7, Role: zabbix.InterfaceItemInbound, HighCapacity: true,
+    }
+    queries[1].ExpectedInterface = zabbix.InterfaceItemKey{
+        IfIndex: 7, Role: zabbix.InterfaceItemOutbound, HighCapacity: true,
+    }
     results, err := client.Metrics().TrafficBatch(ctx, queries)
     if err != nil {
         return err
@@ -227,7 +250,7 @@ func showTraffic(ctx context.Context, client *zabbix.Client, from, till time.Tim
             fmt.Println(queries[i].ItemID, result.Err)
             continue
         }
-        fmt.Println(queries[i].ItemID, result.Series.SampleCount, result.Series.Partial)
+        fmt.Println(queries[i].ItemID, result.Series.SampleCount, result.Series.Partial, result.Series.LatestInvalid)
     }
     return nil
 }
@@ -235,8 +258,8 @@ func showTraffic(ctx context.Context, client *zabbix.Client, from, till time.Tim
 
 These four history series use at most six RPCs. With `UseTrends`, complete
 UTC hours come from trends and up to two boundary fragments from history.
-`Truncated`, `Invalid` or `Missing` each imply `Partial`. A missing item affects its own
-result. Shared lookup errors, cancellation or a credential change discard
+`Truncated`, `Invalid` or `Missing` each imply `Partial`. `LatestInvalid` identifies
+a malformed current rate independently. A missing item affects its own result. Shared lookup errors, cancellation or a credential change discard
 the batch. The [monitoring guide](docs/monitoring.md) describes the limits.
 
 Native chart PNGs use a separate frontend session. The timezone must

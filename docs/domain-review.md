@@ -1,3 +1,25 @@
+# Domain design review for v0.13.0
+
+We checked the [versioned operation inventory](api-contracts.md), parameter,
+projection and result matrices, then traced host and item selection through
+the reads used by port and circuit monitoring. The shared request layer
+remains responsible for RPC outcome and credential ownership.
+
+| Area | Failure addressed | Regression evidence |
+| --- | --- | --- |
+| Device identity | A DNS endpoint can carry an unused IP. Picking the first match hid multiple SNMP endpoints. | `snmp_match_test.go` checks mode, address, ownership, duplicates and truncation. |
+| Interface identity | A reused item ID could supply data for a different port or counter. An absent status could be mistaken for IF-MIB unknown. | `interface_sample_test.go` and `traffic_interface_test.go` verify complete bindings before projection or sampling. |
+| Low-level discovery | A rule's parent ID alone cannot name a template. | `discovery_source_test.go` and `integration_interface_evidence_test.go` check the prototype, rule, parent objects and template link on both lines. |
+| History and rates | A server ignoring sort order could discard newer samples. Bad latest values could taint valid period statistics. | `metrics_history_order_test.go` and `traffic_scope_test.go` exercise probes, tied seconds, invalid storage values, edge hours and shared query scope. |
+| Alert lifecycle | A recovery could identify a problem on a different trigger, including outside the visible window. | `observation_recovery_test.go` checks ownership, chronology and concurrent changes. |
+| Session and mutation | A delegated RPC could mark an unrelated read as an uncertain write. A generated credential could fail validation on reuse. | `request_stage_test.go` and `special_operations_test.go` verify operation scope, redaction and whole-receipt rejection. |
+
+These helpers add no server methods. The [interface guide](interface-evidence.md)
+defines the limits of the evidence. Endpoint selection, acceptable sample age,
+access decisions and recursive template traversal remain application concerns.
+The matrix checks cover the exported inventory. Live fixture tests exercise
+selected workflows.
+
 # Domain design review for v0.8.0
 
 The SDK already had useful boundaries. The client owns HTTP, credentials

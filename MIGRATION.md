@@ -1,3 +1,41 @@
+# Migrating from v0.12.x to v0.13.0
+
+Keep the same module path and Go 1.27. Switch unkeyed `TrafficQuery` and
+`TrafficSeries` literals to named fields before upgrading. The exported
+reader interfaces and method signatures are unchanged.
+
+1. To bind traffic to a physical interface, set `ExpectedInterface` to the
+   previously verified `InterfaceItemKey`. A zero key keeps generic rate
+   queries working. Partial keys or a status role fail before lookup.
+   A different ifIndex, counter width or direction returns
+   `MetricErrorUnavailable` before sampling. Custom traffic sources must
+   populate `MonitoredItem.Key` when the caller requests this check.
+2. For dashboards, check `LatestInvalid` separately from `Invalid`.
+   A malformed fresh item value leaves `CurrentBPS` nil. A complete history
+   can still provide a valid peak. JSON consumers should accept optional
+   `latest_invalid` and treat absence as false. For a combined warning, use
+   `series.Partial || series.LatestInvalid`. Raw unsigned rates require decimal
+   uint64 values. Floating-point items and trend averages allow fractions.
+3. Expect `Metrics.History` in stable newest-first order. The 12,001st row is
+   retained as a truncation probe. Keep checking `Truncated`. Shared host or
+   item responses containing unrequested IDs invalidate all bindings. A
+   missing requested row still concerns only its own slots.
+4. Preserve the original event ID for a problem and a separate recovery
+   ID for its OK event. A recovery outside the window is valid. Contradictory
+   recovery identities or invalid acknowledgement and suppression flags
+   invalidate the observation. A problem can recover between reads.
+5. Check `errors.Is(err, zabbix.ErrWriteUnconfirmed)` for the current typed
+   mutation. Only inspect `RequestError.Err` directly when diagnosing an
+   underlying exchange. A generated token rejected by `SetAPIToken` now
+   invalidates the entire generation receipt. Reconcile the server state
+   before attempting another rotation.
+
+See [interface evidence](docs/interface-evidence.md) for the new SNMP, sample
+and discovery reads and [a compiled traffic example](README.md#device-traffic-and-alert-images).
+Run `go get github.com/gatework/go-zabbix@v0.13.0` and test the consumer.
+Rollback restores the previous code, go.mod and go.sum together. No database
+or server migration is needed.
+
 # Migrating from v0.11.1 to v0.12.0
 
 This is a source-breaking release. Keep the module path and Go 1.27. Update

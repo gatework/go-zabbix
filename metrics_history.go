@@ -1,7 +1,9 @@
 package zabbix
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"strconv"
 )
 
@@ -41,8 +43,9 @@ type TrendResult struct {
 	Truncated bool
 }
 
-// History reads numeric samples, newest first. Check Truncated before
-// presenting the range as complete. An error discards every sample.
+// History reads numeric samples, newest first. Samples from the same second
+// keep their original order. Check Truncated before presenting the range as
+// complete. An error discards every sample.
 func (m Metrics) History(ctx context.Context, q HistoryQuery) (HistoryResult, error) {
 	if !q.Window.Valid() {
 		return HistoryResult{}, MetricErrorInvalidQuery
@@ -65,16 +68,24 @@ func (m Metrics) History(ctx context.Context, q HistoryQuery) (HistoryResult, er
 		return HistoryResult{}, err
 	}
 	partial := len(rows) > 12000
-	// Keep the probe for peaks, but validate every returned row even if
-	// the server ignored the requested limit.
-	result := make([]MetricSample, 0, min(len(rows), 12001))
+	// The server may ignore either order or limit. Validate every row and
+	// compact the private response before choosing the newest 12,001.
+	window := rows[:0]
 	for _, r := range rows {
 		if !r.Clock.set || r.Clock.seconds < 0 || r.Clock.seconds > maxMetricClock || ItemID(r.ItemID.text) != q.ItemID {
 			return HistoryResult{Truncated: partial}, MetricErrorInvalidData
 		}
-		if r.Clock.seconds >= q.Window.From && r.Clock.seconds <= q.Window.Till && len(result) < cap(result) {
-			result = append(result, MetricSample{Clock: r.Clock.seconds, Value: r.Value.text})
+		if r.Clock.seconds >= q.Window.From && r.Clock.seconds <= q.Window.Till {
+			window = append(window, r)
 		}
+	}
+	newestFirst := func(a, b metricReading) int { return cmp.Compare(b.Clock.seconds, a.Clock.seconds) }
+	if !slices.IsSortedFunc(window, newestFirst) {
+		slices.SortStableFunc(window, newestFirst)
+	}
+	result := make([]MetricSample, min(len(window), 12001))
+	for i := range result {
+		result[i] = MetricSample{Clock: window[i].Clock.seconds, Value: window[i].Value.text}
 	}
 	return HistoryResult{Samples: result, Truncated: partial}, nil
 }

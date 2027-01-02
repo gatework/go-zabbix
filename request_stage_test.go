@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -147,5 +148,95 @@ func TestRPCCompletionLog(t *testing.T) {
 	}
 	if bytes.Count(logs.Bytes(), []byte("\n")) != 2 {
 		t.Fatal("expected one completion per dispatch")
+	}
+}
+
+type delegatedParams struct{ cause error }
+
+func (p delegatedParams) MarshalJSON() ([]byte, error) { return nil, p.cause }
+
+func TestRequestWriteOutcomeBelongsToCurrentRPC(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		cause error
+	}{
+		{"delegated mutation", requestErrorAt("host.update", ErrorKindTransport, RequestStageDispatch, io.ErrUnexpectedEOF)},
+		{"joined marker", errors.Join(ErrWriteUnconfirmed, io.ErrUnexpectedEOF)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			client, err := New("https://example.invalid/?private", Version80,
+				WithHTTPClient(&http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+					defer req.Body.Close()
+					return nil, tc.cause
+				})}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx := t.Context()
+			_, readErr := client.Host().Get(ctx, HostGetParams{})
+			loginErr := client.Login(ctx, "test", "fixture")
+			_, writeErr := client.HostGroup().Create(ctx, HostGroupCreateParams{Name: "fixture"})
+			for _, rpc := range []struct {
+				name    string
+				err     error
+				stage   RequestStage
+				unknown bool
+			}{
+				{"read", readErr, RequestStageDispatch, false},
+				{"login", loginErr, RequestStageDispatch, false},
+				{"write", writeErr, RequestStageDispatch, true},
+				{"known raw", client.Call(ctx, "host.update", nil, nil), RequestStageDispatch, false},
+				{"extension", client.Call(ctx, "extension", nil, nil), RequestStageDispatch, false},
+				{"preflight", client.Call(ctx, "host.update", delegatedParams{tc.cause}, nil), RequestStagePreflight, false},
+			} {
+				req, ok := errors.AsType[*RequestError](rpc.err)
+				if !ok || req.Stage != rpc.stage || req.WriteUnconfirmed != rpc.unknown ||
+					errors.Is(fmt.Errorf("wrapped: %w", rpc.err), ErrWriteUnconfirmed) != rpc.unknown {
+					t.Errorf("%s: wrong operation outcome %v", rpc.name, rpc.err)
+					continue
+				}
+				if strings.Contains(rpc.err.Error(), "private") || !errors.Is(rpc.err, tc.cause) ||
+					!errors.Is(rpc.err, io.ErrUnexpectedEOF) || !errors.Is(req.Err, ErrWriteUnconfirmed) {
+					t.Errorf("%s: lost cause or exposed diagnostics", rpc.name)
+				}
+				if _, ok := errors.AsType[*url.Error](rpc.err); !ok && rpc.stage == RequestStageDispatch {
+					t.Errorf("%s: lost transport error", rpc.name)
+				}
+				if _, ok := errors.AsType[*json.MarshalerError](rpc.err); !ok && rpc.stage == RequestStagePreflight {
+					t.Errorf("%s: lost marshal error", rpc.name)
+				}
+			}
+		})
+	}
+}
+
+func TestRequestNestedOutcomes(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		cause error
+	}{
+		{"ordinary cause", io.ErrUnexpectedEOF},
+		{"nested write", errors.Join(io.ErrUnexpectedEOF, ErrWriteUnconfirmed)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := tc.cause
+			for range 64 {
+				err = requestError("host.get", ErrorKindTransport, fmt.Errorf("delegated: %w", err))
+			}
+			if errors.Is(err, ErrWriteUnconfirmed) || !errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, context.Canceled) {
+				t.Fatal("incorrect nested outcome or missing diagnostic")
+			}
+			if _, ok := errors.AsType[*APIError](err); ok {
+				t.Fatal("unexpected API error")
+			}
+		})
+	}
+	//nolint:errorlint // Verify the immediate cause itself, including that no wrapper was added.
+	if errors.Unwrap(requestError("host.get", ErrorKindTransport, io.ErrUnexpectedEOF)) != io.ErrUnexpectedEOF {
+		t.Fatal("ordinary error chain changed")
 	}
 }

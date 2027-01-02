@@ -51,7 +51,7 @@ func TestIntegrationSelectors(t *testing.T) {
 				p.Field(j).Set(reflect.ValueOf(Extend()))
 			}
 			result := get.Call([]reflect.Value{reflect.ValueOf(ctx), p})
-			if err, ok := result[1].Interface().(error); ok {
+			if err, ok := reflect.TypeAssert[error](result[1]); ok {
 				if mismatch, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
 					t.Fatalf("wrong field %s.%s: %s for %s", mismatch.Struct, mismatch.Field, mismatch.Value, mismatch.Type)
 				}
@@ -77,7 +77,7 @@ func TestIntegrationNewNamespaces(t *testing.T) {
 	if session.Username != *zbxUser {
 		t.Fatal("session user mismatch")
 	}
-	hostID, name, groupID := integrationHost(t, c, ctx)
+	hostID, name, groupID := integrationHost(ctx, t, c)
 	_, err = c.HostGroup().Propagate(ctx, HostGroupPropagateParams{Groups: []HostGroupRef{{GroupID: groupID}}, Permissions: new(true)})
 	integrationCheck(t, err)
 	dashboards, err := c.HostDashboard().Get(ctx, HostDashboardGetParams{HostIDs: []HostID{hostID}, SelectPages: Extend()})
@@ -90,7 +90,7 @@ func TestIntegrationNewNamespaces(t *testing.T) {
 		Steps: []HTTPTestStepInput{{Name: new("health"), No: new(1), URL: new("https://example.invalid/")}},
 	})
 	testID := integrationID(t, created, err)
-	integrationDelete(t, c.HTTPTest().Delete, testID)
+	integrationDelete(ctx, t, c.HTTPTest().Delete, testID)
 	_, err = c.HTTPTest().Update(ctx, HTTPTestUpdateParams{HTTPTestID: testID, Name: new(name + "-updated")})
 	integrationCheck(t, err)
 	scenarios, err := c.HTTPTest().Get(ctx, HTTPTestGetParams{HTTPTestIDs: []HTTPTestID{testID}, SelectSteps: Extend()})
@@ -113,13 +113,13 @@ func TestIntegrationNewNamespaces(t *testing.T) {
 	}
 	discoveryRuleReceipt, err := c.DiscoveryRule().Create(ctx, DiscoveryRuleCreateParams{HostID: hostID, Name: name, Key: "sdk.lld", Type: 2, Overrides: overrides})
 	ruleID := integrationID(t, discoveryRuleReceipt, err)
-	integrationDelete(t, c.DiscoveryRule().Delete, ruleID)
+	integrationDelete(ctx, t, c.DiscoveryRule().Delete, ruleID)
 	rules, err := c.DiscoveryRule().GetMap(ctx, DiscoveryRuleGetParams{ItemIDs: []DiscoveryRuleID{ruleID}, SelectOverrides: Extend()})
 	integrationCheck(t, err)
 	checkOverrides(rules[ruleID].LLDRuleOverrides)
 	discoveryRulePrototypeReceipt, err := c.DiscoveryRulePrototype().Create(ctx, DiscoveryRulePrototypeCreateParams{HostID: hostID, RuleID: ruleID, Name: name, Key: "sdk.lld[{#NAME}]", Type: 23, Discover: new(1), Overrides: overrides})
 	prototypeID := integrationID(t, discoveryRulePrototypeReceipt, err)
-	integrationDelete(t, c.DiscoveryRulePrototype().Delete, prototypeID)
+	integrationDelete(ctx, t, c.DiscoveryRulePrototype().Delete, prototypeID)
 	_, err = c.DiscoveryRulePrototype().Update(ctx, DiscoveryRulePrototypeUpdateParams{ItemID: prototypeID, Discover: new(0), Name: new(name + "-updated")})
 	integrationCheck(t, err)
 	prototypes, err := c.DiscoveryRulePrototype().Get(ctx, DiscoveryRulePrototypeGetParams{SelectOverrides: Extend(), ItemIDs: []DiscoveryRulePrototypeID{prototypeID}})
@@ -142,7 +142,7 @@ func TestIntegrationCEP(t *testing.T) {
 		Window: &CEPWindowInput{Duration: new("1d"), GroupByHost: new(1)}, Operations: []CEPOperationInput{},
 	})
 	id := integrationID(t, ids, err)
-	integrationDelete(t, c.CEPRule().Delete, id)
+	integrationDelete(ctx, t, c.CEPRule().Delete, id)
 	_, err = c.CEPRule().Update(ctx, CEPRuleUpdateParams{CEPRuleID: id, Description: new("fixture")})
 	integrationCheck(t, err)
 	rows, err := c.CEPRule().Get(ctx, CEPRuleGetParams{CEPRuleIDs: []CEPRuleID{id}, SelectFilter: Extend(), SelectWindow: Extend(), SelectOperations: Extend()})
@@ -161,10 +161,10 @@ func TestIntegrationCEP(t *testing.T) {
 
 func TestIntegrationHostMassMembership(t *testing.T) {
 	c, ctx := loginClient(t)
-	hostID, name, _ := integrationHost(t, c, ctx)
+	hostID, name, _ := integrationHost(ctx, t, c)
 	receipt, err := c.HostGroup().Create(ctx, HostGroupCreateParams{Name: name + "-extra"})
 	groupID := integrationID(t, receipt, err)
-	integrationDelete(t, c.HostGroup().Delete, groupID)
+	integrationDelete(ctx, t, c.HostGroup().Delete, groupID)
 	groups := []HostGroupRef{{GroupID: groupID}}
 	hosts := []HostRef{{HostID: hostID}}
 	query := HostGroupCountParams{HostIDs: []HostID{hostID}, GroupIDs: []HostGroupID{groupID}}
@@ -203,14 +203,14 @@ func TestIntegrationTemplateMassMembership(t *testing.T) {
 	name := fmt.Sprintf("sdk-groups-%d", time.Now().UnixNano())
 	receipt, err := c.TemplateGroup().Create(ctx, TemplateGroupCreateParams{Name: name})
 	baseID := integrationID(t, receipt, err)
-	integrationDelete(t, c.TemplateGroup().Delete, baseID)
+	integrationDelete(ctx, t, c.TemplateGroup().Delete, baseID)
 	templateGroupReceipt, err := c.TemplateGroup().Create(ctx, TemplateGroupCreateParams{Name: name + "-extra"})
 	groupID := integrationID(t, templateGroupReceipt, err)
-	integrationDelete(t, c.TemplateGroup().Delete, groupID)
+	integrationDelete(ctx, t, c.TemplateGroup().Delete, groupID)
 	base := []TemplateGroupRef{{GroupID: baseID}}
 	templateReceipt, err := c.Template().Create(ctx, TemplateCreateParams{Host: name, Groups: base})
 	templateID := integrationID(t, templateReceipt, err)
-	integrationDelete(t, c.Template().Delete, templateID)
+	integrationDelete(ctx, t, c.Template().Delete, templateID)
 	groups := []TemplateGroupRef{{GroupID: groupID}}
 	templates := []TemplateRef{{TemplateID: templateID}}
 	query := TemplateGroupCountParams{TemplateIDs: []TemplateID{templateID}, GroupIDs: []TemplateGroupID{groupID}}
@@ -266,7 +266,7 @@ func TestIntegrationJSONHistory(t *testing.T) {
 		t.Skip("requires 8.0")
 	}
 	c, ctx := loginClient(t)
-	hostID, _, _ := integrationHost(t, c, ctx)
+	hostID, _, _ := integrationHost(ctx, t, c)
 	receipt, err := c.Item().Create(ctx, ItemCreateParams{
 		HostID: hostID, Name: "SDK JSON", Key: "sdk.json", Type: 2, TrapperHosts: new(fixtureSources), ValueType: ItemValueTypeJSON,
 	})

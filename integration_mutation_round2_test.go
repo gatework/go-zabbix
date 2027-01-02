@@ -21,7 +21,7 @@ func TestIntegrationAutoregistrationUpdateReceipt(t *testing.T) {
 	integrationCheck(t, err)
 	params := AutoregistrationUpdateParams{TLSAccept: &tlsAccept}
 	t.Cleanup(func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
 		if err := c.Autoregistration().Update(cleanup, params); err != nil {
 			t.Errorf("restore autoregistration settings: %v", err)
@@ -47,15 +47,15 @@ func TestIntegrationAutoregistrationUpdateReceipt(t *testing.T) {
 	}
 }
 
-func integrationMFAFixture(t *testing.T, c *Client, ctx context.Context, name string) MFAID {
+func integrationMFAFixture(ctx context.Context, t *testing.T, c *Client, name string) MFAID {
 	t.Helper()
 	ids, err := c.MFA().Create(ctx, MFACreateParams{
-		Name: name, Type: integrationValue(1),
-		HashFunction: integrationValue(1), CodeLength: integrationValue(6),
+		Name: name, Type: new(1),
+		HashFunction: new(1), CodeLength: new(6),
 	})
 	mfaID := integrationID(t, ids, err)
 	t.Cleanup(func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
 		methods, err := c.MFA().Get(cleanup, MFAGetParams{
 			MFAIDs: []MFAID{mfaID}, Output: Fields("mfaid"),
@@ -83,9 +83,9 @@ func TestIntegrationMFADeleteNumericIDs(t *testing.T) {
 	if len(existing) == 0 {
 		// Zabbix makes the first method its default. Keep the regression target
 		// unassigned, and delete this temporary default last during cleanup.
-		integrationMFAFixture(t, c, ctx, name+"-keeper")
+		integrationMFAFixture(ctx, t, c, name+"-keeper")
 	}
-	mfaID := integrationMFAFixture(t, c, ctx, name)
+	mfaID := integrationMFAFixture(ctx, t, c, name)
 	params := MFAGetParams{
 		MFAIDs: []MFAID{mfaID}, Output: Fields("mfaid", "name", "type", "hash_function", "code_length"),
 	}
@@ -113,7 +113,7 @@ func TestIntegrationHostInterfaceMassRemoveNumericIDs(t *testing.T) {
 		t.Skip("hostinterface.massremove was removed in 8.0")
 	}
 	c, ctx := loginClient(t)
-	hostID, _, _ := integrationHost(t, c, ctx)
+	hostID, _, _ := integrationHost(ctx, t, c)
 	ids, err := c.HostInterface().Create(ctx, HostInterfaceCreateParams{
 		HostID: hostID, Type: 1, Main: 1, UseIP: 1, IP: "127.0.0.1", Port: "10050",
 	})

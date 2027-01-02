@@ -91,3 +91,25 @@ func TestReadTrafficTimestampOverflow(t *testing.T) {
 		t.Fatalf("overflow error = %v", err)
 	}
 }
+
+func TestMonitoredItemRateRequiresIdentity(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		host zabbix.HostID
+		item zabbix.ItemID
+	}{
+		{"missing owner", "", "10"},
+		{"zero owner", "0", "10"},
+		{"missing item", "1", ""},
+		{"ambiguous item", "1", "010"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			item := zabbix.MonitoredItem{ID: tc.item, HostID: tc.host, Status: "0", Units: "bps", ValueType: zabbix.MetricValueUnsigned}
+			if item.IsRateFor(tc.host) {
+				t.Fatalf("accepted host %q with item %q", tc.host, tc.item)
+			}
+		})
+	}
+}

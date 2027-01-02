@@ -16,7 +16,7 @@ import (
 
 // Seed complete hours in the disposable PostgreSQL fixture. Zabbix has no
 // trend-write API and an hourly aggregation boundary would make this test flaky.
-func seedFixtureTrends(t *testing.T, ctx context.Context, queries []TrafficQuery) {
+func seedFixtureTrends(ctx context.Context, t *testing.T, queries []TrafficQuery) {
 	t.Helper()
 	project := os.Getenv("ZABBIX_FIXTURE_PROJECT")
 	if !regexp.MustCompile(`^go-zabbix-it-[0-9]+-[0-9]+$`).MatchString(project) {
@@ -43,7 +43,7 @@ func TestIntegrationTrafficBatch(t *testing.T) {
 	clock := time.Now().UTC().Truncate(time.Hour).Add(-2 * time.Hour).Unix()
 	queries := make([]TrafficQuery, 0, 4)
 	for range 2 {
-		host, _, _ := integrationHost(t, c, ctx)
+		host, _, _ := integrationHost(ctx, t, c)
 		receipt, err := c.Item().Create(ctx,
 			ItemCreateParams{HostID: host, Name: "Uplink traffic", Key: "sdk.in", Type: 2, ValueType: ItemValueTypeUnsigned, Units: new("bps")},
 			ItemCreateParams{HostID: host, Name: "Outbound", Key: "sdk.uplink.out", Type: 2, ValueType: ItemValueTypeUnsigned, Units: new("Bps")},
@@ -68,7 +68,7 @@ func TestIntegrationTrafficBatch(t *testing.T) {
 			queries = append(queries, TrafficQuery{HostID: host, ItemID: id, From: clock, Till: clock + 3599, UseTrends: true})
 		}
 	}
-	seedFixtureTrends(t, ctx, queries)
+	seedFixtureTrends(ctx, t, queries)
 	before := c.id.Load()
 	results, err := c.Metrics().TrafficBatch(ctx, queries)
 	integrationCheck(t, err)

@@ -17,7 +17,7 @@ import (
 // fixture so the configuration-cache wait happens once.
 func TestIntegrationScriptLookupContracts(t *testing.T) {
 	c, ctx := loginClient(t)
-	hostID, eventID := integrationProblemEvent(t, c, ctx)
+	hostID, eventID := integrationProblemEvent(ctx, t, c)
 	input := "contract-input"
 	cases := []struct {
 		name      string
@@ -35,7 +35,7 @@ func TestIntegrationScriptLookupContracts(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			name := fmt.Sprintf("sdk-query-url-%s-%d", tc.name, time.Now().UnixNano())
-			scriptID := createIntegrationURLScript(t, c, ctx, name, tc.scope, tc.macro)
+			scriptID := createIntegrationURLScript(ctx, t, c, name, tc.scope, tc.macro)
 			result, err := tc.lookup(scriptID, &input)
 			if err != nil {
 				t.Fatalf("lookup: %v", err)
@@ -92,7 +92,7 @@ func TestIntegrationScriptLookupContracts(t *testing.T) {
 
 // The fixture deliberately uses Call with the dedicated write DTO. This keeps
 // its creation independent from the query methods that this test verifies.
-func createIntegrationURLScript(t *testing.T, c *Client, ctx context.Context, name string, scope int, macro string) string {
+func createIntegrationURLScript(ctx context.Context, t *testing.T, c *Client, name string, scope int, macro string) string {
 	t.Helper()
 	url := "https://example.invalid/lookup/" + macro + "?input={MANUALINPUT}"
 	confirmation := "input={MANUALINPUT}"
@@ -115,7 +115,7 @@ func createIntegrationURLScript(t *testing.T, c *Client, ctx context.Context, na
 	}
 	id := created.IDs[0]
 	t.Cleanup(func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
 		var deleted struct {
 			IDs []string `json:"scriptids"`

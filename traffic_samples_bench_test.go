@@ -16,7 +16,7 @@ func BenchmarkHistoryPoints(b *testing.B) {
 			}
 			b.ReportAllocs()
 			for b.Loop() {
-				historyPoints(rows, 0, int64(n)*60, 8)
+				historyPoints(rows, 0, int64(n)*60, MetricValueFloat, RateUnitBytesPerSecond)
 			}
 		})
 	}

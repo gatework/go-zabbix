@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 )
 
 // APITokenAPI wraps the "token" API namespace.
@@ -89,7 +88,8 @@ func (s APITokenAPI) Delete(ctx context.Context, ids ...TokenID) (IDReceipt[Toke
 }
 
 // Generate generates the authorization secrets for the given tokens and returns the
-// generated token strings.
+// generated token strings. Every credential must pass the same local checks
+// as SetAPIToken. An invalid receipt discards the entire result.
 // https://www.zabbix.com/documentation/7.4/en/manual/api/reference/token/generate
 func (s APITokenAPI) Generate(ctx context.Context, tokenIDs ...TokenID) ([]TokenGenerated, error) {
 	if len(tokenIDs) == 0 {
@@ -126,8 +126,8 @@ func (s APITokenAPI) Generate(ctx context.Context, tokenIDs ...TokenID) ([]Token
 			return nil, resultError("token.generate", err)
 		}
 		canonical := canonicalID(generated.TokenID)
-		if _, exists := expected[canonical]; !exists || strings.TrimSpace(generated.Token) == "" {
-			return nil, requestError("token.generate", ErrorKindProtocol, errors.New("generated tokens require requested ids and non-empty secrets"))
+		if _, exists := expected[canonical]; !exists || validateToken(generated.Token) != nil {
+			return nil, requestError("token.generate", ErrorKindProtocol, errors.New("generated tokens require requested ids and valid credentials"))
 		}
 		delete(expected, canonical)
 	}

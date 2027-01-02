@@ -44,7 +44,7 @@ func TestIntegrationAPM(t *testing.T) {
 	}
 	now := time.Now()
 	traceID := TraceID(fmt.Sprintf("%032x", now.UnixNano()))
-	sendTelemetry(t, ctx, endpoint, string(traceID), now)
+	sendTelemetry(ctx, t, endpoint, string(traceID), now)
 	from, till := now.Unix()-30, now.Unix()+60
 	deadline, cancel := context.WithTimeout(ctx, 100*time.Second)
 	defer cancel()
@@ -70,7 +70,7 @@ func TestIntegrationAPM(t *testing.T) {
 			}
 			count, err := c.APMTrace().Count(ctx, APMTraceCountParams{TimeFrom: &from, TimeTill: &till, TraceIDs: []TraceID{traceID}})
 			integrationCheck(t, err)
-			assertAPMProjections(t, ctx, c, &from, &till)
+			assertAPMProjections(ctx, t, c, &from, &till)
 			if count != 1 {
 				t.Fatalf("trace count %d", count)
 			}
@@ -84,7 +84,7 @@ func TestIntegrationAPM(t *testing.T) {
 	}
 }
 
-func sendTelemetry(t *testing.T, ctx context.Context, endpoint, traceID string, now time.Time) {
+func sendTelemetry(ctx context.Context, t *testing.T, endpoint, traceID string, now time.Time) {
 	t.Helper()
 	const resource = `"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"sdk-otel"}}]}`
 	ids := `"traceId":"` + traceID + `","spanId":"0011223344556677"`
@@ -106,7 +106,7 @@ func sendTelemetry(t *testing.T, ctx context.Context, endpoint, traceID string, 
 	}
 }
 
-func assertAPMProjections(t *testing.T, ctx context.Context, c *Client, from, till *int64) {
+func assertAPMProjections(ctx context.Context, t *testing.T, c *Client, from, till *int64) {
 	t.Helper()
 	empty := []string{}
 	logs, err := c.APMLog().Get(ctx, APMLogGetParams{TimeFrom: from, TimeTill: till, Output: Fields(empty...)})

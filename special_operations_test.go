@@ -2,6 +2,7 @@ package zabbix
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -136,6 +137,25 @@ func TestConfigurationExportSeparatesSerializedAndRawResults(t *testing.T) {
 				t.Fatalf("invalid raw export: %s", got)
 			}
 			assertQueryError(t, err, "configuration.export", ErrorKindProtocol)
+		})
+	}
+}
+
+func TestTokenGenerateRejectsUnusableCredentials(t *testing.T) {
+	t.Parallel()
+	for _, version := range []Version{Version74, Version80} {
+		t.Run(string(version), func(t *testing.T) {
+			t.Parallel()
+			for _, token := range []string{`private value`, `private\tvalue`, `private\r\nvalue`, `private\u007f`} {
+				result := `[{"tokenid":"1","token":"valid"},{"tokenid":"2","token":"` + token + `"}]`
+				c := versionedQueryFixture(t, version, "token.generate", `["1","2"]`, result)
+				got, err := c.APIToken().Generate(t.Context(), "1", "2")
+				req, ok := errors.AsType[*RequestError](err)
+				if got != nil || !ok || req.Kind != ErrorKindProtocol || req.Stage != RequestStageResponse ||
+					!errors.Is(err, ErrWriteUnconfirmed) || strings.Contains(err.Error(), "private") {
+					t.Error("invalid generated token accepted, misclassified or disclosed")
+				}
+			}
 		})
 	}
 }

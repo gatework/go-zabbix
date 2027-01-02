@@ -5,6 +5,17 @@ behavior.
 
 ## Language
 
+**SNMP endpoint** is a host interface used to connect to the device.
+The **ifIndex** identifies a monitored network interface on that device.
+An **interface binding** ties one item on the host to the exact IF-MIB
+index, role and counter width. IF-MIB status 4 is an observed unknown state.
+
+**Discovery source** identifies a discovered item's rule and prototype.
+Inheritance evidence covers their direct parents and linked template.
+
+**LatestInvalid** identifies an unusable fresh item value. **Partial**
+describes the coverage and integrity of the requested period.
+
 **API line** means the major and minor version chosen for a client. The
 patch release identifies the exact server used in a test.
 

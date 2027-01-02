@@ -125,9 +125,11 @@ type MonitoredItem struct {
 }
 
 // IsRateFor reports whether the enabled numeric item measures a rate on hostID.
+// Both IDs must satisfy the same requirements as a [RateBinding].
 // Unsupported state is checked separately when fetching traffic.
 func (i MonitoredItem) IsRateFor(hostID HostID) bool {
-	return i.HostID == hostID && i.ValueType.Numeric() && i.Status == "0" && i.Units.Valid()
+	binding := RateBinding{HostID: hostID, ItemID: i.ID}
+	return i.HostID == hostID && binding.valid() && i.ValueType.Numeric() && i.Status == "0" && i.Units.Valid()
 }
 
 // MonitoredItemList is a bounded rate-item search result.
