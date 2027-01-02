@@ -157,7 +157,7 @@ func TestIntegrationReadNamespaces(t *testing.T) {
 		events, err := c.Event().Get(ctx, EventGetParams{
 			Output: Extend(), Limit: 5, SortField: []string{"clock"}, SortOrder: []string{"DESC"},
 			SelectTags: Extend(),
-			TimeFrom:   integrationValue(time.Now().Add(-365 * 24 * time.Hour).Unix()),
+			TimeFrom:   new(time.Now().Add(-365 * 24 * time.Hour).Unix()),
 		})
 		if err != nil {
 			t.Fatal(err)

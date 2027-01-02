@@ -13,6 +13,21 @@ const (
 	trendHour        = 3600
 )
 
+// Latest values and history samples retain the item's storage type. An average over unsigned
+// observations can still be fractional and uses the aggregate parser.
+func (v MetricValueType) sampleBPS(unit RateUnit, text string) (float64, bool) {
+	if v == MetricValueUnsigned && unit.Valid() {
+		n, err := strconv.ParseUint(text, 10, 64)
+		if err == nil {
+			return float64(n) * unit.multiplier(), true
+		}
+	}
+	if v == MetricValueFloat {
+		return unit.ParseBPS(text)
+	}
+	return 0, false
+}
+
 // Parse hot-path samples by value. Only rates retained in the final series
 // need pointers to distinguish missing evidence from an observed zero.
 func parseRate(text string, multiplier float64) (float64, bool) {
@@ -137,7 +152,7 @@ type historyPlot struct {
 
 // Bucket actual samples, keeping both value and coverage information.
 // The 12,001-row query needs O(n) scratch space and O(n log n) comparisons.
-func historyPoints(rows []MetricSample, from, till int64, multiplier float64) historyPlot {
+func historyPoints(rows []MetricSample, from, till int64, kind MetricValueType, unit RateUnit) historyPlot {
 	width := max(int64(1), (till-from+maxTrafficPoints-1)/maxTrafficPoints)
 	var buckets [maxTrafficPoints]historyBucket
 	h := inspectHistory(rows, from, till)
@@ -153,7 +168,7 @@ func historyPoints(rows []MetricSample, from, till int64, multiplier float64) hi
 			b.first, b.seen = row.Clock, true
 		}
 		b.last = row.Clock
-		value, ok := parseRate(row.Value, multiplier)
+		value, ok := kind.sampleBPS(unit, row.Value)
 		if !ok {
 			b.invalid = true
 			plot.invalid = true

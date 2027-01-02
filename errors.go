@@ -122,7 +122,30 @@ func (e *RequestError) Error() string {
 	return "zabbix: " + methodLabel(e.Method) + ": " + detail
 }
 
-func (e *RequestError) Unwrap() error { return e.Err }
+// Unwrap preserves diagnostic matches while keeping ErrWriteUnconfirmed
+// scoped to this RPC. Err always holds the original cause.
+func (e *RequestError) Unwrap() error {
+	if e.Err == nil || e.WriteUnconfirmed {
+		return e.Err
+	}
+	// Stop at the next RPC before probing for a bare marker. Calling
+	// errors.Is recursively at every request would repeatedly walk the
+	// same chain when the marker is absent.
+	if _, nested := errors.AsType[*RequestError](e.Err); nested || errors.Is(e.Err, ErrWriteUnconfirmed) {
+		return &delegatedError{err: e.Err}
+	}
+	return e.Err
+}
+
+// A transport, marshaler or decoder may itself invoke a write. Forward
+// diagnostics without an Unwrap method that could export that write's status.
+type delegatedError struct{ err error }
+
+func (*delegatedError) Error() string { return "zabbix: delegated operation failed" }
+func (c *delegatedError) Is(target error) bool {
+	return target != ErrWriteUnconfirmed && errors.Is(c.err, target)
+}
+func (c *delegatedError) As(target any) bool { return errors.As(c.err, target) }
 
 func requestError(method string, kind ErrorKind, err error) error {
 	stage := RequestStageResponse

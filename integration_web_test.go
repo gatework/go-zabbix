@@ -17,10 +17,10 @@ import (
 // rendering are checked independently so a valid empty plot cannot pass both.
 func TestIntegrationWebCharts(t *testing.T) {
 	c, ctx := loginClient(t)
-	hostID, _, _ := integrationHost(t, c, ctx)
+	hostID, _, _ := integrationHost(ctx, t, c)
 	itemIDs, err := c.Item().Create(ctx, ItemCreateParams{
 		HostID: hostID, Name: "SDK interface traffic", Key: "sdk.traffic", Type: 2,
-		ValueType: 3, TrapperHosts: new(fixtureSources), Units: integrationValue("bps"),
+		ValueType: 3, TrapperHosts: new(fixtureSources), Units: new("bps"),
 	})
 	itemID := integrationID(t, itemIDs, err)
 	graphIDs, err := c.Graph().Create(ctx, GraphCreateParams{
@@ -34,7 +34,7 @@ func TestIntegrationWebCharts(t *testing.T) {
 		t.Fatal("monitoring item lost its host/rate contract")
 	}
 	till := time.Now().UTC().Truncate(time.Second)
-	integrationTrafficSample(t, c, ctx, hostID, itemID, till)
+	integrationTrafficSample(ctx, t, c, hostID, itemID, till)
 	endpoint, err := url.Parse(*zbxURL)
 	integrationCheck(t, err)
 	webClient, err := NewWebClient(endpoint.ResolveReference(&url.URL{Path: "./"}).String(), Version(*zbxVersion), WebOptions{Timezone: time.UTC})
@@ -72,7 +72,7 @@ func TestIntegrationWebCharts(t *testing.T) {
 	}
 }
 
-func integrationTrafficSample(t *testing.T, client *Client, ctx context.Context, hostID HostID, itemID ItemID, till time.Time) {
+func integrationTrafficSample(ctx context.Context, t *testing.T, client *Client, hostID HostID, itemID ItemID, till time.Time) {
 	t.Helper()
 	poll, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()

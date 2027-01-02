@@ -26,15 +26,22 @@ var _ TrafficSource = Metrics{}
 // TrafficQuery selects one item's rate on a particular host over Unix seconds.
 // UseTrends requests full UTC hours from trends and any edges from history.
 // All bounds are explicit so retries and alert attachments use the same period.
+// A nonzero ExpectedInterface requires the live key to match the specified
+// ifIndex, traffic direction and counter width before any sample is read.
 type TrafficQuery struct {
-	HostID    HostID
-	ItemID    ItemID
-	From      int64
-	Till      int64
-	UseTrends bool
+	HostID            HostID
+	ItemID            ItemID
+	From              int64
+	Till              int64
+	UseTrends         bool
+	ExpectedInterface InterfaceItemKey `json:",omitzero"`
 }
 
 func (q TrafficQuery) valid() bool {
+	if k := q.ExpectedInterface; k != (InterfaceItemKey{}) &&
+		(!k.Valid() || k.Role != InterfaceItemInbound && k.Role != InterfaceItemOutbound) {
+		return false
+	}
 	return validMetricWindow(q.From, q.Till) && (RateBinding{HostID: q.HostID, ItemID: q.ItemID}).valid()
 }
 
@@ -50,20 +57,23 @@ type TrafficPoint struct {
 // when Partial is true. LastSampleAt is in Unix seconds and independent of trends.
 // Future indicates an item sample later than Till. In that case LastSampleAt
 // and CurrentBPS are nil and Item.LastClock holds the original sample time.
+// LatestInvalid reports an unparseable fresh item value. Only period samples
+// contribute to Invalid and Partial.
 type TrafficSeries struct {
-	Host         MonitoredHost  `json:"host"`
-	Item         MonitoredItem  `json:"item"`
-	Points       []TrafficPoint `json:"points"`
-	CurrentBPS   *float64       `json:"current_bps"`
-	PeakBPS      *float64       `json:"peak_bps"`
-	LastSampleAt *int64         `json:"last_sample_at"`
-	SampleCount  int            `json:"sample_count"`
-	Partial      bool           `json:"partial"`
-	Truncated    bool           `json:"truncated"`
-	Invalid      bool           `json:"invalid"`
-	Missing      bool           `json:"missing"`
-	Stale        bool           `json:"stale"`
-	Future       bool           `json:"future"`
+	Host          MonitoredHost  `json:"host"`
+	Item          MonitoredItem  `json:"item"`
+	Points        []TrafficPoint `json:"points"`
+	CurrentBPS    *float64       `json:"current_bps"`
+	PeakBPS       *float64       `json:"peak_bps"`
+	LastSampleAt  *int64         `json:"last_sample_at"`
+	SampleCount   int            `json:"sample_count"`
+	Partial       bool           `json:"partial"`
+	Truncated     bool           `json:"truncated"`
+	Invalid       bool           `json:"invalid"`
+	LatestInvalid bool           `json:"latest_invalid,omitzero"`
+	Missing       bool           `json:"missing"`
+	Stale         bool           `json:"stale"`
+	Future        bool           `json:"future"`
 }
 
 // Traffic revalidates ownership, then reads one rate series. All requests use
@@ -137,6 +147,11 @@ func bindSeries(q TrafficQuery, host MonitoredHost, item MonitoredItem) (Traffic
 	if !host.Collecting() || host.ID != q.HostID || item.ID != q.ItemID || !item.IsRateFor(q.HostID) || item.State != "0" {
 		return emptySeries(), MetricErrorUnavailable
 	}
+	if q.ExpectedInterface != (InterfaceItemKey{}) {
+		if key, ok := ParseInterfaceItemKey(item.Key); !ok || key != q.ExpectedInterface {
+			return emptySeries(), MetricErrorUnavailable
+		}
+	}
 	if !validLastSample(item.LastClock, item.LastNS) {
 		return emptySeries(), MetricErrorInvalidData
 	}
@@ -151,10 +166,10 @@ func (s *TrafficSeries) setLatest(till int64) {
 	if clock > 0 && clock <= till {
 		s.LastSampleAt = &clock
 		if till-clock <= 300 {
-			if rate, ok := s.Item.Units.ParseBPS(s.Item.LastValue); ok {
+			if rate, ok := s.Item.ValueType.sampleBPS(s.Item.Units, s.Item.LastValue); ok {
 				s.CurrentBPS = new(rate)
 			} else {
-				s.Invalid = true
+				s.LatestInvalid = true
 			}
 		}
 	}
@@ -184,9 +199,9 @@ func (s *TrafficSeries) readSamples(ctx context.Context, source MetricReader, qu
 			return err
 		}
 		s.Truncated = result.Truncated
-		history := historyPoints(result.Samples, query.From, query.Till, s.Item.Units.multiplier())
+		history := historyPoints(result.Samples, query.From, query.Till, s.Item.ValueType, s.Item.Units)
 		s.Points, s.PeakBPS, s.SampleCount = history.points, history.peak, history.count
-		s.Missing, s.Invalid = history.missing, s.Invalid || history.invalid
+		s.Missing, s.Invalid = history.missing, history.invalid
 	}
 	s.Partial = s.Truncated || s.Missing || s.Invalid
 	return ctx.Err()

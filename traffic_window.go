@@ -30,13 +30,13 @@ func (s *TrafficSeries) readTrendWindow(ctx context.Context, source MetricReader
 			return err
 		}
 		truncated = truncated || history.Truncated
-		grid.addHistory(history.Samples, edge[0], edge[1], s.Item.Units.multiplier())
+		grid.addHistory(history.Samples, edge[0], edge[1], s.Item.ValueType, s.Item.Units)
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	s.Points, s.PeakBPS, s.SampleCount = grid.points(), grid.peak, grid.valid
-	s.Invalid, s.Truncated = s.Invalid || grid.invalid, truncated
+	s.Invalid, s.Truncated = grid.invalid, truncated
 	s.Missing = grid.gap || int64(len(grid.covered)) != grid.hours
 	return nil
 }
@@ -87,12 +87,12 @@ func (g *hourGrid) addTrends(rows []MetricTrend, from, till int64, multiplier fl
 	}
 }
 
-func (g *hourGrid) addHistory(rows []MetricSample, from, till int64, multiplier float64) {
+func (g *hourGrid) addHistory(rows []MetricSample, from, till int64, kind MetricValueType, unit RateUnit) {
 	h := inspectHistory(rows, from, till)
 	g.gap = g.gap || h.missing
 	for i := range h.rows {
 		row := h.at(i)
-		value, ok := parseRate(row.Value, multiplier)
+		value, ok := kind.sampleBPS(unit, row.Value)
 		if !ok {
 			g.invalid = true
 			g.buckets[(row.Clock-g.first)/g.step].invalid = true

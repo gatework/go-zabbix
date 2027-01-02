@@ -13,13 +13,13 @@ import (
 // template. The inherited rule and the item prototype have different IDs.
 func TestIntegrationObservedDiscovery(t *testing.T) {
 	c, ctx := loginClient(t)
-	host, name, _ := integrationHost(t, c, ctx)
+	host, name, _ := integrationHost(ctx, t, c)
 	groups, err := c.TemplateGroup().Create(ctx, TemplateGroupCreateParams{Name: name})
 	group := integrationID(t, groups, err)
-	integrationDelete(t, c.TemplateGroup().Delete, group)
+	integrationDelete(ctx, t, c.TemplateGroup().Delete, group)
 	templates, err := c.Template().Create(ctx, TemplateCreateParams{Host: name + "-template", Groups: []TemplateGroupRef{{GroupID: group}}})
 	template := integrationID(t, templates, err)
-	integrationDelete(t, c.Template().Delete, template)
+	integrationDelete(ctx, t, c.Template().Delete, template)
 	rules, err := c.DiscoveryRule().Create(ctx, DiscoveryRuleCreateParams{
 		HostID: HostID(template), Name: "Interface discovery", Key: "sdk.ports", Type: 2, TrapperHosts: new(fixtureSources),
 	})
@@ -37,7 +37,7 @@ func TestIntegrationObservedDiscovery(t *testing.T) {
 		t.Fatal("missing inherited discovery rule")
 	}
 	id := inherited[0].ItemID
-	item := discoverInterface(t, ctx, c, host, id)
+	item := discoverInterface(ctx, t, c, host, id)
 	obs, err := c.Metrics().Observe(ctx, ObservationQuery{HostID: host, ItemIDs: []ItemID{item}, Till: time.Now().Unix()})
 	integrationCheck(t, err)
 	if len(obs.Items) != 1 || len(obs.Triggers) != 0 || obs.Partial {
@@ -56,7 +56,7 @@ func TestIntegrationObservedDiscovery(t *testing.T) {
 	}
 }
 
-func discoverInterface(t *testing.T, ctx context.Context, c *Client, host HostID, id DiscoveryRuleID) ItemID {
+func discoverInterface(ctx context.Context, t *testing.T, c *Client, host HostID, id DiscoveryRuleID) ItemID {
 	t.Helper()
 	poll, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()

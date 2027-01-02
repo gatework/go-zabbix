@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.13.0 - 2027-01-01
+
+- Match one host's visible SNMP endpoints by IP, check an observed item against its IF-MIB binding and verify the direct discovery rule, prototype and template of an item.
+- Set `TrafficQuery.ExpectedInterface` to reject a changed interface before reading samples. Check `TrafficSeries.LatestInvalid` independently of period coverage. Use keyed struct literals and review the [migration guide](MIGRATION.md).
+- Keep the newest eligible history samples in stable order. Validate unsigned rates before counting them. Reject unexpected IDs in shared reads and conflicting trigger recovery evidence.
+- Reject unusable generated API tokens atomically. Scope `ErrWriteUnconfirmed` to the current typed mutation while preserving diagnostic matches for other causes.
+
 ## v0.12.0 - 2027-01-01
 
 - **Breaking.** Replace positional metric reads and boolean return values with query and result types. Migrate custom readers and typed metric values using the [migration guide](MIGRATION.md).

@@ -1,5 +1,12 @@
 # SDK verification
 
+## v0.13.0 candidate
+
+- Local macOS arm64 checks passed with `GOWORK=off`, Go 1.27.5, `make check`, integration-tagged vet and lint, Go 1.27.0 unit tests and short fuzz runs for all eight targets. The generated contracts and compiled README and migration examples are included in the checks.
+- The 7.4.16 and 8.0.1 disposable stacks exercised SNMP address matching, local and inherited LLD source verification and IF-MIB observation. `make integration-apm` also passed. The [MCP tests](mcp.md) passed the read, approval and audit cases and observed that the upstream server accepted replay. Treat approvals as application-managed.
+- Compared to v0.12.0, `apidiff` listed additions only. Convert positional traffic literals and review application warning logic as described in the [migration guide](../MIGRATION.md).
+- Checked temporary net-mcp v0.32.0 and Motor v0.7.0 modules, including a PostgreSQL and Redis run of Motor's netops packages. Production hosts and databases were outside this verification.
+
 ## v0.9.0
 
 The isolated 7.4.16 and 8.0.1 stacks exercised a trapper discovery rule

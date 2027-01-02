@@ -21,6 +21,17 @@ and an array of exact `filter.key_` values. It adds no upstream operation.
 [Integration coverage](../integration_interface_items_test.go) checks that
 keys and hosts stay scoped even when another host has the same item key.
 
+On 7.4 and 8.0, [interface evidence](interface-evidence.md) uses these
+existing operations. [Fixture tests](../integration_interface_evidence_test.go)
+cover the scoped reads.
+
+| Helper | Contract |
+| --- | --- |
+| `HostInterface.MatchSNMP` | `hostinterface.get` filters by one host and SNMP type, requests five endpoint fields and probes for a 65th row. |
+| `Metrics.DiscoverySource` | `item.get` selects the discovery data and rule. `itemprototype.get` checks the host owner and rule. Inherited objects also require the parent `discoveryrule.get`, parent `itemprototype.get` and a scoped `template.get`. |
+| `Observation.InterfaceSample` | Local validation of a projected item from `Metrics.Observe`. No additional requests. |
+| `Metrics.Traffic` and `TrafficBatch` | Optional key verification uses the existing item projection before `history.get` or `trend.get`. |
+
 ## Reading and maintaining the matrices
 
 - [Methods](../testdata/contracts/methods.tsv) lists each method, API line,

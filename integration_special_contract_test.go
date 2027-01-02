@@ -11,7 +11,7 @@ import (
 
 func TestIntegrationRawConfigurationExport(t *testing.T) {
 	c, ctx := loginClient(t)
-	_, _, groupID := integrationHost(t, c, ctx)
+	_, _, groupID := integrationHost(ctx, t, c)
 	raw, err := c.Configuration().ExportRaw(ctx, ConfigurationExportOptions{HostGroups: []HostGroupID{groupID}})
 	integrationCheck(t, err)
 	var exported struct {
@@ -69,13 +69,13 @@ func TestIntegrationSLIEmptySelectionAndEpoch(t *testing.T) {
 		Tags: []TagInput{{Tag: "sdk-sli", Value: &name}},
 	})
 	serviceID := integrationID(t, ids, err)
-	integrationDelete(t, c.Service().Delete, serviceID)
+	integrationDelete(ctx, t, c.Service().Delete, serviceID)
 	slaReceipt, err := c.SLA().Create(ctx, SLACreateParams{
-		Name: name, Period: 0, SLO: 99.9, EffectiveDate: integrationValue(0), Timezone: "UTC",
+		Name: name, Period: 0, SLO: 99.9, EffectiveDate: new(0), Timezone: "UTC",
 		ServiceTags: []SLATagInput{{Tag: "sdk-sli", Value: &name}},
 	})
 	slaID := integrationID(t, slaReceipt, err)
-	integrationDelete(t, c.SLA().Delete, slaID)
+	integrationDelete(ctx, t, c.SLA().Delete, slaID)
 	for _, tc := range []struct {
 		name       string
 		serviceIDs []ServiceID
@@ -86,7 +86,7 @@ func TestIntegrationSLIEmptySelectionAndEpoch(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			result, err := c.SLA().GetSLI(ctx, SLAGetSLIParams{
-				SLAID: slaID, ServiceIDs: tc.serviceIDs, Periods: 1, PeriodFrom: integrationValue(int64(0)),
+				SLAID: slaID, ServiceIDs: tc.serviceIDs, Periods: 1, PeriodFrom: new(int64(0)),
 			})
 			integrationCheck(t, err)
 			if len(result.ServiceIDs) != tc.want || (tc.want == 1 && result.ServiceIDs[0] != serviceID) {
@@ -105,7 +105,7 @@ func TestIntegrationTokenGeneration(t *testing.T) {
 		Name: fmt.Sprintf("go-zabbix-token-%d", time.Now().UnixNano()),
 	})
 	tokenID := integrationID(t, ids, err)
-	integrationDelete(t, c.APIToken().Delete, tokenID)
+	integrationDelete(ctx, t, c.APIToken().Delete, tokenID)
 	generated, err := c.APIToken().Generate(ctx, tokenID)
 	integrationCheck(t, err)
 	if len(generated) != 1 || generated[0].TokenID != tokenID || generated[0].Token == "" {

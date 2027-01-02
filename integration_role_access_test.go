@@ -14,26 +14,26 @@ func TestIntegrationRoleServiceAccessTags(t *testing.T) {
 	name := fmt.Sprintf("go-zabbix-role-access-%d", time.Now().UnixNano())
 	ids, err := c.Service().Create(ctx, ServiceCreateParams{Name: name + "-read", Algorithm: 0})
 	readServiceID := integrationID(t, ids, err)
-	integrationDelete(t, c.Service().Delete, readServiceID)
+	integrationDelete(ctx, t, c.Service().Delete, readServiceID)
 	serviceReceipt, err := c.Service().Create(ctx, ServiceCreateParams{Name: name + "-write", Algorithm: 0})
 	writeServiceID := integrationID(t, serviceReceipt, err)
-	integrationDelete(t, c.Service().Delete, writeServiceID)
+	integrationDelete(ctx, t, c.Service().Delete, writeServiceID)
 	roleReceipt, err := c.Role().Create(ctx, RoleCreateParams{
 		Name: name, Type: 1,
 		Rules: &RoleRulesInput{
-			ServicesReadMode:  integrationValue(0),
+			ServicesReadMode:  new(0),
 			ServicesReadList:  []ServiceRef{{ServiceID: readServiceID}},
-			ServicesReadTag:   &ServiceAccessTagInput{Tag: "sdk-read", Value: integrationValue(name)},
-			ServicesWriteMode: integrationValue(0),
+			ServicesReadTag:   &ServiceAccessTagInput{Tag: "sdk-read", Value: new(name)},
+			ServicesWriteMode: new(0),
 			ServicesWriteList: []ServiceRef{{ServiceID: writeServiceID}},
-			ServicesWriteTag:  &ServiceAccessTagInput{Tag: "sdk-write", Value: integrationValue(name)},
-			APIAccess:         integrationValue(1),
-			APIMode:           integrationValue(1),
+			ServicesWriteTag:  &ServiceAccessTagInput{Tag: "sdk-write", Value: new(name)},
+			APIAccess:         new(1),
+			APIMode:           new(1),
 			API:               []string{"service.get"},
 		},
 	})
 	roleID := integrationID(t, roleReceipt, err)
-	integrationDelete(t, c.Role().Delete, roleID)
+	integrationDelete(ctx, t, c.Role().Delete, roleID)
 	getRole := func(t *testing.T) Role {
 		t.Helper()
 		roles, err := c.Role().Get(ctx, RoleGetParams{RoleIDs: []RoleID{roleID}, Output: Extend(), SelectRules: Extend()})
@@ -75,7 +75,7 @@ func TestIntegrationRoleServiceAccessTags(t *testing.T) {
 		rules RoleRulesInput
 	}{
 		{"clear read tag", RoleRulesInput{ServicesReadTag: &ServiceAccessTagInput{Tag: ""}}},
-		{"clear write tag", RoleRulesInput{ServicesWriteTag: &ServiceAccessTagInput{Tag: "", Value: integrationValue("")}}},
+		{"clear write tag", RoleRulesInput{ServicesWriteTag: &ServiceAccessTagInput{Tag: "", Value: new("")}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ids, err := c.Role().Update(ctx, RoleUpdateParams{RoleID: roleID, Rules: &tc.rules})

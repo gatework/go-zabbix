@@ -527,7 +527,7 @@ TokenGenerated	token,tokenid	-	-
 TokenGetParams	excludeSearch,expired_at,filter,limit,output,search,searchByAny,searchWildcardsEnabled,sortfield,sortorder,startSearch,token,tokenids,userids,valid_at	-	-
 TokenUpdateParams	description,expires_at,name,status,tokenid	-	-
 TrafficPoint	bps,clock	-	-
-TrafficSeries	current_bps,future,host,invalid,item,last_sample_at,missing,partial,peak_bps,points,sample_count,stale,truncated	-	-
+TrafficSeries	current_bps,future,host,invalid,item,last_sample_at,latest_invalid,missing,partial,peak_bps,points,sample_count,stale,truncated	-	-
 Trend	clock,itemid,num,value_avg,value_max,value_min	-	-
 TrendCountParams	itemids,time_from,time_till	-	-
 TrendGetParams	itemids,limit,output,time_from,time_till	-	-

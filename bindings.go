@@ -20,7 +20,8 @@ type RateBindingResult struct {
 
 // ResolveRateBindings checks up to 64 bindings without fetching any samples.
 // It queries each resource class at most once. Results retain input order,
-// including repeated pairs. A shared failure discards the entire result.
+// including repeated pairs. A shared failure or a response containing an
+// unrequested resource ID discards the entire result.
 func (m Metrics) ResolveRateBindings(ctx context.Context, bindings []RateBinding) ([]RateBindingResult, error) {
 	if len(bindings) > trafficBatchLimit {
 		return nil, MetricErrorInvalidQuery
@@ -52,7 +53,7 @@ func (b RateBinding) valid() bool {
 }
 
 func (m Metrics) resolveHosts(ctx context.Context, bindings []RateBinding, results []RateBindingResult) error {
-	ids := pendingIDs(bindings, results, func(b RateBinding) HostID { return b.HostID })
+	ids, requested := pendingIDs(bindings, results, func(b RateBinding) HostID { return b.HostID })
 	if len(ids) == 0 {
 		return nil
 	}
@@ -62,6 +63,9 @@ func (m Metrics) resolveHosts(ctx context.Context, bindings []RateBinding, resul
 	}
 	hosts := make(map[HostID]MonitoredHost, len(ids))
 	for _, row := range rows {
+		if !requested[row.ID] {
+			return MetricErrorInvalidData
+		}
 		host := row
 		if _, duplicate := hosts[row.ID]; duplicate || !validMonitoredHost(row) {
 			host = MonitoredHost{}
@@ -82,7 +86,7 @@ func (m Metrics) resolveHosts(ctx context.Context, bindings []RateBinding, resul
 }
 
 func (m Metrics) resolveItems(ctx context.Context, bindings []RateBinding, results []RateBindingResult) error {
-	ids := pendingIDs(bindings, results, func(b RateBinding) ItemID { return b.ItemID })
+	ids, requested := pendingIDs(bindings, results, func(b RateBinding) ItemID { return b.ItemID })
 	if len(ids) == 0 {
 		return nil
 	}
@@ -92,6 +96,9 @@ func (m Metrics) resolveItems(ctx context.Context, bindings []RateBinding, resul
 	}
 	items := make(map[ItemID]MonitoredItem, len(ids))
 	for _, row := range rows {
+		if !requested[row.ID] {
+			return MetricErrorInvalidData
+		}
 		item := row
 		if _, duplicate := items[row.ID]; duplicate || !validMonitoredItem(item) {
 			item = MonitoredItem{}
@@ -113,7 +120,8 @@ func (m Metrics) resolveItems(ctx context.Context, bindings []RateBinding, resul
 	return nil
 }
 
-func pendingIDs[I ~string](bindings []RateBinding, results []RateBindingResult, key func(RateBinding) I) []I {
+// Use the same set to deduplicate outgoing IDs and check the response scope.
+func pendingIDs[I ~string](bindings []RateBinding, results []RateBindingResult, key func(RateBinding) I) ([]I, map[I]bool) {
 	seen := make(map[I]bool, len(bindings))
 	ids := make([]I, 0, len(bindings))
 	for i, b := range bindings {
@@ -123,5 +131,5 @@ func pendingIDs[I ~string](bindings []RateBinding, results []RateBindingResult, 
 			ids = append(ids, id)
 		}
 	}
-	return ids
+	return ids, seen
 }

@@ -9,7 +9,7 @@ import (
 
 func TestIntegrationMaintenanceSchedules(t *testing.T) {
 	c, ctx := loginClient(t)
-	hostID, name, _ := integrationHost(t, c, ctx)
+	hostID, name, _ := integrationHost(ctx, t, c)
 	start := time.Now().Add(24 * time.Hour).Truncate(time.Minute)
 	ids, err := c.Maintenance().Create(ctx, MaintenanceCreateParams{
 		Name: name, Hosts: []HostRef{{HostID: hostID}},
@@ -17,7 +17,7 @@ func TestIntegrationMaintenanceSchedules(t *testing.T) {
 		Timeperiods: []MaintenancePeriodInput{{Schedule: WeeklyMaintenance{Days: WeekdaysMonday | WeekdaysWednesday, Every: new(2), StartTime: new(0)}, Period: new(900)}},
 	})
 	id := integrationID(t, ids, err)
-	integrationDelete(t, c.Maintenance().Delete, id)
+	integrationDelete(ctx, t, c.Maintenance().Delete, id)
 	readPeriod := func() MaintenanceTimeperiod {
 		t.Helper()
 		rows, getErr := c.Maintenance().Get(ctx, MaintenanceGetParams{MaintenanceIDs: []MaintenanceID{id}, SelectTimeperiods: Extend()})
@@ -41,13 +41,13 @@ func TestIntegrationMaintenanceSchedules(t *testing.T) {
 
 func TestIntegrationDisabledDiscoveryAction(t *testing.T) {
 	c, ctx := loginClient(t)
-	_, name, groupID := integrationHost(t, c, ctx)
+	_, name, groupID := integrationHost(ctx, t, c)
 	ids, err := c.Action().Create(ctx, ActionCreateParams{
 		Name: name, Status: new(1), EventSource: EventSourceDiscovery,
 		Operations: []ActionOperationInput{{Operation: ChangeHostGroups{Groups: []HostGroupRef{{GroupID: groupID}}}}},
 	})
 	id := integrationID(t, ids, err)
-	integrationDelete(t, c.Action().Delete, id)
+	integrationDelete(ctx, t, c.Action().Delete, id)
 	rows, err := c.Action().Get(ctx, ActionGetParams{ActionIDs: []ActionID{id}, SelectOperations: Extend()})
 	integrationCheck(t, err)
 	if len(rows) != 1 || rows[0].Status != "1" || len(rows[0].Operations) != 1 {
@@ -61,7 +61,7 @@ func TestIntegrationDisabledDiscoveryAction(t *testing.T) {
 
 func TestIntegrationDisabledCorrelation(t *testing.T) {
 	c, ctx := loginClient(t)
-	_, name, group := integrationHost(t, c, ctx)
+	_, name, group := integrationHost(ctx, t, c)
 	ids, err := c.Correlation().Create(ctx, CorrelationCreateParams{
 		Name: name, Status: new(1),
 		Filter: &CorrelationFilterInput{EvalType: 3, Formula: new("A and B"), Conditions: []CorrelationConditionInput{
@@ -71,7 +71,7 @@ func TestIntegrationDisabledCorrelation(t *testing.T) {
 		Operations: []CorrelationOperationInput{{Type: CorrelationCloseOldEvent}},
 	})
 	id := integrationID(t, ids, err)
-	integrationDelete(t, c.Correlation().Delete, id)
+	integrationDelete(ctx, t, c.Correlation().Delete, id)
 	read := func(want string) {
 		t.Helper()
 		rows, getErr := c.Correlation().Get(ctx, CorrelationGetParams{

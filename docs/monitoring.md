@@ -21,10 +21,17 @@ The three lists contain visible candidates, including disabled and unsupported
 items. Both counter widths can coexist. A conflicting owner, repeated ID or
 key, incompatible unit or value type fails the whole read. An empty list can
 also mean a missing permission or a different template. Use `IsRateFor` and
-`ResolveRateBindings` before sampling a selected rate. `RateUnit.ParseBPS`
+`ResolveRateBindings` before sampling a selected rate. Both require positive
+decimal host and item IDs without leading zeros. `RateUnit.ParseBPS`
 preserves observed zero and rejects unknown units, overflow and invalid
 decimals. `Item.LatestSampleTime` distinguishes an absent observation from an
 invalid timestamp and retains nanoseconds in UTC.
+
+For SNMP address matching, the discovery source and a readback of a
+selected rate or operational status, see [Interface evidence](interface-evidence.md).
+`Observation.InterfaceSample` checks an `InterfaceBinding` against the
+observation without another RPC. A zero `OperStatus` means no status sample.
+The IF-MIB value `OperStatusUnknown` is a reported observation.
 
 For free-text discovery, search `Metrics().Hosts(ctx, keyword)`, then
 `Metrics().Items(ctx, hostID, interfaceKeyword)`. Persist the selected host ID
@@ -33,6 +40,8 @@ and inbound/outbound item IDs along with the application's interface label.
 and SNMP ifIndex alone are not stable identities; revalidate ownership after
 discovery or configuration changes. `Traffic` revalidates host and item identity
 on each read, including enabled status, numeric type, units and unsupported state.
+Keep the parsed `InterfaceItemKey` alongside the IDs to detect changes to
+the selected counter when [fetching a period](#fetch-a-period).
 
 For a saved set of endpoints, `Metrics().ResolveRateBindings(ctx, pairs)`
 accepts up to 64 `RateBinding` pairs. It performs at most one host lookup
@@ -40,6 +49,9 @@ and one item lookup, with no sample requests. Handle the batch error first,
 then each result's `Err`. Results retain the original order and repeated pairs.
 An unsupported item can have a valid binding and `Sampleable == false`.
 Keep the binding and decide how to report the temporary gap in the application.
+An unrequested host or item ID invalidates the shared lookup with
+`MetricErrorInvalidData`. The item lookup covers only bindings whose host
+was found. A missing or duplicate requested identity affects only its bindings.
 
 CPU, memory, availability and interface status use the existing typed `Host`,
 `Item`, `History`, `Problem` and `Trigger` APIs. The higher-level `Metrics`
@@ -80,6 +92,20 @@ the result. The operation makes up to five requests.
    can have recovered before the query. Each list of triggers, problems or
    events is capped at 200 with one extra row to detect `Partial`.
 
+An open problem and an event with the same ID must identify the same
+trigger, occurrence time and problem value. Severity can change between
+requests. Acknowledgement and suppression flags accept `"0"` or `"1"` when
+reported. An omitted flag stays unknown. A problem can recover between reads.
+Its recovery ID must identify a separate event. When both events are present,
+the recovery must be an OK event for the same trigger at or after the problem.
+The check includes the probe and compares nanoseconds when both are available.
+A recovery outside the window or beyond the returned rows needs no extra RPC.
+Several problems on the same trigger can share one recovery ID. A single
+`r_eventid` cannot belong to different triggers, even outside the window.
+Global correlation records its initiating event separately as `c_eventid`.
+See the [7.4 close operation](https://github.com/zabbix/zabbix/blob/7.4.16/src/zabbix_server/events/events.c#L1225-L1238)
+and [8.0 recovery records](https://github.com/zabbix/zabbix/blob/8.0.1/src/zabbix_server/cep/cep_db.c#L419-L429).
+
 Inspect `Observation.Truncation()` for trigger, problem and event limits
 in that order. `Coverage.AlertScopeIncomplete` indicates that only the retained
 triggers were queried for problems and events. The alert lists can each fit
@@ -98,8 +124,18 @@ deadline when waiting for the next collection. Keep polling read-only.
 series, err := client.Metrics().Traffic(ctx, zabbix.TrafficQuery{
     HostID: "10084", ItemID: "42001",
     From: from.Unix(), Till: till.Unix(), UseTrends: false,
+    ExpectedInterface: zabbix.InterfaceItemKey{
+        IfIndex: 7, Role: zabbix.InterfaceItemInbound, HighCapacity: true,
+    },
 })
 ```
+
+This query requires the live key `net.if.in[ifHCInOctets.7]`. An invalid
+expectation, including an operational status role, returns
+`MetricErrorInvalidQuery` before any lookup. A different ifIndex, direction
+or counter width returns `MetricErrorUnavailable` before reading samples.
+The zero `ExpectedInterface` keeps the generic rate lookup. The same rules
+apply to `TrafficBatch` and to `ReadTraffic` with a custom source.
 
 Keep `from` and `till` fixed for the complete operation. Timestamps in the SDK
 are Unix seconds; go-admin converts them to milliseconds at its HTTP DTO boundary.
@@ -143,6 +179,9 @@ Both readers check item ownership and timestamps across the entire response,
 including rows outside the requested window and beyond the probe. Direct
 `Metrics.History` and `Metrics.Trends` return only rows within the inclusive
 window. The truncation flag uses the original response count.
+`Metrics.History` returns the newest 12,001 eligible samples in descending
+time order even if the response was unordered. Samples within the same
+second retain their relative order, including at the probe boundary.
 
 `Partial` means the received observations cannot prove the complete period's
 peak. Its independent causes are `Truncated` (server limit exceeded),
@@ -154,7 +193,15 @@ called the newest 201 hours. Use the lower-level typed queries to partition
 longer windows when a complete export is required.
 
 `CurrentBPS` uses the item's last observation only when it is at most five
-minutes old relative to `Till`; it is independent of trend aggregation.
+minutes old relative to `Till`. If that observation has an invalid rate,
+`CurrentBPS` stays nil and `LatestInvalid` is true. Its optional JSON field
+`latest_invalid` is omitted when false. Only period observations contribute
+to `Invalid` and `Partial`. An invalid history value or trend aggregate still
+marks the period as incomplete.
+`InterfaceSample`, `CurrentBPS` and traffic history require raw unsigned values to be
+decimal integers within the `uint64` range. Float items accept decimal
+fractions and scientific notation. Trend averages can be fractional even
+for unsigned items.
 `LastSampleAt` is retained for older samples, and `Stale` reports known old data.
 An absent or zero last clock means unsampled. Nonempty invalid clocks,
 nanoseconds outside 0–999999999 and nanoseconds without a clock invalidate
@@ -172,13 +219,14 @@ duplicates. An empty input returns a non-nil empty slice without an RPC.
 See the [four-series example](../example_migration_test.go).
 
 1. Build the list from authorized bindings and remember the direction of each
-   entry. The SDK only receives host IDs, item IDs, windows and sampling modes.
+   entry. For IF-MIB bindings, supply the saved key in `ExpectedInterface`.
 2. One `host.get` and one `item.get` resolve the distinct eligible IDs. The SDK
    checks that each item belongs to its requested host. Each distinct valid
    query then uses one bounded history read or a trend read with up to two
    boundary history reads. Four independent history series need up to six
    RPCs. Four mixed series need up to fourteen. At most four sample requests run
-   concurrently per batch. Different windows or modes use separate reads.
+   concurrently per batch. Different windows, modes or interface expectations
+   identify distinct queries.
 3. Check the returned error first. A shared lookup failure, cancellation or
    credential change discards the batch. The SDK pins a credential generation
    for the operation, including single-series `Traffic`. A custom `TrafficSource`

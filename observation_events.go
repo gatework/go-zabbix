@@ -32,9 +32,15 @@ func loadObservationTriggers(ctx context.Context, c *Client, q ObservationQuery,
 // Fail the read before a consumer can mistake an incomplete alert for OK.
 func alertSeverity(v string) bool { return len(v) == 1 && v[0] >= '0' && v[0] <= '5' }
 
+// Preserve absent acknowledgements and suppression flags as unknown.
+func validAlertState(severity, acknowledged, suppressed string) bool {
+	return alertSeverity(severity) &&
+		(acknowledged == "" || validBinaryFlag(acknowledged)) &&
+		(suppressed == "" || validBinaryFlag(suppressed))
+}
+
 func validTriggerState(t Trigger) bool {
-	return alertSeverity(t.Priority) && (t.Status == "0" || t.Status == "1") &&
-		(t.State == "0" || t.State == "1") && (t.Value == "0" || t.Value == "1")
+	return alertSeverity(t.Priority) && validBinaryFlag(t.Status) && validBinaryFlag(t.State) && validBinaryFlag(t.Value)
 }
 
 // A trigger can span hosts. At least one selected item must occur in its
@@ -80,7 +86,8 @@ func loadObservationEvents(ctx context.Context, c *Client, q ObservationQuery, o
 	for _, p := range problems {
 		identity, ok := identifyAlert(ids, p.EventID, p.ObjectID, p.Source, p.Object, p.Clock, p.NS)
 		_, duplicate := open[p.EventID]
-		if !ok || duplicate || !alertSeverity(p.Severity) || (p.REventID != "" && p.REventID != "0") {
+		if !ok || duplicate || !validAlertState(p.Severity, p.Acknowledged, p.Suppressed) ||
+			(p.REventID != "" && p.REventID != "0") {
 			return MetricErrorInvalidData
 		}
 		open[p.EventID] = identity
@@ -93,23 +100,67 @@ func loadObservationEvents(ctx context.Context, c *Client, q ObservationQuery, o
 	if err != nil {
 		return err
 	}
-	seen := make(map[EventID]bool, len(events))
-	for _, e := range events {
-		identity, ok := identifyAlert(ids, e.EventID, e.ObjectID, e.Source, e.Object, e.Clock, e.NS)
-		if !ok || seen[e.EventID] || identity.seconds < q.From || identity.seconds > q.Till ||
-			!alertSeverity(e.Severity) || (e.Value != "0" && e.Value != "1") {
-			return MetricErrorInvalidData
-		}
-		if problem, found := open[e.EventID]; found && (identity != problem || e.Value != "1") {
-			return MetricErrorInvalidData
-		}
-		seen[e.EventID] = true
+	if err := q.validateEvents(ids, open, events); err != nil {
+		return err
 	}
 	o.Coverage.ProblemsTruncated = len(problems) > observationLimit
 	o.Coverage.EventsTruncated = len(events) > observationLimit
 	o.Problems = slices.Clip(problems[:min(len(problems), observationLimit)])
 	o.Events = slices.Clip(events[:min(len(events), observationLimit)])
 	return nil
+}
+
+type observedAlert struct {
+	identity alertIdentity
+	isOK     bool
+	hasNS    bool
+}
+
+func (q ObservationQuery) validateEvents(ids []EventObjectID, open map[EventID]alertIdentity, events []Event) error {
+	seen := make(map[EventID]observedAlert, len(events))
+	for _, e := range events {
+		identity, ok := identifyAlert(ids, e.EventID, e.ObjectID, e.Source, e.Object, e.Clock, e.NS)
+		_, duplicate := seen[e.EventID]
+		if !ok || duplicate || identity.seconds < q.From || identity.seconds > q.Till ||
+			!validAlertState(e.Severity, e.Acknowledged, e.Suppressed) || !validBinaryFlag(e.Value) {
+			return MetricErrorInvalidData
+		}
+		if problem, found := open[e.EventID]; found && (identity != problem || e.Value != "1") {
+			return MetricErrorInvalidData
+		}
+		seen[e.EventID] = observedAlert{identity: identity, isOK: e.Value == "0", hasNS: e.NS != ""}
+	}
+	// Recovery may precede its problem in the response, be the probe, or
+	// fall outside the requested event window. Never require a second read.
+	// Multiple problems can share an OK event only on the same trigger.
+	// A global correlation's closing event (c_eventid) is a different ID.
+	recoveryOwners := make(map[EventID]EventObjectID)
+	for _, e := range events {
+		id := e.REventID
+		if id == "" || id == "0" {
+			continue
+		}
+		_, isOpen := open[id]
+		if e.Value != "1" || !metricIdentifier.MatchString(string(id)) || id == e.EventID || isOpen {
+			return MetricErrorInvalidData
+		}
+		if owner, found := recoveryOwners[id]; found && owner != e.ObjectID {
+			return MetricErrorInvalidData
+		}
+		recoveryOwners[id] = e.ObjectID
+		if recovery, found := seen[id]; found && !recovery.resolves(seen[e.EventID]) {
+			return MetricErrorInvalidData
+		}
+	}
+	return nil
+}
+
+func (a observedAlert) resolves(problem observedAlert) bool {
+	end, start := a.identity, problem.identity
+	if !a.isOK || end.trigger != start.trigger || end.seconds < start.seconds {
+		return false
+	}
+	return end.seconds > start.seconds || !a.hasNS || !problem.hasNS || end.nanos >= start.nanos
 }
 
 // A problem can recover or change severity between reads. Its original

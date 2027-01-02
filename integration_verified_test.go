@@ -10,7 +10,7 @@ import (
 
 func TestIntegrationReplaceVerified(t *testing.T) {
 	c, ctx := loginClient(t)
-	hostID, _, _ := integrationHost(t, c, ctx)
+	hostID, _, _ := integrationHost(ctx, t, c)
 	api := c.HostInterface()
 	agent := func(ip string, main int) HostInterfaceUpdateInput {
 		return HostInterfaceUpdateInput{
@@ -78,7 +78,7 @@ func TestIntegrationReplaceVerified(t *testing.T) {
 
 func TestIntegrationVerifiedSNMP(t *testing.T) {
 	c, ctx := loginClient(t)
-	hostID, _, _ := integrationHost(t, c, ctx)
+	hostID, _, _ := integrationHost(ctx, t, c)
 	api := c.HostInterface()
 	d := SNMPv2c("fixture-only").Update()
 	p := HostInterfaceReplaceParams{HostID: hostID, Interfaces: []HostInterfaceUpdateInput{{

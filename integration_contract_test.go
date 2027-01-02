@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-func integrationValue[T any](value T) *T { return &value }
-
 func integrationCheck(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
@@ -33,37 +31,38 @@ func integrationID[I ~string](t *testing.T, ids IDReceipt[I], err error) I {
 	return id
 }
 
-func integrationDelete[I ~string](t *testing.T, remove func(context.Context, ...I) (IDReceipt[I], error), id I) {
+func integrationDelete[I ~string](ctx context.Context, t *testing.T, remove func(context.Context, ...I) (IDReceipt[I], error), id I) {
 	t.Helper()
 	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		// Keep the cleanup budget independent of the test deadline.
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
-		if _, err := remove(ctx, id); err != nil {
+		if _, err := remove(cleanup, id); err != nil {
 			t.Errorf("fixture cleanup: %v", err)
 		}
 	})
 }
 
-func integrationHost(t *testing.T, c *Client, ctx context.Context) (HostID, string, HostGroupID) {
+func integrationHost(ctx context.Context, t *testing.T, c *Client) (HostID, string, HostGroupID) {
 	t.Helper()
 	name := fmt.Sprintf("go-zabbix-it-%d", time.Now().UnixNano())
 	ids, err := c.HostGroup().Create(ctx, HostGroupCreateParams{Name: name})
 	groupID := integrationID(t, ids, err)
-	integrationDelete(t, c.HostGroup().Delete, groupID)
+	integrationDelete(ctx, t, c.HostGroup().Delete, groupID)
 	hostReceipt, err := c.Host().Create(ctx, HostCreateParams{
 		Host: name, Groups: []HostGroupRef{{GroupID: groupID}},
-		Description: integrationValue("before"),
-		Tags:        []TagInput{{Tag: "fixture", Value: integrationValue("before")}},
+		Description: new("before"),
+		Tags:        []TagInput{{Tag: "fixture", Value: new("before")}},
 		Macros:      []HostMacroInput{{Macro: "{$SDK_FIXTURE}", Value: "before"}},
 	})
 	hostID := integrationID(t, hostReceipt, err)
-	integrationDelete(t, c.Host().Delete, hostID)
+	integrationDelete(ctx, t, c.Host().Delete, hostID)
 	return hostID, name, groupID
 }
 
 func TestIntegrationHostContractRoundTrip(t *testing.T) {
 	c, ctx := loginClient(t)
-	hostID, _, _ := integrationHost(t, c, ctx)
+	hostID, _, _ := integrationHost(ctx, t, c)
 	params := HostGetParams{
 		Output: Fields("hostid", "description"), HostIDs: []HostID{hostID},
 		SelectTags: Extend(), SelectMacros: Extend(),
@@ -74,7 +73,7 @@ func TestIntegrationHostContractRoundTrip(t *testing.T) {
 		t.Fatalf("fixture not persisted: %+v", hosts)
 	}
 	// An omitted field survives a different update.
-	_, err = c.Host().Update(ctx, HostUpdateParams{HostID: hostID, Status: integrationValue(0)})
+	_, err = c.Host().Update(ctx, HostUpdateParams{HostID: hostID, Status: new(0)})
 	integrationCheck(t, err)
 	hosts, err = c.Host().Get(ctx, params)
 	integrationCheck(t, err)
@@ -82,7 +81,7 @@ func TestIntegrationHostContractRoundTrip(t *testing.T) {
 		t.Fatal("omitted fields were modified")
 	}
 	_, err = c.Host().Update(ctx, HostUpdateParams{
-		HostID: hostID, Description: integrationValue(""),
+		HostID: hostID, Description: new(""),
 		Tags: []TagInput{}, Macros: []HostMacroUpdateInput{},
 	})
 	integrationCheck(t, err)
@@ -112,7 +111,7 @@ func TestIntegrationHostContractRoundTrip(t *testing.T) {
 		HostID: hostID, Macro: "{$SDK_STANDALONE}", Value: "before",
 	})
 	macroID := integrationID(t, ids, err)
-	_, err = c.UserMacro().Update(ctx, HostMacroUpdateParams{HostMacroID: macroID, Value: integrationValue("")})
+	_, err = c.UserMacro().Update(ctx, HostMacroUpdateParams{HostMacroID: macroID, Value: new("")})
 	integrationCheck(t, err)
 	macros, err := c.UserMacro().Get(ctx, UserMacroGetParams{HostIDs: []HostID{hostID}, Output: Extend()})
 	integrationCheck(t, err)
@@ -156,13 +155,13 @@ func TestIntegrationHostContractRoundTrip(t *testing.T) {
 
 func TestIntegrationTemplateGroupsAndRights(t *testing.T) {
 	c, ctx := loginClient(t)
-	_, name, groupID := integrationHost(t, c, ctx)
+	_, name, groupID := integrationHost(ctx, t, c)
 	ids, err := c.TemplateGroup().Create(ctx, TemplateGroupCreateParams{Name: name})
 	templateGroupID := integrationID(t, ids, err)
-	integrationDelete(t, c.TemplateGroup().Delete, templateGroupID)
+	integrationDelete(ctx, t, c.TemplateGroup().Delete, templateGroupID)
 	templateReceipt, err := c.Template().Create(ctx, TemplateCreateParams{Host: name + "-template", Groups: []TemplateGroupRef{{GroupID: templateGroupID}}})
 	templateID := integrationID(t, templateReceipt, err)
-	integrationDelete(t, c.Template().Delete, templateID)
+	integrationDelete(ctx, t, c.Template().Delete, templateID)
 	templates, err := c.Template().Get(ctx, TemplateGetParams{
 		TemplateIDs: []TemplateID{templateID}, Output: Fields("templateid"), SelectTemplateGroups: Extend(),
 	})
@@ -175,7 +174,7 @@ func TestIntegrationTemplateGroupsAndRights(t *testing.T) {
 		TemplateGroupRights: []UserGroupRightInput[TemplateGroupID]{{ID: templateGroupID, Permission: 2}},
 	})
 	userGroupID := integrationID(t, userGroupReceipt, err)
-	integrationDelete(t, c.UserGroup().Delete, userGroupID)
+	integrationDelete(ctx, t, c.UserGroup().Delete, userGroupID)
 	params := UserGroupGetParams{
 		UsrGrpIDs: []UserGroupID{userGroupID}, Output: Extend(),
 		SelectHostGroupRights: Extend(), SelectTemplateGroupRights: Extend(),
@@ -198,7 +197,7 @@ func TestIntegrationTemplateGroupsAndRights(t *testing.T) {
 
 func TestIntegrationDiscoveryDeletionResults(t *testing.T) {
 	c, ctx := loginClient(t)
-	hostID, _, groupID := integrationHost(t, c, ctx)
+	hostID, _, groupID := integrationHost(ctx, t, c)
 	ids, err := c.DiscoveryRule().Create(ctx, DiscoveryRuleCreateParams{
 		HostID: hostID, Name: "SDK discovery", Key: "sdk.discovery", Type: 2,
 	})
@@ -210,7 +209,7 @@ func TestIntegrationDiscoveryDeletionResults(t *testing.T) {
 
 	// Resolve groups to explicit host IDs. A second group must not see this
 	// prototype even if both groups are visible to the API user.
-	_, _, otherGroup := integrationHost(t, c, ctx)
+	_, _, otherGroup := integrationHost(ctx, t, c)
 	for group, want := range map[HostGroupID]uint64{groupID: 1, otherGroup: 0} {
 		hosts, err := c.Host().Get(ctx, HostGetParams{GroupIDs: []HostGroupID{group}, Output: Fields("hostid")})
 		integrationCheck(t, err)
@@ -263,12 +262,12 @@ func TestIntegrationPartialStateDependentUpdates(t *testing.T) {
 	name := fmt.Sprintf("go-zabbix-partial-%d", time.Now().UnixNano())
 	ids, err := c.Service().Create(ctx, ServiceCreateParams{
 		Name: name, Algorithm: 0, SortOrder: 0,
-		PropagationRule: integrationValue(1), PropagationValue: integrationValue(1),
+		PropagationRule: new(1), PropagationValue: new(1),
 	})
 	serviceID := integrationID(t, ids, err)
-	integrationDelete(t, c.Service().Delete, serviceID)
+	integrationDelete(ctx, t, c.Service().Delete, serviceID)
 	_, err = c.Service().Update(ctx, ServiceUpdateParams{
-		ServiceID: serviceID, PropagationValue: integrationValue(2),
+		ServiceID: serviceID, PropagationValue: new(2),
 	})
 	integrationCheck(t, err)
 	services, err := c.Service().Get(ctx, ServiceGetParams{ServiceIDs: []ServiceID{serviceID}, Output: Extend()})
@@ -278,8 +277,8 @@ func TestIntegrationPartialStateDependentUpdates(t *testing.T) {
 	}
 	proxyReceipt, err := c.Proxy().Create(ctx, ProxyCreateParams{Name: name, OperatingMode: 0})
 	proxyID := integrationID(t, proxyReceipt, err)
-	integrationDelete(t, c.Proxy().Delete, proxyID)
-	hostID, _, _ := integrationHost(t, c, ctx)
+	integrationDelete(ctx, t, c.Proxy().Delete, proxyID)
+	hostID, _, _ := integrationHost(ctx, t, c)
 	_, err = c.Host().Update(ctx, HostUpdateParams{
 		HostID: hostID, Monitoring: MonitorByProxy(proxyID),
 	})

@@ -9,8 +9,8 @@ import (
 
 func TestIntegrationInterfaceItems(t *testing.T) {
 	c, ctx := loginClient(t)
-	host, _, _ := integrationHost(t, c, ctx)
-	other, _, _ := integrationHost(t, c, ctx)
+	host, _, _ := integrationHost(ctx, t, c)
+	other, _, _ := integrationHost(ctx, t, c)
 	// Use trapper items to verify exact template keys without polling a device.
 	receipt, err := c.Item().Create(ctx,
 		ItemCreateParams{HostID: host, Name: "HC inbound", Key: "net.if.in[ifHCInOctets.101]", Type: 2, ValueType: ItemValueTypeFloat, Units: new("Bps")},

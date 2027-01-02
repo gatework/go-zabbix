@@ -23,7 +23,7 @@ func TestIntegrationLoginWithUserGroupAccess(t *testing.T) {
 	if admin.Version() == Version80 {
 		ids, err := admin.Role().Create(ctx, RoleCreateParams{Name: fmt.Sprintf("sdk-session-%d", time.Now().UnixNano()), Type: 1, Rules: &RoleRulesInput{APIAccess: new(1), APIMode: new(1), API: []string{"user.logout"}}})
 		roles[0].RoleID = integrationID(t, ids, err)
-		integrationDelete(t, admin.Role().Delete, roles[0].RoleID)
+		integrationDelete(ctx, t, admin.Role().Delete, roles[0].RoleID)
 	}
 	for _, tc := range []struct {
 		name      string
@@ -35,24 +35,24 @@ func TestIntegrationLoginWithUserGroupAccess(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			name := fmt.Sprintf("go-zabbix-auth-%d", time.Now().UnixNano())
 			ids, err := admin.UserGroup().Create(ctx, UserGroupCreateParams{
-				Name: name, GUIAccess: integrationValue(0), DebugMode: integrationValue(tc.debugMode),
-				MFAStatus: integrationValue(0),
+				Name: name, GUIAccess: new(0), DebugMode: new(tc.debugMode),
+				MFAStatus: new(0),
 			})
 			groupID := integrationID(t, ids, err)
-			integrationDelete(t, admin.UserGroup().Delete, groupID)
+			integrationDelete(ctx, t, admin.UserGroup().Delete, groupID)
 			const password = "G0-zabbix-Session-Fixture!"
 			userReceipt, err := admin.User().Create(ctx, UserCreateParams{
-				Username: name, Passwd: integrationValue(password), RoleID: &roles[0].RoleID,
+				Username: name, Passwd: new(password), RoleID: &roles[0].RoleID,
 				UserGroups: []UserGroupRef{{UsrGrpID: groupID}},
 			})
 			userID := integrationID(t, userReceipt, err)
-			integrationDelete(t, admin.User().Delete, userID)
+			integrationDelete(ctx, t, admin.User().Delete, userID)
 
 			client, err := New(*zbxURL, Version(*zbxVersion), WithTimeout(15*time.Second))
 			integrationCheck(t, err)
 			t.Cleanup(client.CloseIdleConnections)
 			t.Cleanup(func() {
-				cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 				defer cancel()
 				if err := client.Logout(cleanup); err != nil {
 					t.Errorf("fixture session cleanup: %v", err)
