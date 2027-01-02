@@ -14,7 +14,7 @@ func (s *TrafficSeries) readTrendWindow(ctx context.Context, source MetricReader
 		return err
 	}
 	truncated := result.Truncated
-	grid.addTrends(result.Trends, first, end-1, s.Item.Units.multiplier())
+	grid.addTrends(result.Trends, first, end-1, s.Item.ValueType, s.Item.Units)
 	for _, edge := range [][2]int64{{q.From, first - 1}, {end, q.Till}} {
 		if edge[0] > edge[1] {
 			continue
@@ -67,13 +67,13 @@ func newHourGrid(from, till int64) *hourGrid {
 	}
 }
 
-func (g *hourGrid) addTrends(rows []MetricTrend, from, till int64, multiplier float64) {
+func (g *hourGrid) addTrends(rows []MetricTrend, from, till int64, kind MetricValueType, unit RateUnit) {
 	for _, row := range rows {
 		if row.Clock < from || row.Clock > till {
 			continue
 		}
-		avg, avgOK := parseRate(row.Avg, multiplier)
-		peak, peakOK := parseRate(row.Max, multiplier)
+		avg, avgOK := unit.ParseBPS(row.Avg)
+		peak, peakOK := kind.trendPeakBPS(unit, row.Max)
 		if row.Clock%trendHour != 0 || row.Count <= 0 {
 			g.invalid = true
 			continue

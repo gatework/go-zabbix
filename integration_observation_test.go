@@ -43,6 +43,12 @@ func TestIntegrationObservedDiscovery(t *testing.T) {
 	if len(obs.Items) != 1 || len(obs.Triggers) != 0 || obs.Partial {
 		t.Fatal("incomplete observation")
 	}
+	coverage, err := obs.AssessCoverage(time.Now(), time.Hour)
+	integrationCheck(t, err)
+	if len(coverage.Items) != 1 || coverage.Items[0].SampleQuality != SampleMissing ||
+		coverage.Items[0].InternalCoverage != CoverageNotSeen || len(coverage.Triggers) != 0 {
+		t.Fatalf("unexpected coverage for a newly discovered item: %+v", coverage)
+	}
 	row := obs.Items[0]
 	d, r := row.DiscoveryData.Value, row.DiscoveryRule.Value
 	if d == nil || d.Status != "0" || d.ParentItemID == "" || r == nil || r.HostID != host || r.ItemID != id || r.TemplateID != parent || r.Status != "0" || r.State != "0" ||

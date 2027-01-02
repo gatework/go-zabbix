@@ -118,6 +118,25 @@ and do not form a point-in-time snapshot. Compare each `LastClock` and
 `LastNS` to the readback time and a freshness limit. Poll with an application
 deadline when waiting for the next collection. Keep polling read-only.
 
+## Find problems active during a past interval
+
+A problem might open before a maintenance window and recover after it.
+It can be absent from both the current open problems and the events created
+during that window. Use the [compiled example](../example_event_window_test.go)
+to query `Event().Get` with `Value: []int{1}`, the relevant trigger IDs and
+both `ProblemTimeFrom` and `ProblemTimeTill`. This selects problems that
+started by the end of the interval and either remain open or recovered at
+or after its start. Both endpoints count. Keep `TimeFrom` and `TimeTill`
+unset unless the event's own timestamp must also match.
+
+Use inclusive Unix seconds from 0 through 2147483647 in chronological order.
+The defaults select triggers (source 0, object 0). For services, set
+`Source: new(zabbix.EventSourceService)` and `Object: new(6)`.
+`Get`, `GetMap`, `Count`, `GroupByObject` and `CountByObject` reject a lone
+problem time bound, an invalid range or an incompatible pair before sending
+the request. Ordinary event timestamp filters still accept one bound.
+See the [API contracts](api-contracts.md#protocol-details).
+
 ## Fetch a period
 
 ```go
@@ -175,6 +194,12 @@ Trend points require whole UTC hours, positive counts and an average no
 higher than the maximum. The plot uses
 `value_avg` weighted by observation count, including repeated hours. The peak
 uses `value_max` before downsampling and includes the truncation probe.
+For unsigned items, a maximum must represent an exact integer in the
+`uint64` range. Decimal and exponent forms such as `20.0` and `2e1` are
+valid. A fractional or overflowing maximum invalidates that row, leaves
+the period partial and cannot set the peak. Other valid hours still count.
+Validation precedes conversion to `float64`, so very large displayed rates
+can still be rounded. Averages may be fractional for either storage type.
 Both readers check item ownership and timestamps across the entire response,
 including rows outside the requested window and beyond the probe. Direct
 `Metrics.History` and `Metrics.Trends` return only rows within the inclusive
@@ -200,8 +225,7 @@ to `Invalid` and `Partial`. An invalid history value or trend aggregate still
 marks the period as incomplete.
 `InterfaceSample`, `CurrentBPS` and traffic history require raw unsigned values to be
 decimal integers within the `uint64` range. Float items accept decimal
-fractions and scientific notation. Trend averages can be fractional even
-for unsigned items.
+fractions and scientific notation.
 `LastSampleAt` is retained for older samples, and `Stale` reports known old data.
 An absent or zero last clock means unsampled. Nonempty invalid clocks,
 nanoseconds outside 0–999999999 and nanoseconds without a clock invalidate

@@ -126,6 +126,23 @@ need server validation.
   a new-event host group condition carries `groupid`. Correlation operations
   replace a nonempty set of distinct actions. The server evaluates custom
   expressions. The SDK checks the condition identities and operand shapes.
+- The [7.4.16](https://github.com/zabbix/zabbix/blob/7.4.16/ui/include/classes/api/services/CEvent.php#L272-L303)
+  and [8.0.1](https://github.com/zabbix/zabbix/blob/8.0.1/ui/include/classes/api/services/CEvent.php#L291-L322)
+  implementations of `event.get` apply overlap filtering only with both
+  `problem_time_from` and `problem_time_till` and a trigger or service
+  source/object pair. To avoid a silently wider query, all five typed reads
+  require both bounds in ascending order, allowing equality. The
+  [7.4 timestamp validator](https://github.com/zabbix/zabbix/blob/7.4.16/ui/include/classes/validators/CApiInputValidator.php#L3396-L3413)
+  and [8.0 timestamp validator](https://github.com/zabbix/zabbix/blob/8.0.1/ui/include/classes/validators/CApiInputValidator.php#L3456-L3473)
+  limit them to 0 through 2147483647 Unix seconds. The
+  [integration test](../integration_event_window_test.go) covers both endpoints.
+- The rank checks in [7.4.16](https://github.com/zabbix/zabbix/blob/7.4.16/ui/include/events.inc.php#L829-L844)
+  and [8.0.1](https://github.com/zabbix/zabbix/blob/8.0.1/ui/include/events.inc.php#L639-L654)
+  can skip a self-reference while `event.acknowledge` returns the submitted
+  IDs ([7.4 receipt](https://github.com/zabbix/zabbix/blob/7.4.16/ui/include/classes/api/services/CEvent.php#L1417),
+  [8.0 receipt](https://github.com/zabbix/zabbix/blob/8.0.1/ui/include/classes/api/services/CEvent.php#L1390)).
+  The SDK rejects the entire update before dispatch if any target is its
+  own cause. Decimal IDs with different leading zeros compare equal.
 - Composite reads pin the credential generation for the whole operation.
   `ItemPrototype().GetByHostGroups` resolves visible hosts before querying
   their prototypes. `Event().TriggerItems` checks the source before reading
@@ -182,7 +199,13 @@ need server validation.
   default), `new(HistoryValueSize(n))` requests 1–134217728 bytes and
   `new(FullHistoryValue)` explicitly sends null. The client response cap still
   applies. Truncated JSON may be incomplete. Check each `History().Push` result.
-- The Go metrics service continues to handle bounded rate samples and trends.
+- Both [7.4.16](https://github.com/zabbix/zabbix/blob/7.4.16/ui/include/classes/api/services/CTrend.php#L147)
+  and [8.0.1](https://github.com/zabbix/zabbix/blob/8.0.1/ui/include/classes/api/services/CTrend.php#L154)
+  select trend storage by item type. The
+  [8.0 Elasticsearch projection](https://github.com/zabbix/zabbix/blob/8.0.1/ui/include/classes/api/services/CTrend.php#L303-L317)
+  also distinguishes unsigned extrema from floating-point averages. Traffic
+  reads validate an unsigned maximum as an exact `uint64` before converting
+  to a floating-point rate. Trend averages may contain fractions.
   [Traffic](monitoring.md) and [chart PNGs](web-7.4-contracts.md) remain
   separate from the [MCP tool profile](mcp.md).
 

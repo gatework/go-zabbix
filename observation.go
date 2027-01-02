@@ -122,7 +122,7 @@ func loadObservationItems(ctx context.Context, c *Client, q ObservationQuery, o 
 	byID := make(map[ItemID]*Item, len(rows))
 	for i := range rows {
 		item := &rows[i]
-		if byID[item.ItemID] != nil || item.HostID != q.HostID || !validObservedItem(item) {
+		if _, err := observedItemTime(item); err != nil || byID[item.ItemID] != nil || item.HostID != q.HostID {
 			return MetricErrorInvalidData
 		}
 		byID[item.ItemID] = item
@@ -140,15 +140,15 @@ func loadObservationItems(ctx context.Context, c *Client, q ObservationQuery, o 
 	return nil
 }
 
-func validObservedItem(item *Item) bool {
+func observedItemTime(item *Item) (time.Time, error) {
 	if rule := item.DiscoveryRule.Value; rule != nil && (rule.HostID != item.HostID || !positiveDecimalID(rule.ItemID)) {
-		return false
+		return time.Time{}, MetricErrorInvalidData
 	}
 	if d := item.DiscoveryData.Value; d != nil && !positiveDecimalID(d.ParentItemID) {
-		return false
+		return time.Time{}, MetricErrorInvalidData
 	}
-	_, _, err := item.LatestSampleTime()
-	return err == nil
+	at, _, err := item.LatestSampleTime()
+	return at, err
 }
 
 // LatestSampleTime returns the latest observation time in UTC. A missing or

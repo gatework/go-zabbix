@@ -59,6 +59,7 @@ func integrationProblemEvent(ctx context.Context, t *testing.T, c *Client) (Host
 					len(snapshot.Events) == 0 || snapshot.Events[0].ObjectID != EventObjectID(triggerID) {
 					t.Fatal("incomplete monitoring observation")
 				}
+				checkOpenObservation(t, snapshot, itemID, triggerID, events[0].EventID)
 				return hostID, events[0].EventID
 			}
 		}
@@ -114,5 +115,26 @@ func TestIntegrationEventZeroValues(t *testing.T) {
 	}
 	if !changed || !suppressed {
 		t.Fatalf("explicit zero update records missing: %+v", events[0].Acknowledges.Items)
+	}
+}
+
+func checkOpenObservation(t *testing.T, o Observation, item ItemID, trigger TriggerID, event EventID) {
+	t.Helper()
+	assessment, err := o.AssessCoverage(time.Now().Add(time.Minute), time.Hour)
+	integrationCheck(t, err)
+	if assessment.Partial || len(assessment.Items) != 1 || assessment.Items[0].ItemID != item ||
+		assessment.Items[0].InternalCoverage != CoverageSeen || assessment.Items[0].SampleQuality != SampleCurrent ||
+		len(assessment.Triggers) != 1 || assessment.Triggers[0].TriggerID != trigger || !assessment.Triggers[0].ActiveInternal() {
+		t.Fatalf("unexpected coverage %+v", assessment)
+	}
+	report, err := o.Incidents()
+	integrationCheck(t, err)
+	if report.Partial || len(report.Incidents) != 1 || len(report.UnpairedOK) != 0 {
+		t.Fatalf("unexpected report %+v", report)
+	}
+	incident := report.Incidents[0]
+	if incident.EventID != event || incident.TriggerID != trigger || incident.State != IncidentOpenAtRead ||
+		incident.Problem == nil || incident.Event == nil || incident.Recovery != nil || !incident.Event.At.Equal(incident.Problem.At) {
+		t.Fatalf("unexpected problem %+v", incident)
 	}
 }

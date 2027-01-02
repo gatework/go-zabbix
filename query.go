@@ -41,8 +41,14 @@ func validateQueryValues(params any) error {
 	var history *ItemValueType
 	switch p := params.(type) {
 	case EventGetParams:
+		if err := checkProblemWindow(p.ProblemTimeFrom, p.ProblemTimeTill, p.Source, p.Object); err != nil {
+			return err
+		}
 		return checkSeverities(p.Severities, p.TriggerSeverities)
 	case EventCountParams:
+		if err := checkProblemWindow(p.ProblemTimeFrom, p.ProblemTimeTill, p.Source, p.Object); err != nil {
+			return err
+		}
 		return checkSeverities(p.Severities, p.TriggerSeverities)
 	case HostGetParams:
 		return checkSeverities(p.Severities)

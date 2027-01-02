@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.14.0 - 2027-01-02
+
+- Use `Observation.AssessCoverage` to inspect latest sample times and visible trigger dependencies. Pass a reference time and positive age limit. See disabled items, maintenance and shared dependencies separately.
+- Use `Observation.Incidents` to distinguish open problems, visible recoveries, recovery references and unknown states. Preserve changes between reads, missing timestamp precision and unpaired OK events. Neither method calls Zabbix.
+- Reject incomplete or unsupported problem overlap windows and self-referencing cause changes before sending a request. Ordinary event timestamps still accept a single bound.
+- Check unsigned trend maxima for exact integrality and uint64 range before rate conversion. Fractional averages remain valid. See the [migration guide](MIGRATION.md).
+
 ## v0.13.0 - 2027-01-01
 
 - Match one host's visible SNMP endpoints by IP, check an observed item against its IF-MIB binding and verify the direct discovery rule, prototype and template of an item.

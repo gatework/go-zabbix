@@ -5,9 +5,9 @@ and [8.0](https://www.zabbix.com/documentation/8.0/en/manual/api) JSON-RPC APIs.
 The module is `github.com/gatework/go-zabbix`, the package is `zabbix` and the
 minimum Go version is **1.27**.
 
-**v0.13.0** adds [interface and discovery evidence](docs/interface-evidence.md).
-See the [migration guide](MIGRATION.md) for changes to traffic coverage,
-unsigned samples and write outcomes.
+**v0.14.0** adds local [monitoring coverage and incident reports](docs/assessment.md).
+See the [migration guide](MIGRATION.md) for changes to problem time windows,
+cause updates and unsigned trend maxima.
 See [API coverage and version differences](docs/api-contracts.md),
 [the module review](docs/domain-review.md), [compiled examples](example_versions_test.go)
 and [Codex with the official Zabbix MCP server](docs/mcp.md).
@@ -17,7 +17,7 @@ and [Codex with the official Zabbix MCP server](docs/mcp.md).
 Run this command in your application's Go module.
 
 ```sh
-go get github.com/gatework/go-zabbix@v0.13.0
+go get github.com/gatework/go-zabbix@v0.14.0
 ```
 
 Custom traffic sources must provide host monitoring and maintenance flags.
@@ -198,13 +198,21 @@ func observe(ctx context.Context, client *zabbix.Client, from, till time.Time) e
     if sample.OperStatus.Valid() {
         fmt.Println(sample.At, sample.OperStatus)
     }
-    for _, item := range o.Items {
-        at, sampled, err := item.LatestSampleTime()
-        if err != nil {
-            return err
-        }
-        fmt.Println(item.ItemID, item.Status, item.State, sampled, at)
+    coverage, err := o.AssessCoverage(time.Now(), 5*time.Minute)
+    if err != nil {
+        return err
     }
+    for _, item := range coverage.Items {
+        fmt.Println(item.ItemID, item.Status, item.State, item.SampleQuality, item.InternalCoverage)
+    }
+    report, err := o.Incidents()
+    if err != nil {
+        return err
+    }
+    for _, incident := range report.Incidents {
+        fmt.Println(incident.TriggerID, incident.EventID, incident.State, incident.RecoveryID)
+    }
+    fmt.Println(report.Partial, report.Coverage, len(report.UnpairedOK))
     return nil
 }
 ```
