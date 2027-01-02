@@ -31,9 +31,9 @@ func (v MetricValueType) sampleBPS(unit RateUnit, text string) (float64, bool) {
 // An unsigned maximum represents an actual observation. Some backends encode
 // it as a decimal or exponent. Check integrality before float64 rounding can
 // hide a fractional part or a value just beyond the uint64 range.
-func (v MetricValueType) trendPeakBPS(unit RateUnit, text string) (float64, bool) {
-	if v != MetricValueUnsigned || !strings.ContainsAny(text, ".eE+") {
-		return v.sampleBPS(unit, text)
+func unsignedTrendPeakBPS(unit RateUnit, text string) (float64, bool) {
+	if !strings.ContainsAny(text, ".eE+") {
+		return MetricValueUnsigned.sampleBPS(unit, text)
 	}
 	text, _ = strings.CutPrefix(text, "+")
 	var shift int64
@@ -60,14 +60,14 @@ func (v MetricValueType) trendPeakBPS(unit RateUnit, text string) (float64, bool
 		fraction = strings.TrimLeft(fraction, "0")
 	}
 	if whole == "" && fraction == "" {
-		return v.sampleBPS(unit, "0")
+		return MetricValueUnsigned.sampleBPS(unit, "0")
 	}
 	// Bound the normalized decimal before appending any exponent zeros.
 	const zeros = "00000000000000000000"
 	if shift < 0 || shift > int64(len(zeros)) || len(whole)+len(fraction) > len(zeros)-int(shift) {
 		return 0, false
 	}
-	return v.sampleBPS(unit, whole+fraction+zeros[:shift])
+	return MetricValueUnsigned.sampleBPS(unit, whole+fraction+zeros[:shift])
 }
 
 // Parse hot-path samples by value. Only rates retained in the final series

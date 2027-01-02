@@ -68,12 +68,23 @@ func newHourGrid(from, till int64) *hourGrid {
 }
 
 func (g *hourGrid) addTrends(rows []MetricTrend, from, till int64, kind MetricValueType, unit RateUnit) {
+	if !unit.Valid() || !kind.Numeric() {
+		g.invalid = true
+		return
+	}
+	multiplier := unit.multiplier()
 	for _, row := range rows {
 		if row.Clock < from || row.Clock > till {
 			continue
 		}
-		avg, avgOK := unit.ParseBPS(row.Avg)
-		peak, peakOK := kind.trendPeakBPS(unit, row.Max)
+		avg, avgOK := parseRate(row.Avg, multiplier)
+		var peak float64
+		var peakOK bool
+		if kind == MetricValueUnsigned {
+			peak, peakOK = unsignedTrendPeakBPS(unit, row.Max)
+		} else {
+			peak, peakOK = parseRate(row.Max, multiplier)
+		}
 		if row.Clock%trendHour != 0 || row.Count <= 0 {
 			g.invalid = true
 			continue
